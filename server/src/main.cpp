@@ -4,7 +4,7 @@
 ** File description:
 ** main.cpp
 */
-#include "Error.hpp"
+#include "../include/Error.hpp"
 #include <iostream>
 
 int main(int argc, char** argv) {
