@@ -13,8 +13,6 @@ Network::Network(const std::string& ip, int port)
         sock = socket(AF_INET, SOCK_DGRAM, 0);
         if (sock < 0)
             throw std::runtime_error("Erreur: impossible de créer le socket UDP");
-
-        // Préparer l'adresse du serveur
         std::memset(&serverAddr, 0, sizeof(serverAddr));
         serverAddr.sin_family = AF_INET;
         serverAddr.sin_port = htons(port);
@@ -30,8 +28,8 @@ Network::~Network()
 
 void Network::sendCommand()
 {
-    const char* message = "HELLO";
-    ssize_t sentBytes = sendto(sock, message, std::strlen(message), 0,
+    uint8_t message = 0x01;
+    ssize_t sentBytes = sendto(sock, &message, sizeof(message), 0,
                                (struct sockaddr*)&serverAddr, sizeof(serverAddr));
     if (sentBytes < 0) {
         std::cerr << "Erreur: impossible d'envoyer la commande au serveur" << std::endl;
