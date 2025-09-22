@@ -1,7 +1,7 @@
-// Minimal server main for build purposes
-#include <iostream>
+#include "../include/network/Protocol.hpp"
 
-int main(int /*argc*/, char** /*argv*/) {
-    std::cout << "r-type_server stub: no server logic included." << std::endl;
+int main() {
+    Server server(12345);
+    server.run();
     return 0;
 }
