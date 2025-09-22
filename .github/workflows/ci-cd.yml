@@ -1,53 +1,236 @@
 name: R-Type CI/CD
 
 on:
+  # CI triggered on pull requests into the "main" branch
   pull_request:
-    branches: [ "main" ]   # CI seulement sur PR vers main
+    branches: [ "main" ]
+  # CD triggered on tags matching "vX.Y.Z" pattern
   push:
     tags:
-      - "v*"               # CD déclenché sur les tags "vX.Y.Z"
-  workflow_dispatch:        # lancement manuel possible
+      - "v*"
+  # Manual trigger possible
+  workflow_dispatch:
 
 jobs:
   build:
-    runs-on: self-hosted
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-2022]
+    runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout repo
         uses: actions/checkout@v3
 
-      # Cache Conan pour éviter recompilation des libs
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      # Cache Conan to avoid recompiling libraries
       - name: Cache Conan
         uses: actions/cache@v3
         with:
           path: ${{ github.workspace }}/.conan2
-          key: ${{ runner.os }}-conan-${{ hashFiles('**/conanfile.txt','**/conan.lock') }}
-          restore-keys: ${{ runner.os }}-conan
+          key: ${{ runner.os }}-conan-${{ matrix.os }}-${{ hashFiles('**/conanfile.txt','**/conan.lock') }}
+          restore-keys: ${{ runner.os }}-conan-${{ matrix.os }}
 
-      - name: Install Conan
+      - name: Install system dependencies (Linux only)
+        if: runner.os == 'Linux'
+        shell: bash
         run: |
-          python -m pip install --upgrade pip
-          pip install conan
+          set -eux
+          if command -v dnf >/dev/null 2>&1; then
+            sudo dnf install -y \
+              libfontenc-devel libXaw-devel libXcomposite-devel libXcursor-devel libXdmcp-devel \
+              libXtst-devel libXinerama-devel libxkbfile-devel libXrandr-devel libXres-devel \
+              libXScrnSaver-devel xcb-util-wm-devel xcb-util-image-devel xcb-util-keysyms-devel \
+              xcb-util-renderutil-devel libXdamage-devel libXxf86vm-devel libXv-devel xcb-util-devel \
+              libuuid-devel xcb-util-cursor-devel
+          else
+            export DEBIAN_FRONTEND=noninteractive
+            sudo bash -lc "for i in 1 2 3; do apt-get update && break || sleep 5; done"
+            sudo bash -lc "DEBIAN_FRONTEND=noninteractive apt-get install -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold \
+              libudev-dev libgl1-mesa-dev libx11-dev libx11-xcb-dev libfontenc-dev libice-dev libsm-dev \
+              libxau-dev libxaw7-dev libxcomposite-dev libxcursor-dev libxdamage-dev libxext-dev libxfixes-dev \
+              libxi-dev libxinerama-dev libxkbfile-dev libxmu-dev libxmuu-dev libxpm-dev libxrandr-dev libxrender-dev \
+              libxres-dev libxss-dev libxt-dev libxtst-dev libxv-dev libxxf86vm-dev libxcb-glx0-dev libxcb-render0-dev \
+              libxcb-render-util0-dev libxcb-xkb-dev libxcb-icccm4-dev libxcb-image0-dev libxcb-keysyms1-dev \
+              libxcb-randr0-dev libxcb-shape0-dev libxcb-sync-dev libxcb-xfixes0-dev libxcb-xinerama0-dev \
+              libxcb-dri3-dev uuid-dev libxcb-cursor-dev libxcb-dri2-0-dev libxcb-present-dev libxcb-util-dev \
+              libxcb-composite0-dev libxcb-ewmh-dev libxcb-res0-dev"
+          fi
+
+      - name: Install system dependencies (macOS only)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -eux
+          brew update
+          brew install freetype libpng jpeg-turbo flac openal-soft pkg-config
+          brew list --versions freetype libpng jpeg-turbo flac openal-soft || true
+
+      - name: Install Conan (venv)
+        shell: bash
+        run: |
+          set -e
+          python -m venv .venv
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            PYTHON_BIN=".venv/Scripts/python"
+            VENV_BIN=".venv/Scripts"
+          else
+            PYTHON_BIN=".venv/bin/python"
+            VENV_BIN=".venv/bin"
+          fi
+          $PYTHON_BIN -m pip install --upgrade pip
+          $PYTHON_BIN -m pip install -r requirements.txt
+          echo "VENV_PATH=$PWD/.venv" >> $GITHUB_ENV
+          # Expose Python binary for later steps (cross-shell). Use PATH only as a convenience.
+          echo "PYTHON_BIN=$PYTHON_BIN" >> $GITHUB_ENV
+          echo "VENV_BIN=$VENV_BIN" >> $GITHUB_ENV
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            # Convert to Windows path for PATH export
+            WIN_ROOT=$(pwd -W)
+            echo "$WIN_ROOT\\${VENV_BIN#./}" >> $GITHUB_PATH
+          # Also add POSIX-style path for Git-Bash on Windows
+          echo "$PWD/$VENV_BIN" >> $GITHUB_PATH
+          else
+            echo "$PWD/$VENV_BIN" >> $GITHUB_PATH
+          fi
+
+      - name: Conan version
+        shell: bash
+        run: conan --version
+
+      - name: Create default conan profile
+        env:
+          CONAN_USER_HOME: ${{ github.workspace }}/.conan2
+        shell: bash
+        run: |
+          conan profile detect --force
+
+      - name: Reset build dir (fresh CMakeDeps)
+        shell: bash
+        run: |
+          rm -rf build
+
+      - name: Conan graph info (Windows)
+        if: runner.os == 'Windows'
+        env:
+          CONAN_USER_HOME: ${{ github.workspace }}/.conan2
+        shell: bash
+        run: |
+          conan graph info . \
+            -s compiler.cppstd=20 \
+            -s build_type=Release \
+            -o sfml/*:shared=True \
+            -o sfml/*:graphics=True \
+            -o sfml/*:window=True \
+            -o sfml/*:audio=True \
+            -o sfml/*:network=True \
+            -o sfml/*:main=True || true
 
       - name: Install dependencies with Conan
         env:
           CONAN_USER_HOME: ${{ github.workspace }}/.conan2
+        shell: bash
         run: |
           # Use compiler profile override for consistency; on Windows/macOS the compiler may differ
-          conan install . --output-folder=build --build=missing -s compiler.cppstd=20 --options sfml:shared=True
+          EXTRA_OPTS=""
+          case "$RUNNER_OS" in
+            "macOS")
+              # Prefer shared dylibs on macOS, disable Apple frameworks
+              EXTRA_OPTS+=" -o sfml/*:framework=False -o sfml/*:shared=True"
+              ;;
+            *)
+              EXTRA_OPTS+=" -o sfml/*:shared=True"
+              ;;
+          esac
+          CMD="conan install . \
+            --output-folder=build \
+            --build=missing \
+            -s compiler.cppstd=20 \
+            -s build_type=Release \
+            -c tools.files.download:retry=8 \
+            -c tools.files.download:retry_wait=15 \
+            -o sfml/*:graphics=True \
+            -o sfml/*:window=True \
+            -o sfml/*:audio=True \
+            -o sfml/*:network=True \
+            -o sfml/*:main=True \
+            $EXTRA_OPTS"
+          n=0; until [ $n -ge 5 ]; do
+            eval $CMD && break
+            n=$((n+1))
+            echo "Conan install failed, retry $n/5..."; sleep 30
+          done
+      
+      - name: Debug SFML CMakeDeps (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -eux
+          echo "== Conan cache path for sfml =="
+          PKG=$(conan cache path sfml/2.6.1 | tail -n 1 || true)
+          echo "SFML package at: ${PKG}"
+          if [ -n "${PKG}" ] && [ -d "${PKG}" ]; then
+            ls -la "${PKG}" || true
+            ls -la "${PKG}/lib" || true
+            ls -la "${PKG}/lib64" || true
+          fi
+          echo "== SFML-Target-release.cmake (head) =="
+          head -n 120 build/SFML-Target-release.cmake || true
+          echo "== grep CONAN_PACKAGE_LIBS_RELEASE =="
+          grep -n "CONAN_PACKAGE_LIBS_RELEASE" build/SFML-Target-release.cmake || true
+          echo "== List SFML files in build =="
+          ls -la build | grep -i sfml || true
+
+      - name: Debug SFML CMakeDeps (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          set -eux
+          echo "== Conan cache path for sfml =="
+          PKG=$(conan cache path sfml/2.6.1 | tail -n 1 || true)
+          echo "SFML package at: ${PKG}"
+          if [ -n "${PKG}" ] && [ -d "${PKG}" ]; then
+            ls -la "${PKG}" || true
+            ls -la "${PKG}/lib" || true
+            ls -la "${PKG}/lib64" || true
+          fi
+          echo "== SFML-Target-release.cmake (head) =="
+          head -n 120 build/SFML-Target-release.cmake || true
+          echo "== grep CONAN_PACKAGE_LIBS_RELEASE =="
+          grep -n "CONAN_PACKAGE_LIBS_RELEASE" build/SFML-Target-release.cmake || true
+          echo "== List build dir =="
+          ls -la build || true
+          
+
+      - name: Clean stale CMake cache
+        shell: bash
+        run: |
+          if [ -d build ]; then
+            rm -f build/CMakeCache.txt || true
+            rm -rf build/CMakeFiles || true
+          fi
 
       - name: Configure CMake
+        shell: bash
         run: cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=build/conan_toolchain.cmake -DCMAKE_BUILD_TYPE=Release
 
       - name: Build
+        shell: bash
         run: cmake --build build --config Release -j
 
       - name: Run tests
+        shell: bash
         run: cd build && ctest --output-on-failure
 
-      # Upload artefacts (binaires) uniquement pour les PR
+      # Only upload artifacts (binaries) for pull requests
       - name: Upload binaries
         if: github.event_name == 'pull_request'
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@v4
         with:
           name: r-type-binaries
           path: build/bin/*
@@ -60,13 +243,76 @@ jobs:
       - name: Checkout repo
         uses: actions/checkout@v3
 
-      - name: Install Conan
-        run: pip install conan
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install system dependencies
+        run: |
+          set -eux
+          # Try dnf first (Fedora/RHEL), otherwise fallback to apt (Ubuntu)
+          if command -v dnf >/dev/null 2>&1; then
+            sudo dnf install -y \
+              libfontenc-devel libXaw-devel libXcomposite-devel libXcursor-devel libXdmcp-devel \
+              libXtst-devel libXinerama-devel libxkbfile-devel libXrandr-devel libXres-devel \
+              libXScrnSaver-devel xcb-util-wm-devel xcb-util-image-devel xcb-util-keysyms-devel \
+              xcb-util-renderutil-devel libXdamage-devel libXxf86vm-devel libXv-devel xcb-util-devel \
+              libuuid-devel xcb-util-cursor-devel
+          else
+            # Use non-interactive frontend and retry to avoid transient apt locks
+            export DEBIAN_FRONTEND=noninteractive
+            sudo bash -lc "for i in 1 2 3; do apt-get update && break || sleep 5; done"
+            sudo bash -lc "DEBIAN_FRONTEND=noninteractive apt-get install -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold \
+              libudev-dev libgl1-mesa-dev libx11-dev libx11-xcb-dev libfontenc-dev libice-dev libsm-dev \
+              libxau-dev libxaw7-dev libxcomposite-dev libxcursor-dev libxdamage-dev libxext-dev libxfixes-dev \
+              libxi-dev libxinerama-dev libxkbfile-dev libxmu-dev libxmuu-dev libxpm-dev libxrandr-dev libxrender-dev \
+              libxres-dev libxss-dev libxt-dev libxtst-dev libxv-dev libxxf86vm-dev libxcb-glx0-dev libxcb-render0-dev \
+              libxcb-render-util0-dev libxcb-xkb-dev libxcb-icccm4-dev libxcb-image0-dev libxcb-keysyms1-dev \
+              libxcb-randr0-dev libxcb-shape0-dev libxcb-sync-dev libxcb-xfixes0-dev libxcb-xinerama0-dev \
+              libxcb-dri3-dev uuid-dev libxcb-cursor-dev libxcb-dri2-0-dev libxcb-present-dev libxcb-util-dev \
+              libxcb-composite0-dev libxcb-ewmh-dev libxcb-res0-dev"
+            
+          fi
+
+      - name: Install Conan (venv)
+        run: |
+          python -m venv .venv
+          . .venv/bin/activate
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          echo "VENV_PATH=$PWD/.venv" >> $GITHUB_ENV
+          echo "$PWD/.venv/bin" >> $GITHUB_PATH
+
+      - name: Conan version
+        run: conan --version
+
+      - name: Create default conan profile
+        env:
+          CONAN_USER_HOME: ${{ github.workspace }}/.conan2
+        run: |
+          conan profile detect --force
 
       - name: Install dependencies with Conan
         env:
           CONAN_USER_HOME: ${{ github.workspace }}/.conan2
-        run: conan install . --output-folder=build --build=missing -s compiler.cppstd=20 --options sfml:shared=True
+        run: |
+          conan install . \
+            --output-folder=build \
+            --build=missing \
+            -s compiler.cppstd=20 \
+            -s build_type=Release \
+            -c tools.files.download:retry=5 \
+            -c tools.files.download:retry_wait=10 \
+            -o sfml/*:shared=True
+
+      - name: Clean stale CMake cache
+        run: |
+          if [ -d build ]; then
+            rm -f build/CMakeCache.txt
+            rm -rf build/CMakeFiles
+          fi
 
       - name: Configure CMake
         run: cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=build/conan_toolchain.cmake -DCMAKE_BUILD_TYPE=Release
