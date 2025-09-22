@@ -4,6 +4,7 @@
 ** File description:
 ** main.cpp
 */
+#include "../include/network/Protocol.hpp"
 #include "../include/Error.hpp"
 #include <iostream>
 
@@ -12,6 +13,9 @@ int main(int argc, char** argv) {
         std::cerr << "Usage: " << argv[0] << " <port>" << std::endl;
         throw Error("Invalid arguments");
     }
+    Server server(12345);
+    server.run();
     std::cout << "r-type_server starting on port " << argv[1] << std::endl;
     return 0;
+
 }
