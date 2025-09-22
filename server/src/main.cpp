@@ -14,7 +14,7 @@ int main(int argc, char** argv) {
         std::cerr << "Usage: " << argv[0] << " <port>" << std::endl;
         throw Error("Invalid arguments");
     }
-    Server server(12345);
+    Server server(std::atoi(argv[1]));
     server.run();
     std::cout << "r-type_server starting on port " << argv[1] << std::endl;
     return 0;
