@@ -13,8 +13,6 @@ Network::Network(const std::string& ip, int port)
         sock = socket(AF_INET, SOCK_DGRAM, 0);
         if (sock < 0)
             throw std::runtime_error("Erreur: impossible de créer le socket UDP");
-
-        // Préparer l'adresse du serveur
         std::memset(&serverAddr, 0, sizeof(serverAddr));
         serverAddr.sin_family = AF_INET;
         serverAddr.sin_port = htons(port);
