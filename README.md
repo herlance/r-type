@@ -1,4 +1,4 @@
-Parfait 🔥 je vais te faire un **README.md minimaliste** avec toutes les commandes utiles pour build & run ton projet R-Type avec Conan + CMake. Tu pourras le mettre à la racine du repo (`r-type/README.md`).
+je vais te faire un **README.md minimaliste** avec toutes les commandes utiles pour build & run ton projet R-Type avec Conan + CMake. Tu pourras le mettre à la racine du repo (`r-type/README.md`).
 
 ---
 
