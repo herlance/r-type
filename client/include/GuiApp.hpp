@@ -16,6 +16,10 @@
     #include <SFML/OpenGL.hpp>
     #include <SFML/Main.hpp>
     #include <cmath>
+    #include <arpa/inet.h>
+    #include <cmath>
+    #include <sys/socket.h>
+    #include <netinet/in.h>
     #include <unordered_map>
     #include <chrono>
     #include <string>

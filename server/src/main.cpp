@@ -6,6 +6,7 @@
 */
 #include "../include/network/Protocol.hpp"
 #include "../include/Error.hpp"
+#include "../../engine/include/network/Server.hpp"
 #include <iostream>
 
 int main(int argc, char** argv) {

@@ -1,4 +1,6 @@
-#include <cstdint>
+#pragma once
+#ifndef PROTOCOL_HPP
+#define PROTOCOL_HPP
 #include <map>
 #include <string>
 #include <iostream>
@@ -32,14 +34,4 @@ private:
     std::map<MessageType, MessageSpec> _messages;
 };
 
-class Server {
-    private:
-        int sock;
-        Protocol protocol;
-        int port;
-
-    public:
-        Server(int po);
-        void run();
-        void sendWelcome(sockaddr_in& client_addr, socklen_t addr_len);
-};
+#endif 

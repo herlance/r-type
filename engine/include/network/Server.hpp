@@ -19,7 +19,6 @@
 #include <cstddef>
 #include <cstdarg>
 #include <cstdint>
-#include "Error.hpp"
 
 // Cross-platform socket includes
 #ifdef _WIN32
@@ -32,30 +31,17 @@
     #include <arpa/inet.h>
     #include <unistd.h>
 #endif
+#include "Protocol.hpp"
 
 class Server {
-    public:
-        Server(int port);
-        ~Server();
-
-        void start();
-        void stop();
-
-        void handleIncomingMessages();
-        // void broadcastSnapshot(const Snapshot& snapshot);
-
     private:
-        int _port;
-        bool _running;
+        int sock;
+        Protocol protocol;
+        int port;
 
-        // Map clientID -> session
-        // std::unordered_map<int, std::unique_ptr<ClientSession>> _clients;
-
-        // GameState _gameState;
-
-        // void handleNewConnection(const NetMessage& msg);
-        // void handleInput(int clientId, const NetMessage& msg);
-        void handleDisconnect(int clientId);
-    };
-
+    public:
+        Server(int po);
+        void run();
+        void sendWelcome(sockaddr_in& client_addr, socklen_t addr_len);
+};
 #endif /* SERVER_HPP */
