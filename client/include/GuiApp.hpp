@@ -15,10 +15,7 @@
     #include <SFML/Network.hpp>
     #include <SFML/OpenGL.hpp>
     #include <SFML/Main.hpp>
-    #include <arpa/inet.h>
     #include <cmath>
-    #include <sys/socket.h>
-    #include <netinet/in.h>
     #include <unordered_map>
     #include <chrono>
     #include <string>

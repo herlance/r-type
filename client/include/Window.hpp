@@ -15,10 +15,7 @@
     #include <SFML/Network.hpp>
     #include <SFML/OpenGL.hpp>
     #include <SFML/Main.hpp>
-    #include <arpa/inet.h>
     #include <cmath>
-    #include <sys/socket.h>
-    #include <netinet/in.h>
     #include <unordered_map>
     #include <chrono>
     #include <string>
@@ -32,14 +29,13 @@ public:
 
     bool isOpen() const;
     void pollEvents();          // Récupère les événements clavier/souris
-    void clear();               // Efface l’écran
+    void clear();               // Efface l'écran
     void display();             // Affiche ce qui a été dessiné
     sf::RenderWindow& Handle(); // Accès direct à la fenêtre SFML
 
 private:
     sf::RenderWindow window;
 };
-
 
 #endif
 
