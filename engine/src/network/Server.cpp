@@ -5,26 +5,67 @@
 ** Server.cpp
 */
 
-#include "../include/network/Server.hpp"
+#include "../../include/network/Server.hpp"
+
+// Cross-platform socket initialization
+#ifdef _WIN32
+    #include <winsock2.h>
+    #include <ws2tcpip.h>
+    #pragma comment(lib, "ws2_32.lib")
+    #define close_socket closesocket
+    typedef int socklen_t;
+#else
+    #include <sys/socket.h>
+    #include <netinet/in.h>
+    #include <arpa/inet.h>
+    #include <unistd.h>
+    #define close_socket close
+#endif
 
 Server::Server(int po) : port(po)
 {
+#ifdef _WIN32
+    // Initialize Winsock
+    WSADATA wsaData;
+    if (WSAStartup(MAKEWORD(2, 2), &wsaData) != 0) {
+        std::cerr << "WSAStartup failed" << std::endl;
+        exit(EXIT_FAILURE);
+    }
+#endif
+
     sock = socket(AF_INET, SOCK_DGRAM, 0);
-    if (sock < 0) {
+    if (sock == -1) {
+#ifdef _WIN32
+        std::cerr << "socket failed: " << WSAGetLastError() << std::endl;
+#else
         perror("socket failed");
+#endif
         exit(EXIT_FAILURE);
     }
 
     sockaddr_in server_addr{};
     server_addr.sin_family = AF_INET;
     server_addr.sin_addr.s_addr = INADDR_ANY;
-    server_addr.sin_port = htons(port);
+    server_addr.sin_port = htons(static_cast<u_short>(port));
 
-    if (bind(sock, (struct sockaddr*)&server_addr, sizeof(server_addr)) < 0) {
+    if (bind(sock, (struct sockaddr*)&server_addr, sizeof(server_addr)) == -1) {
+#ifdef _WIN32
+        std::cerr << "bind failed: " << WSAGetLastError() << std::endl;
+#else
         perror("bind failed");
+#endif
         exit(EXIT_FAILURE);
     }
     std::cout << "Server started on port " << port << std::endl;
+}
+
+Server::~Server() {
+    if (sock != -1) {
+        close_socket(sock);
+    }
+#ifdef _WIN32
+    WSACleanup();
+#endif
 }
 
 void Server::run() {

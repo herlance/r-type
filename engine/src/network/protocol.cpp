@@ -1,4 +1,4 @@
-#include "../include/network/Protocol.hpp"
+#include "../../include/network/Protocol.hpp"
 #include <stdexcept>
 #include <vector>
 

@@ -19,28 +19,30 @@
 #include <cstddef>
 #include <cstdarg>
 #include <cstdint>
-
 // Cross-platform socket includes
 #ifdef _WIN32
     #include <winsock2.h>
     #include <ws2tcpip.h>
     #pragma comment(lib, "ws2_32.lib")
+    typedef SOCKET socket_t;
 #else
     #include <sys/socket.h>
     #include <netinet/in.h>
     #include <arpa/inet.h>
     #include <unistd.h>
+    typedef int socket_t;
 #endif
 #include "Protocol.hpp"
 
 class Server {
     private:
-        int sock;
+        socket_t sock;
         Protocol protocol;
         int port;
 
     public:
         Server(int po);
+        ~Server();
         void run();
         void sendWelcome(sockaddr_in& client_addr, socklen_t addr_len);
 };

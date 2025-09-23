@@ -12,10 +12,6 @@
     #include <string>
     #include <iostream>
     #include <cstring>
-    #include <unistd.h>
-    #include <arpa/inet.h>
-    #include <sys/socket.h>
-    #include <netinet/in.h>
     #include <thread>
     #include <mutex>
     #include <vector>
@@ -27,6 +23,17 @@
     #include "../include/Window.hpp"
     #include <SFML/Graphics.hpp>
     #include <SFML/Window.hpp>
+
+// Cross-platform socket includes
+#ifdef _WIN32
+    #include <winsock2.h>
+    #include <ws2tcpip.h>
+    #pragma comment(lib, "ws2_32.lib")
+#else
+    #include <sys/socket.h>
+    #include <netinet/in.h>
+    #include <arpa/inet.h>
+#endif
 
 class Network {
     public:

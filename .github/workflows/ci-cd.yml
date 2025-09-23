@@ -1,22 +1,19 @@
 name: R-Type CI/CD
 
 on:
-  # CI triggered on pull requests into the "main" branch
   pull_request:
-    branches: [ "main" ]
-  # CD triggered on tags matching "vX.Y.Z" pattern
+    branches: [ "main" ]   # CI seulement sur PR vers main
   push:
     tags:
-      - "v*"
-  # Manual trigger possible
-  workflow_dispatch:
+      - "v*"               # CD déclenché sur les tags "vX.Y.Z"
+  workflow_dispatch:        # lancement manuel possible
 
 jobs:
   build:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-2022]
+        os: [ubuntu-latest, windows-2022]
     runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout repo
@@ -28,7 +25,7 @@ jobs:
           python-version: '3.11'
           cache: 'pip'
 
-      # Cache Conan to avoid recompiling libraries
+      # Cache Conan pour éviter recompilation des libs
       - name: Cache Conan
         uses: actions/cache@v3
         with:
@@ -61,15 +58,6 @@ jobs:
               libxcb-dri3-dev uuid-dev libxcb-cursor-dev libxcb-dri2-0-dev libxcb-present-dev libxcb-util-dev \
               libxcb-composite0-dev libxcb-ewmh-dev libxcb-res0-dev"
           fi
-
-      - name: Install system dependencies (macOS only)
-        if: runner.os == 'macOS'
-        shell: bash
-        run: |
-          set -eux
-          brew update
-          brew install freetype libpng jpeg-turbo flac openal-soft pkg-config
-          brew list --versions freetype libpng jpeg-turbo flac openal-soft || true
 
       - name: Install Conan (venv)
         shell: bash
@@ -139,10 +127,6 @@ jobs:
           # Use compiler profile override for consistency; on Windows/macOS the compiler may differ
           EXTRA_OPTS=""
           case "$RUNNER_OS" in
-            "macOS")
-              # Prefer shared dylibs on macOS, disable Apple frameworks
-              EXTRA_OPTS+=" -o sfml/*:framework=False -o sfml/*:shared=True"
-              ;;
             *)
               EXTRA_OPTS+=" -o sfml/*:shared=True"
               ;;
@@ -165,26 +149,6 @@ jobs:
             n=$((n+1))
             echo "Conan install failed, retry $n/5..."; sleep 30
           done
-      
-      - name: Debug SFML CMakeDeps (macOS)
-        if: runner.os == 'macOS'
-        shell: bash
-        run: |
-          set -eux
-          echo "== Conan cache path for sfml =="
-          PKG=$(conan cache path sfml/2.6.1 | tail -n 1 || true)
-          echo "SFML package at: ${PKG}"
-          if [ -n "${PKG}" ] && [ -d "${PKG}" ]; then
-            ls -la "${PKG}" || true
-            ls -la "${PKG}/lib" || true
-            ls -la "${PKG}/lib64" || true
-          fi
-          echo "== SFML-Target-release.cmake (head) =="
-          head -n 120 build/SFML-Target-release.cmake || true
-          echo "== grep CONAN_PACKAGE_LIBS_RELEASE =="
-          grep -n "CONAN_PACKAGE_LIBS_RELEASE" build/SFML-Target-release.cmake || true
-          echo "== List SFML files in build =="
-          ls -la build | grep -i sfml || true
 
       - name: Debug SFML CMakeDeps (Windows)
         if: runner.os == 'Windows'
@@ -205,7 +169,7 @@ jobs:
           grep -n "CONAN_PACKAGE_LIBS_RELEASE" build/SFML-Target-release.cmake || true
           echo "== List build dir =="
           ls -la build || true
-          
+
 
       - name: Clean stale CMake cache
         shell: bash
@@ -227,7 +191,7 @@ jobs:
         shell: bash
         run: cd build && ctest --output-on-failure
 
-      # Only upload artifacts (binaries) for pull requests
+      # Upload artefacts (binaires) uniquement pour les PR
       - name: Upload binaries
         if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@v4
@@ -273,7 +237,7 @@ jobs:
               libxcb-randr0-dev libxcb-shape0-dev libxcb-sync-dev libxcb-xfixes0-dev libxcb-xinerama0-dev \
               libxcb-dri3-dev uuid-dev libxcb-cursor-dev libxcb-dri2-0-dev libxcb-present-dev libxcb-util-dev \
               libxcb-composite0-dev libxcb-ewmh-dev libxcb-res0-dev"
-            
+
           fi
 
       - name: Install Conan (venv)
@@ -329,4 +293,3 @@ jobs:
           files: build/*.zip
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
