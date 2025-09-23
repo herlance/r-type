@@ -5,7 +5,6 @@
 ** System.hpp
 */
 
-// include/engine/System.hpp
 #pragma once
 #include <vector>
 #include "Entity.hpp"
