@@ -56,6 +56,12 @@ Server::Server(int po) : port(po)
 #endif
         exit(EXIT_FAILURE);
     }
+    struct timeval timeout;
+    timeout.tv_sec = 5;
+    timeout.tv_usec = 0;
+    if (setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)) < 0) {
+        throw std::runtime_error("Erreur: setsockopt timeout échoué");
+    }
     std::cout << "Server started on port " << port << std::endl;
 }
 
@@ -68,18 +74,32 @@ Server::~Server() {
 #endif
 }
 
+void Server::stop() {
+    bool running = false;
+    close(sock);
+}
+
 void Server::run() {
-    while (true) {
+    bool running = true;
+    while (running) {
         sockaddr_in client_addr{};
         socklen_t addr_len = sizeof(client_addr);
         char buffer[1024];
         int bytes_received = recvfrom(sock, buffer, sizeof(buffer), 0,
                                         (struct sockaddr*)&client_addr, &addr_len);
+        if (bytes_received < 0) {
+            std::cout << "Timeout atteint, arrêt du serveur" << std::endl;
+            break;
+        }
         if (bytes_received > 0) {
             MessageType type = static_cast<MessageType>(buffer[0]);
             switch(type) {
                 case MessageType::HELLO:
                     sendWelcome(client_addr, addr_len);
+                    break;
+                case MessageType::DISCONNECT:
+                    std::cout << "Client déconnecté" << std::endl;
+                    stop();
                     break;
                 default:
                     std::cout << "Message inconnu reçu" << std::endl;
