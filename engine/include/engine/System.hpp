@@ -6,8 +6,8 @@
 */
 
 #pragma once
-#include <vector>
 #include "Entity.hpp"
+#include <vector>
 
 class System {
     public:
