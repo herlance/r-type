@@ -7,7 +7,8 @@
 
 #pragma once
 #include "../engine/System.hpp"
-
+#include "../components/PositionComponent.hpp"
+#include "../components/SpriteComponent.hpp"
 
 class RenderSystem : public System {
 public:
