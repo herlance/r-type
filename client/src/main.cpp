@@ -22,12 +22,11 @@ int main(int ac, char* av[])
         std::string serverIp = "127.0.0.1";
         int serverPort = 4242;
 
-        if (ac == 3) {
-            serverIp = av[1];
-            serverPort = std::stoi(av[2]);
+        if (ac == 2) {
+            serverPort = std::stoi(av[1]);
         }
         else if (ac != 1) {
-            std::cerr << "Usage: " << av[0] << " [server_ip server_port]" << std::endl;
+            std::cerr << "Usage: " << av[0] << " [server_port]" << std::endl;
             return 84;
         }
         std::cout << "Connexion au serveur " << serverIp << ":" << serverPort << "..." << std::endl;
