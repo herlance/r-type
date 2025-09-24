@@ -18,5 +18,4 @@ int main(int argc, char** argv) {
     server.run();
     std::cout << "r-type_server starting on port " << argv[1] << std::endl;
     return 0;
-
 }
