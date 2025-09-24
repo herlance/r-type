@@ -7,8 +7,6 @@
 
 #pragma once
 #include "../engine/System.hpp"
-#include "../components/PositionComponent.hpp"
-#include "../components/VelocityComponent.hpp"
 
 class PhysicsSystem : public System {
 public:
