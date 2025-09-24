@@ -10,42 +10,39 @@
 #include <thread>
 #include <chrono>
 #include <string>
+#include "../include/MapManager.hpp"
 
 GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title)
     : window(width, height, title), running(true)
 {
-    // Charger la map (fond)
+    mapPos = {0.f, 0.f};
     if (!mapTexture.loadFromFile("ressources/map.png")) {
         std::cerr << "Erreur: impossible de charger ressources/map.png" << std::endl;
     }
     mapSprite.setTexture(mapTexture);
 
-    // Charger et lancer musique de fond
     if (!audio.loadMusic("bgm", "ressources/sounds/sound.ogg")) {
         std::cerr << "Erreur: impossible de charger ressources/sounds/sound.ogg" << std::endl;
     } else {
-        audio.playMusic("bgm", true, 70.f); // boucle + volume 70%
+        audio.playMusic("bgm", true, 70.f);
     }
 }
 
 void GuiApp::run()
 {
+    sf::Clock clock;
     while (running && window.isOpen()) {
-        // 1. Events
+        float dt = clock.restart().asSeconds();
         window.pollEvents();
-
-        // 2. Audio update
         audio.update();
+        rtype::manageViewMap(mapSprite, mapPos, mapSpeed, dt);
 
-        // 3. Render
         window.clear();
-        window.Handle().draw(mapSprite); // affiche la map
+        window.Handle().draw(mapSprite);
         window.display();
 
-        // 60 fps ≈ 16 ms
-        std::this_thread::sleep_for(std::chrono::milliseconds(16));
+        // Laisse le CPU respirer si boucle trop rapide
+        std::this_thread::sleep_for(std::chrono::milliseconds(8));
     }
-
-    // Stop musique à la fermeture
     audio.stopAllMusic();
 }

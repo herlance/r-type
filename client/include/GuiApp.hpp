@@ -36,6 +36,8 @@ private:
 
     sf::Texture mapTexture;
     sf::Sprite mapSprite;
+    sf::Vector2f mapPos;
+    float mapSpeed = 25.f;
 
     bool running;
 };

@@ -17,15 +17,15 @@ struct Star {
 };
 
 class Starfield {
-public:
-    Starfield(unsigned int numStars, float width, float height);
-    void update(float dt);
-    void draw(sf::RenderWindow& window);
+    public:
+        Starfield(unsigned int numStars, float width, float height);
+        void update(float dt);
+        void draw(sf::RenderWindow& window);
 
-private:
-    std::vector<Star> stars;
-    float screenWidth;
-    float screenHeight;
+    private:
+        std::vector<Star> stars;
+        float screenWidth;
+        float screenHeight;
 };
 
 #endif
