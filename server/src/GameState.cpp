@@ -29,8 +29,7 @@
 // GameState constructor
 // Initializes all game state variables and reserves memory for optimal performance
 GameState::GameState() : nextPlayerId(1), nextEnemyId(1), nextBulletId(1), nextBonusId(1),
-                         lastTick(std::chrono::steady_clock::now()),
-                         gameTime(0.0f), gameState(0) {
+                         gameTime(0.0f), lastTick(std::chrono::steady_clock::now()), gameState(0) {
     // Reserve memory for collections to avoid frequent reallocations during gameplay
     // These initial sizes are based on typical game session requirements
     players.reserve(10);    // Support for up to 10 players
@@ -177,6 +176,12 @@ void GameState::tick() {
             std::cout << "[GameState] Combo lost!" << std::endl;
         }
     }
+
+    // TODO: Implement combo system
+    // - Increase combo when player kills enemies quickly
+    // - Apply score multiplier based on combo
+    // - Visual feedback for active combos
+    (void)comboCounter; // Suppress unused variable warning for now
 
     // 5. SPECIAL EVENTS (every 2 minutes)
     static float eventTimer = 0.0f;
@@ -375,6 +380,12 @@ void GameState::updatePlayers(float deltaTime) {
     // Player updates are handled directly in processInput()
     // This function is reserved for future player-specific logic
     // such as passive effects, animations, or AI behaviors
+
+    // TODO: Add player-specific update logic here
+    // - Apply passive effects (healing, damage over time)
+    // - Update animations and visual effects
+    // - Handle AI for non-player entities
+    (void)deltaTime; // Suppress unused parameter warning for now
 }
 
 // Update all active enemies

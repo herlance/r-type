@@ -204,8 +204,8 @@ private:
 
     // Game state variables
     float gameTime;     // Total elapsed game time
-    int gameState;      // Current game state (0=running, 1=game_over, 2=victory)
     std::chrono::steady_clock::time_point lastTick; // Timestamp of last tick
+    int gameState;      // Current game state (0=running, 1=game_over, 2=victory)
 
     // Game constants
     static constexpr float TICK_RATE = 1.0f / 60.0f;    // 60 ticks per second
