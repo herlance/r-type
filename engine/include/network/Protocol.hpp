@@ -9,7 +9,14 @@
 
 // Cross-platform socket includes
 #ifdef _WIN32
+    // Ensure a recent Windows SDK feature set for socket APIs
+    #ifndef _WIN32_WINNT
+    #  define _WIN32_WINNT 0x0601
+    #endif
     #include <winsock2.h>
+    // Needed for multicast source filter types (e.g., IP_MSFILTER/PIP_MSFILTER)
+    #include <mstcpip.h>
+    // Important: include mstcpip.h BEFORE ws2tcpip.h so inline helpers see PIP_MSFILTER
     #include <ws2tcpip.h>
     #pragma comment(lib, "ws2_32.lib")
 #else

@@ -131,8 +131,8 @@ void GameState::tick() {
         // Spawn 3-5 enemies in different positions
         int enemyCount = 3 + (rand() % 3); // 3 to 5 enemies
         for (int i = 0; i < enemyCount; i++) {
-            float x = 850 + (i * 100); // Right side of screen
-            float y = 50 + (rand() % 500); // Random height
+            float x = 850.0f + (i * 100); // Right side of screen
+            float y = 50.0f + (rand() % 500); // Random height
             spawnEnemy(x, y);
         }
         std::cout << "[GameState] Enemy wave spawned: " << enemyCount << " enemies" << std::endl;
@@ -157,7 +157,7 @@ void GameState::tick() {
     // 3. RANDOM BONUS SPAWNING
     // 5% chance per tick to spawn a bonus
     if (rand() % 100 < 5) {
-        float x = 400 + (rand() % 200); // Random X position
+        float x = 400.0f + (rand() % 200); // Random X position
         float y = 50;                   // Top of screen
         int bonusType = rand() % 2;     // 0 = life, 1 = weapon upgrade
         spawnBonus(x, y, bonusType);
@@ -190,8 +190,8 @@ void GameState::tick() {
     if (eventTimer >= 120.0f) { // 2 minutes
         // Boss event: spawn multiple enemies at once
         for (int i = 0; i < 10; i++) {
-            float x = 900 + (i * 50);
-            float y = 100 + (i * 40) % 400;
+            float x = 900.0f + (i * 50);
+            float y = 100.0f + (i * 40) % 400;
             spawnEnemy(x, y);
         }
         std::cout << "[GameState] BOSS EVENT TRIGGERED!" << std::endl;

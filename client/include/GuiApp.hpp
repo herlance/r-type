@@ -8,11 +8,23 @@
 #ifndef GUIAPP_HPP
     #define GUIAPP_HPP
     #pragma once
+    
+    #ifdef _WIN32
+        #ifndef WIN32_LEAN_AND_MEAN
+            #define WIN32_LEAN_AND_MEAN
+        #endif
+        #ifndef NOMINMAX
+            #define NOMINMAX
+        #endif
+        // Prevent legacy winsock.h inclusion before winsock2.h
+        #ifndef _WINSOCKAPI_
+            #define _WINSOCKAPI_
+        #endif
+    #endif
     #include <SFML/Graphics.hpp>
     #include <SFML/Window.hpp>
     #include <SFML/System.hpp>
     #include <SFML/Audio.hpp>
-    #include <SFML/Network.hpp>
     #include <SFML/OpenGL.hpp>
     #include <SFML/Main.hpp>
     #include <cmath>
@@ -36,6 +48,8 @@ private:
 
     sf::Texture mapTexture;
     sf::Sprite mapSprite;
+    sf::Vector2f mapPos;
+    float mapSpeed = 25.f;
 
     bool running;
 };
