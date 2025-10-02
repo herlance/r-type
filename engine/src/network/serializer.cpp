@@ -63,7 +63,7 @@ std::vector<uint8_t> Serializer::serializeSnapshot(const SnapshotMsg& msg)
         buffer.push_back((ent.x >> 8) & 0xFF);
         buffer.push_back(ent.y & 0xFF);
         buffer.push_back((ent.y >> 8) & 0xFF);
-        buffer.push_back(ent.state);
+        buffer.push_back(e.state);
     }
     return buffer;
 }
