@@ -51,3 +51,38 @@ InputMsg Serializer::deserializeInput(const std::vector<uint8_t>& buf)
     return msg;
 }
 
+std::vector<uint8_t> Serializer::serializeSnapshot(const SnapshotMsg& msg)
+{
+    std::vector<uint8_t> buffer;
+
+    static_cast<uint8_t>(MessageType::SNAPSHOT);
+    buffer.push_back(msg.entityCount);
+    for (const auto& ent : msg.entities) {
+        buffer.push_back(ent.entityId);
+        buffer.push_back(ent.x & 0xFF);
+        buffer.push_back((ent.x >> 8) & 0xFF);
+        buffer.push_back(ent.y & 0xFF);
+        buffer.push_back((ent.y >> 8) & 0xFF);
+        buffer.push_back(ent.state);
+    }
+    return buffer;
+}
+
+SnapshotMsg Serializer::deserializeSnapshot(const std::vector<uint8_t>& buf)
+{
+    if (buf.size() < 2) throw std::runtime_error("Buffer trop petit pour Snapshot");
+    SnapshotMsg msg;
+    msg.entityCount = buf[1];
+
+    size_t offset = 2;
+    for (int i = 0; i < msg.entityCount; i++) {
+        if (offset + 6 > buf.size()) break;
+        NetEntity ent;
+        ent.entityId = buf[offset++];
+        ent.x = static_cast<int16_t>(buf[offset] | (buf[offset + 1] << 8)); offset += 2;
+        ent.y = static_cast<int16_t>(buf[offset] | (buf[offset + 1] << 8)); offset += 2;
+        ent.state = buf[offset++];
+        msg.entities.push_back(ent);
+    }
+    return msg;
+}
