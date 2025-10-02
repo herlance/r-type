@@ -9,7 +9,15 @@
 
 // Cross-platform socket initialization
 #ifdef _WIN32
+    #ifndef _WIN32_WINNT
+    #  define _WIN32_WINNT 0x0601
+    #endif
+    #ifndef WIN32_LEAN_AND_MEAN
+    #  define WIN32_LEAN_AND_MEAN
+    #endif
     #include <winsock2.h>
+    // Include mstcpip first to ensure dependent types are visible
+    #include <mstcpip.h>
     #include <ws2tcpip.h>
     #pragma comment(lib, "ws2_32.lib")
     #define close_socket closesocket
