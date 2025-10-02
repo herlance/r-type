@@ -18,3 +18,14 @@ std::vector<uint8_t> Serializer::serializeHello(const HelloMsg& msg)
     buffer.push_back('\0');
     return buffer;
 }
+
+HelloMsg Serializer::deserializeHello(const std::vector<uint8_t>& buf)
+{
+    HelloMsg msg;
+    if (buf.size() < 2) throw std::runtime_error("Buffer trop petit pour HelloMsg");
+
+    msg.version = buf[1];
+    msg.playerName = std::string(buf.begin() + 2, buf.end() - 1);
+    return msg;
+}
+
