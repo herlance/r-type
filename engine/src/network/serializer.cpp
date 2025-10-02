@@ -29,3 +29,14 @@ HelloMsg Serializer::deserializeHello(const std::vector<uint8_t>& buf)
     return msg;
 }
 
+std::vector<uint8_t> Serializer::serializeInput(const InputMsg& msg)
+{
+    return {
+        static_cast<uint8_t>(MessageType::INPUT),
+        msg.playerId,
+        msg.shoot,
+        static_cast<uint8_t>(msg.dx),
+        static_cast<uint8_t>(msg.dy)
+    };
+}
+
