@@ -40,3 +40,14 @@ std::vector<uint8_t> Serializer::serializeInput(const InputMsg& msg)
     };
 }
 
+InputMsg Serializer::deserializeInput(const std::vector<uint8_t>& buf)
+{
+    if (buf.size() < 5) throw std::runtime_error("Buffer trop petit pour InputMsg");
+    InputMsg msg;
+    msg.playerId = buf[1];
+    msg.shoot = buf[2];
+    msg.dx = static_cast<int8_t>(buf[3]);
+    msg.dy = static_cast<int8_t>(buf[4]);
+    return msg;
+}
+
