@@ -1,4 +1,11 @@
-#pragma once
+/*
+** EPITECH PROJECT, 2025
+** G-CPP-500-COT-5-1-rtype-4
+** File description:
+** serialisation.hpp
+*/
+
+
 #include <cstdint>
 #include <vector>
 #include <string>
@@ -29,13 +36,15 @@ struct SnapshotMsg {
 };
 
 class Serializer {
-public:
-    static std::vector<uint8_t> serializeHello(const HelloMsg& msg);
-    static HelloMsg deserializeHello(const std::vector<uint8_t>& buf);
+    private:
+        Serializer() = default;
+    public:
+        static std::vector<uint8_t> serializeHello(const HelloMsg& msg);
+        static HelloMsg deserializeHello(const std::vector<uint8_t>& buf);
 
-    static std::vector<uint8_t> serializeInput(const InputMsg& msg);
-    static InputMsg deserializeInput(const std::vector<uint8_t>& buf);
+        static std::vector<uint8_t> serializeInput(const InputMsg& msg);
+        static InputMsg deserializeInput(const std::vector<uint8_t>& buf);
 
-    static std::vector<uint8_t> serializeSnapshot(const SnapshotMsg& msg);
-    static SnapshotMsg deserializeSnapshot(const std::vector<uint8_t>& buf);
+        static std::vector<uint8_t> serializeSnapshot(const SnapshotMsg& msg);
+        static SnapshotMsg deserializeSnapshot(const std::vector<uint8_t>& buf);
 };

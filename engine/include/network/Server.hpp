@@ -52,6 +52,7 @@ class Server {
         Server(int po);
         ~Server();
         void run();
+        void stop();
         void sendWelcome(sockaddr_in& client_addr, socklen_t addr_len);
 };
 #endif /* SERVER_HPP */
