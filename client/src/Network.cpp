@@ -6,9 +6,31 @@
 */
 
 #include "../include/Network.hpp"
-#include <stdexcept>
-#include <iostream>
-#include <cstdint>
+
+// Cross-platform socket includes
+#ifdef _WIN32
+    #ifndef _WIN32_WINNT
+    #  define _WIN32_WINNT 0x0601
+    #endif
+    #ifndef WIN32_LEAN_AND_MEAN
+    #  define WIN32_LEAN_AND_MEAN
+    #endif
+    #ifndef NOMINMAX
+    #  define NOMINMAX
+    #endif
+    #include <winsock2.h>
+    // Include mstcpip first to ensure dependent types are visible
+    #include <mstcpip.h>
+    #include <ws2tcpip.h>
+    #pragma comment(lib, "ws2_32.lib")
+    #define close_socket closesocket
+#else
+    #include <sys/socket.h>
+    #include <netinet/in.h>
+    #include <arpa/inet.h>
+    #include <unistd.h>
+    #define close_socket close
+#endif
 
 Network::Network(const std::string& ip, int port)
 {
@@ -22,30 +44,43 @@ Network::Network(const std::string& ip, int port)
 
     // Créer le socket UDP
     sock = socket(AF_INET, SOCK_DGRAM, 0);
-    if (sock == INVALID_SOCK)
+#ifdef _WIN32
+    if (sock == INVALID_SOCKET)
         throw std::runtime_error("Erreur: impossible de créer le socket UDP");
-    std::memset(&serverAddr, 0, sizeof(serverAddr));
-    serverAddr.sin_family = AF_INET;
-    serverAddr.sin_port = htons(static_cast<u_short>(port));
-    if (inet_pton(AF_INET, ip.c_str(), &serverAddr.sin_addr) <= 0)
-        throw std::runtime_error("Erreur: adresse IP invalide");
+#else
+    if (sock == -1)
+            throw std::runtime_error("Erreur: impossible de créer le socket UDP");
+#endif
+        std::memset(&serverAddr, 0, sizeof(serverAddr));
+        serverAddr.sin_family = AF_INET;
+        serverAddr.sin_port = htons(port);
+        if (inet_pton(AF_INET, ip.c_str(), &serverAddr.sin_addr) <= 0)
+            throw std::runtime_error("Erreur: adresse IP invalide");
 }
 
 Network::~Network()
 {
-    if (sock != INVALID_SOCK)
-        CLOSE_SOCKET(sock);
 #ifdef _WIN32
+    if (sock != INVALID_SOCKET)
+        close_socket(sock);
     WSACleanup();
+#else
+    if (sock != -1)
+        close_socket(sock);
 #endif
 }
 
 void Network::sendCommand()
 {
     uint8_t message = 0x01;
-    ssize_t sentBytes = sendto(sock, (const char*)&message, sizeof(message), 0,
-                               (struct sockaddr*)&serverAddr, sizeof(serverAddr));
-    if (sentBytes == SOCKET_ERR) {
+    int sentBytes = sendto(sock, (const char*)&message, sizeof(message), 0,
+                            (struct sockaddr*)&serverAddr, sizeof(serverAddr));
+#ifdef _WIN32
+    if (sentBytes == SOCKET_ERROR)
+#else
+    if (sentBytes == -1)
+#endif
+    {
         std::cerr << "Erreur: impossible d'envoyer la commande au serveur" << std::endl;
     } else {
         std::cout << "Commande envoyée au serveur" << std::endl;

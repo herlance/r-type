@@ -27,6 +27,7 @@ jobs:
 
       # Cache Conan pour éviter recompilation des libs
       - name: Cache Conan
+        id: cache-conan
         uses: actions/cache@v3
         with:
           path: ${{ github.workspace }}/.conan2
