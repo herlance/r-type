@@ -24,22 +24,26 @@
     #include "../include/Error.hpp"
     #include "../include/Window.hpp"
     #include "../include/AudioManager.hpp"
+    #include "../include/InputManager.hpp"
+   
 
 class GuiApp {
 public:
-    GuiApp(unsigned int width, unsigned int height, const std::string& title);
+    GuiApp(unsigned int width, unsigned int height, const std::string& title, unsigned short port);
     void run();
 
 private:
     Window window;
     AudioManager audio;
-
+    InputManager input;
     sf::Texture mapTexture;
     sf::Sprite mapSprite;
     sf::Vector2f mapPos;
     float mapSpeed = 25.f;
-
     bool running;
+    sf::UdpSocket socket;
+    sf::IpAddress serverIp;
+    unsigned short serverPort;
 };
 
 #endif
