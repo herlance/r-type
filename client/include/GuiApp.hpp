@@ -41,6 +41,9 @@ private:
     sf::Vector2f mapPos;
     float mapSpeed = 25.f;
     bool running;
+    sf::UdpSocket socket;
+    sf::IpAddress serverIp;
+    unsigned short serverPort;
 };
 
 #endif
