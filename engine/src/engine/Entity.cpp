@@ -5,21 +5,10 @@
 ** Entity.cpp
 */
 
-#include "Entity.hpp"
+#include "../../include/engine/Entity.hpp"
 
 Entity::Entity() {}
 
-template<typename T>
-void Entity::addComponent(std::shared_ptr<T> component)
-{
-    _components[typeid(T)] = component;
-}
-
-template<typename T>
-T* Entity::getComponent()
-{
-    auto it = _components.find(typeid(T));
-    if (it != _components.end())
-        return dynamic_cast<T*>(it->second.get());
-    return nullptr;
-}
+// Note: Les méthodes template addComponent<T> et getComponent<T>
+// sont définies dans Entity.hpp car elles doivent être visibles
+// au moment de l'instanciation.

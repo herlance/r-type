@@ -1,12 +1,15 @@
 [requires]
-sfml/2.6.0
-asio/1.28.0
-spdlog/1.14.1
-gtest/1.14.0
+# Core dependencies needed for engine
+asio/1.28.0       # Networking (Asio standalone, no Boost)
+spdlog/1.14.1     # Logging system
+gtest/1.14.0      # Unit testing framework
 
-[options]
-sfml/*:shared=True
+# SFML disabled since we're only building engine now
+# sfml/2.6.0
 
 [generators]
 CMakeToolchain
 CMakeDeps
+
+[options]
+# No SFML options needed

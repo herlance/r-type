@@ -1,0 +1,11 @@
+[requires]
+asio/1.28.0
+spdlog/1.14.1
+gtest/1.14.0
+
+[generators]
+CMakeToolchain
+CMakeDeps
+
+[layout]
+cmake_layout

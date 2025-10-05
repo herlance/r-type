@@ -10,16 +10,19 @@
     #pragma once
     #include <SFML/Window.hpp>
     #include <cstdint>
+    #include <vector>
 
-struct PlayerInput {
-    bool up, down, left, right, shoot;
-    uint32_t tick; // pour synchronisation réseau
+enum class InputType {
+    LEFT = 0x03,
+    RIGHT = 0x04,
+    SHOOT = 0x05,
+    UP = 0x06,
+    DOWN = 0x07,
 };
 
 class InputManager {
-public:
-    PlayerInput poll();   // Lire les touches actuelles et retourner une struct
-    void handleEvent(const sf::Event& event); // gestion événements (ex: menu, pause)
+    public:
+        std::vector <InputType> poll();
 };
 
 #endif

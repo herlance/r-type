@@ -100,9 +100,7 @@ r-type/
 ├── tests/
 ├── assets/
 └── docs/
-```
 
-```
 
 ---
 

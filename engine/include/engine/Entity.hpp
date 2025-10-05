@@ -15,11 +15,22 @@ class Component;
 class Entity {
     public:
         Entity();
+        
         template<typename T>
-        void addComponent(std::shared_ptr<T> component);
+        void addComponent(std::shared_ptr<T> component) {
+            static_assert(std::is_base_of_v<Component, T>, "T must derive from Component");
+            _components[std::type_index(typeid(T))] = component;
+        }
 
         template<typename T>
-        T* getComponent();
+        T* getComponent() {
+            static_assert(std::is_base_of_v<Component, T>, "T must derive from Component");
+            auto it = _components.find(std::type_index(typeid(T)));
+            if (it != _components.end()) {
+                return static_cast<T*>(it->second.get());
+            }
+            return nullptr;
+        }
 
     private:
         std::unordered_map<std::type_index, std::shared_ptr<Component>> _components;
