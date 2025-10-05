@@ -1,38 +1,68 @@
-# Engine (lib statique) : ECS, ResourceManager, systems, headers
-project(engine)
+# Engine executable - ECS, ResourceManager, systems, headers
+cmake_minimum_required(VERSION 3.22)
+project(engine VERSION 0.1.0 LANGUAGES CXX)
 
+# --- Options globales -------------------------
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+# Toolchain Conan (si disponible)
+if(DEFINED CMAKE_TOOLCHAIN_FILE)
+  message(STATUS "Using CMake toolchain: ${CMAKE_TOOLCHAIN_FILE}")
+endif()
+
+# Warnings et flags de compilation
+if(MSVC)
+  add_compile_options(/W4)
+else()
+  add_compile_options(-Wall -Wextra -Wpedantic)
+endif()
+
+# Collecter tous les fichiers sources
 file(GLOB_RECURSE ENGINE_SOURCES CONFIGURE_DEPENDS
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/network/*.cpp")
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp")
 file(GLOB_RECURSE ENGINE_HEADERS CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/include/*.hpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/include/*.h")
 
-add_library(engine STATIC ${ENGINE_SOURCES} ${ENGINE_HEADERS})
+# Créer un exécutable engine
+add_executable(engine ${ENGINE_SOURCES} ${ENGINE_HEADERS})
 
-# Include path: consommateurs (client & server) ont accès aux headers publics
+# Include path: pour que l'engine trouve ses propres headers
 target_include_directories(engine
-    PUBLIC
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-        $<INSTALL_INTERFACE:include>   # si on installe la lib
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
 
-# C++ standard (hérité du parent normalement, mais explicite)
-target_compile_features(engine PUBLIC cxx_std_20)
+# C++ standard
+target_compile_features(engine PRIVATE cxx_std_20)
 
-# Link dependencies that engine needs (Asio, threads...). Prefer package-manager provided targets.
+# Link dependencies - Threads
 find_package(Threads REQUIRED)
 target_link_libraries(engine PRIVATE Threads::Threads)
 
-# If Asio or Boost::asio imported target exists, link it. Package manager should provide these.
-if(TARGET Asio::asio)
-  target_link_libraries(engine PUBLIC Asio::asio)
-elseif(TARGET Boost::asio)
-  target_link_libraries(engine PUBLIC Boost::asio)
+# Chercher les dépendances Conan
+find_package(asio QUIET)
+find_package(spdlog QUIET)
+
+# Link dependencies
+if(TARGET asio::asio)
+  target_link_libraries(engine PRIVATE asio::asio)
+  message(STATUS "Found Asio from Conan")
+else()
+  message(WARNING "Asio not found - engine may not compile properly")
 endif()
 
-# Expose a define for engine users (exemple)
-target_compile_definitions(engine PUBLIC RTYPE_ENGINE=1)
+if(TARGET spdlog::spdlog)
+  target_link_libraries(engine PRIVATE spdlog::spdlog)
+  message(STATUS "Found spdlog from Conan")
+else()
+  message(WARNING "spdlog not found - using header-only mode")
+endif()
 
-# Small install (optional)
-install(TARGETS engine EXPORT engineTargets ARCHIVE DESTINATION lib)
-install(DIRECTORY include/ DESTINATION include)
+# Expose a define for engine users
+target_compile_definitions(engine PRIVATE RTYPE_ENGINE=1)
+
+# Install the executable
+install(TARGETS engine RUNTIME DESTINATION bin)

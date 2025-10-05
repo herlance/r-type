@@ -8,24 +8,29 @@ file(GLOB_RECURSE CLIENT_HEADERS CONFIGURE_DEPENDS
 
 add_executable(r-type_client ${CLIENT_SOURCES} ${CLIENT_HEADERS})
 
-# Include directories for headers
-target_include_directories(r-type_client PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
-
 target_link_libraries(r-type_client PRIVATE engine)
 
-# Link SFML using Conan
-find_package(SFML REQUIRED)
-
-# Manually add SFML include directories and libraries with explicit linking
-target_include_directories(r-type_client PRIVATE ${sfml_INCLUDE_DIRS_RELEASE})
-target_link_directories(r-type_client PRIVATE ${sfml_LIB_DIRS_RELEASE})
+# Use SFML from Conan - use individual component targets and add explicit lib paths
 target_link_libraries(r-type_client PRIVATE 
-    -lsfml-graphics 
-    -lsfml-audio 
-    -lsfml-network 
-    -lsfml-window 
-    -lsfml-system
-    ${sfml_SYSTEM_LIBS_RELEASE}
+    sfml-graphics 
+    sfml-window 
+    sfml-system
+    sfml-network
+)
+
+# Add explicit SFML library directory and links
+target_link_directories(r-type_client PRIVATE 
+    "/home/FeLLeRGLITCH_x/.conan2/p/b/sfml4f67164ed8063/p/lib"
+)
+target_link_libraries(r-type_client PRIVATE 
+    sfml-graphics
+    sfml-window
+    sfml-system
+)
+
+# Add explicit SFML include directory from Conan package
+target_include_directories(r-type_client PRIVATE 
+    "/home/FeLLeRGLITCH_x/.conan2/p/b/sfml4f67164ed8063/p/include"
 )
 
 # For debugging, expose macro
