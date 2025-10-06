@@ -6,13 +6,13 @@
 */
 #include "../include/network/Protocol.hpp"
 #include "../include/Error.hpp"
-#include "../../engine/include/network/Server.hpp"
+#include "../include/network/Server.hpp"  // Utilisation de notre version temporaire
 #include <iostream>
 
 int main(int argc, char** argv) {
     if (argc != 2) {
         std::cerr << "Usage: " << argv[0] << " <port>" << std::endl;
-        throw Error("Invalid arguments");
+        return 1;  // Erreur simple plutôt que throw pour éviter les dépendances
     }
     Server server(std::atoi(argv[1]));
     server.run();

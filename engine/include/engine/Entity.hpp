@@ -17,10 +17,17 @@ class Entity {
         Entity();
         
         template<typename T>
-        void addComponent(std::shared_ptr<T> component);
+        void addComponent(std::shared_ptr<T> component) {
+            _components[typeid(T)] = component;
+        }
 
         template<typename T>
-        T* getComponent();
+        T* getComponent() {
+            auto it = _components.find(typeid(T));
+            if (it != _components.end())
+                return dynamic_cast<T*>(it->second.get());
+            return nullptr;
+        }
 
     private:
         std::unordered_map<std::type_index, std::shared_ptr<Component>> _components;

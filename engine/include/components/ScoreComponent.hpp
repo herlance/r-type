@@ -11,5 +11,5 @@
 struct ScoreComponent : public Component {
     int score;
 
-    ScoreComponent(int score;) : score; {}
+    ScoreComponent(int score) : score(score) {}
 };

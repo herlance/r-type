@@ -8,7 +8,8 @@ file(GLOB_RECURSE CLIENT_HEADERS CONFIGURE_DEPENDS
 
 add_executable(r-type_client ${CLIENT_SOURCES} ${CLIENT_HEADERS})
 
-target_link_libraries(r-type_client PRIVATE engine)
+# Engine temporairement désactivé
+# target_link_libraries(r-type_client PRIVATE engine)
 
 # Use SFML from Conan - use individual component targets and add explicit lib paths
 target_link_libraries(r-type_client PRIVATE 

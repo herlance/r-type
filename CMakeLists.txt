@@ -63,9 +63,9 @@ endif()
 #  /engine
 #  /server
 #  /client
-add_subdirectory(engine)
-# add_subdirectory(server)  # Disabled
-# add_subdirectory(client)  # Disabled due to SFML issues
+# add_subdirectory(engine)  # Temporairement désactivé
+add_subdirectory(server)
+add_subdirectory(client)
 
 # --- Tests (optionnel) ----------------------------
 if(BUILD_TESTS)

@@ -5,17 +5,13 @@
 ** main.cpp
 */
 
-// src/main.cpp
 #include <iostream>
 #include <memory>
 #include "../include/engine/Engine.hpp"
+#include "../include/engine/EntityFactory.hpp"
 #include "../include/systems/RenderSystem.hpp"
 #include "../include/systems/PhysicsSystem.hpp"
 #include "../include/systems/InputSystem.hpp"
-#include "../include/components/PositionComponent.hpp"
-#include "../include/components/VelocityComponent.hpp"
-#include "../include/components/SpriteComponent.hpp"
-#include "../include/components/HealthComponent.hpp"
 
 int main() {
     Engine engine;
@@ -25,18 +21,23 @@ int main() {
     engine.addSystem(std::make_shared<PhysicsSystem>());
     engine.addSystem(std::make_shared<RenderSystem>());
 
-    // Création d'une entité joueur
-    auto player = std::make_shared<Entity>();
-    player->addComponent(std::make_shared<PositionComponent>(100, 200));
-    player->addComponent(std::make_shared<VelocityComponent>(0, 0));
-    player->addComponent(std::make_shared<SpriteComponent>("assets/player.png"));
-    player->addComponent(std::make_shared<HealthComponent>(100, 100));
-
+    // Création d'entités à l'aide de l'EntityFactory
+    auto player = EntityFactory::createPlayer(100, 200);
     engine.addEntity(player);
 
+    // Création de quelques ennemis
+    auto enemy1 = EntityFactory::createEnemy(500, 100);
+    auto enemy2 = EntityFactory::createEnemy(600, 200);
+    engine.addEntity(enemy1);
+    engine.addEntity(enemy2);
+
+    // Création d'un missile tiré par le joueur
+    auto missile = EntityFactory::createMissile(110, 200, 300, 0); // Missile rapide se déplaçant vers la droite
+    engine.addEntity(missile);
+
     // Boucle de jeu simulée
-    const float deltaTime = 1.0f / 60.0f; // 60 FPS
-    for (int frame = 0; frame < 5; ++frame) {
+    const float deltaTime = 0.1f; // Augmentons le deltaTime pour voir les mouvements plus clairement
+    for (int frame = 0; frame < 20; ++frame) {
         std::cout << "Frame " << frame + 1 << ":\n";
         engine.update(deltaTime);
         std::cout << "--------------------------\n";
