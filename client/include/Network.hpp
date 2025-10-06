@@ -54,10 +54,11 @@ class Network {
         Network(const std::string& ip, int port);
         ~Network();
         void sendCommand();
+        bool handler();
 
     private:
     socket_t sock;
-        sockaddr_in serverAddr{};
+    struct sockaddr_in serverAddr{};
 };
 
 #endif

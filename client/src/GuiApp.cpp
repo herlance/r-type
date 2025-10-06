@@ -11,10 +11,17 @@
 #include <chrono>
 #include <string>
 #include "../include/MapManager.hpp"
+#include "../include/InputManager.hpp"
 
-GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title)
-    : window(width, height, title), running(true)
+GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title,
+               unsigned short port)
+    : window(width, height, title),
+      running(true),
+      serverIp("127.0.0.1"),
+      serverPort(port)
 {
+    socket.bind(sf::Socket::AnyPort);
+
     mapPos = {0.f, 0.f};
     if (!mapTexture.loadFromFile("ressources/map.png")) {
         std::cerr << "Erreur: impossible de charger ressources/map.png" << std::endl;
@@ -32,17 +39,40 @@ void GuiApp::run()
 {
     sf::Clock clock;
     while (running && window.isOpen()) {
-        float dt = clock.restart().asSeconds();
+    float dt = clock.restart().asSeconds();
         window.pollEvents();
         audio.update();
         rtype::manageViewMap(mapSprite, mapPos, mapSpeed, dt);
 
-        window.clear();
-        window.Handle().draw(mapSprite);
-        window.display();
+        auto actions = input.poll();
+        if (!actions.empty()) {
+            // Debug: print detected actions
+            std::cout << "Detected actions:";
+            for (auto& a : actions) {
+                switch (a) {
+                    case InputType::LEFT: std::cout << " LEFT"; break;
+                    case InputType::RIGHT: std::cout << " RIGHT"; break;
+                    case InputType::UP: std::cout << " UP"; break;
+                    case InputType::DOWN: std::cout << " DOWN"; break;
+                    case InputType::SHOOT: std::cout << " SHOOT"; break;
+                }
+            }
+            std::cout << std::endl;
 
-        // Laisse le CPU respirer si boucle trop rapide
-        std::this_thread::sleep_for(std::chrono::milliseconds(8));
+            sf::Packet packet;
+            packet << std::string("INPUT");
+            packet << static_cast<sf::Uint32>(actions.size());
+            for (auto& action : actions) {
+                packet << static_cast<sf::Uint8>(action);
+            }
+            if (socket.send(packet, serverIp, serverPort) != sf::Socket::Done) {
+        
+            }
+        }
+    window.clear();
+    window.Handle().draw(mapSprite);
+    window.display();
+    std::this_thread::sleep_for(std::chrono::milliseconds(8));
     }
     audio.stopAllMusic();
 }

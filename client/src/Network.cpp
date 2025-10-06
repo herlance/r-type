@@ -86,3 +86,42 @@ void Network::sendCommand()
         std::cout << "Commande envoyée au serveur" << std::endl;
     }
 }
+
+bool Network::handler()
+{
+    sendCommand();
+
+    // Prépare le select avec timeout 2s
+    fd_set readfds;
+    FD_ZERO(&readfds);
+    FD_SET(sock, &readfds);
+
+    struct timeval tv;
+    tv.tv_sec = 2;  
+    tv.tv_usec = 0;
+
+    int activity = select(sock + 1, &readfds, NULL, NULL, &tv);
+    if (activity <= 0) {
+        std::cerr << "Aucun serveur ne répond (timeout)" << std::endl;
+        return false;
+    }
+
+    char buffer[32] = {0};
+    socklen_t addrLen = sizeof(serverAddr);
+    int recvBytes = recvfrom(sock, buffer, sizeof(buffer) - 1, 0,
+                             (struct sockaddr*)&serverAddr, &addrLen);
+
+    if (recvBytes > 0) {
+        if (static_cast<uint8_t>(buffer[0]) == 0x02) { // WELCOME
+            std::cout << "Serveur trouvé. Handler réussi" << std::endl;
+            return true;
+        } else {
+            std::cerr << "Réponse inattendue du serveur: 0x"
+                      << std::hex << (int)(uint8_t)buffer[0] << std::dec << std::endl;
+        }
+    } else {
+        std::cerr << "Erreur de réception du serveur" << std::endl;
+    }
+
+    return false;
+}
