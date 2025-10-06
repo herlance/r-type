@@ -43,12 +43,27 @@ else()
   endif()
 endif()
 
+# --- Import Conan dependencies -------------------
+# Import all the packages from Conan (except SFML which has target issues)
+find_package(asio REQUIRED)
+find_package(spdlog REQUIRED)
+find_package(GTest REQUIRED)
+
+# Manually include SFML Conan files since find_package fails
+if(EXISTS "${CMAKE_BINARY_DIR}/SFMLTargets.cmake")
+    include("${CMAKE_BINARY_DIR}/SFMLTargets.cmake")
+    include("${CMAKE_BINARY_DIR}/SFML-Target-release.cmake")
+    message(STATUS "SFML targets loaded manually")
+endif()
+
+# Note: SFML targets are created automatically by CMakeDeps and available as sfml::sfml
+
 # --- Subprojects -----------------------------------
 # Structure recommandée :
 #  /engine
 #  /server
 #  /client
-add_subdirectory(engine)
+# add_subdirectory(engine)  # Temporairement désactivé
 add_subdirectory(server)
 add_subdirectory(client)
 
@@ -65,5 +80,5 @@ include(InstallRequiredSystemLibraries)
 set(CPACK_GENERATOR "ZIP")
 set(CPACK_PACKAGE_NAME "r-type")
 set(CPACK_PACKAGE_VERSION ${PROJECT_VERSION})
-install(TARGETS r-type_server r-type_client RUNTIME DESTINATION bin)
+# install(TARGETS r-type_server RUNTIME DESTINATION bin)  # No targets to install for now
 include(CPack)

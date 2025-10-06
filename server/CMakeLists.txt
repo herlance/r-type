@@ -11,8 +11,8 @@ add_executable(r-type_server ${SERVER_SOURCES} ${SERVER_HEADERS})
 # Include directories for headers
 target_include_directories(r-type_server PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
-# Include engine headers
-target_link_libraries(r-type_server PRIVATE engine)
+# Engine temporairement désactivé
+# target_link_libraries(r-type_server PRIVATE engine)
 
 # Server might want logging library or other deps provided by Conan/vcpkg
 # Example: if spdlog is available as target, link it:
