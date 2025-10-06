@@ -5,36 +5,41 @@
 ** main.cpp
 */
 
+#include "../include/Network.hpp"
 #include "../include/Window.hpp"
-#include <SFML/Graphics.hpp>
 #include <iostream>
 #include <thread>
 #include <chrono>
 #include <string>
 #include "../include/GuiApp.hpp"
 #include "../include/Error.hpp"
-#include "../include/Network.hpp"
 
 
 int main(int ac, char* av[])
 {
     try {
         std::string serverIp = "127.0.0.1";
-        int serverPort = 4242;
-
-        if (ac == 2) {
-            serverPort = std::stoi(av[1]);
+        if (ac != 2) {
+            std::cerr << "Usage: " << av[0] << " <server_port>" << std::endl;
+            return 84;
         }
-        else if (ac != 1) {
-            std::cerr << "Usage: " << av[0] << " [server_port]" << std::endl;
+        int serverPort = 0;
+        try {
+            serverPort = std::stoi(std::string(av[1]));
+        } catch (...) {
+            std::cerr << "Invalid port: " << av[1] << std::endl;
             return 84;
         }
         std::cout << "Connexion au serveur " << serverIp << ":" << serverPort << "..." << std::endl;
 
         Network net(serverIp, serverPort);
-        net.sendCommand();
 
-        GuiApp app(1920, 1080, "R-Type - Client");
+        if (!net.handler()) {
+            std::cerr << "Impossible de contacter le serveur, arrêt du client." << std::endl;
+            return 84;
+        }
+        unsigned short port = static_cast<unsigned short>(serverPort);
+        GuiApp app(2560, 1600, "R-Type - Client", port);
         app.run();
         return 0;
     } catch (const std::exception &e) {

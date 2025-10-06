@@ -19,6 +19,7 @@
 #include <cstddef>
 #include <cstdarg>
 #include <cstdint>
+#include <functional>
 // Cross-platform socket includes
 #ifdef _WIN32
     #ifndef _WIN32_WINNT
@@ -47,11 +48,14 @@ class Server {
         socket_t sock;
         Protocol protocol;
         int port;
+        std::function<void(const sockaddr_in&, socklen_t)> _onClientHello;
 
     public:
         Server(int po);
         ~Server();
         void run();
+        void stop();
         void sendWelcome(sockaddr_in& client_addr, socklen_t addr_len);
+        void setOnClientHello(std::function<void(const sockaddr_in&, socklen_t)> callback) { _onClientHello = std::move(callback); }
 };
 #endif /* SERVER_HPP */

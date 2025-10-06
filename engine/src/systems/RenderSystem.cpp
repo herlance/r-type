@@ -5,16 +5,16 @@
 ** RenderSystem.cpp
 */
 
-#include "../../include/systems/RenderSystem.hpp"
+// #include "../../include/systems/RenderSystem.hpp"
 #include <iostream> 
 
-void RenderSystem::update(float, std::vector<Entity*>& entities) {
-    for (auto& entity : entities) {
-        auto pos = entity->getComponent<PositionComponent>();
-        auto sprite = entity->getComponent<SpriteComponent>();
-        if (pos && sprite) {
-            std::cout << "Rendering " << sprite->texturePath
-                      << " at (" << pos->x << ", " << pos->y << ")\n";
-        }
-    }
-}
+// void RenderSystem::update(float, std::vector<Entity*>& entities) {
+//     for (auto& entity : entities) {
+//         auto pos = entity->getComponent<PositionComponent>();
+//         auto sprite = entity->getComponent<SpriteComponent>();
+//         if (pos && sprite) {
+//             std::cout << "Rendering " << sprite->texturePath
+//                       << " at (" << pos->x << ", " << pos->y << ")\n";
+//         }
+//     }
+// }

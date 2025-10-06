@@ -7,22 +7,23 @@
 
 #ifndef INPUTMANAGER_HPP
     #define INPUTMANAGER_HPP
-    #pragma once
     #include <SFML/Window.hpp>
-    #include <cstdint>
+    #include <SFML/Graphics.hpp>
     #include <vector>
+    #include <cstdint>
 
-enum class InputType {
-    LEFT = 0x03,
-    RIGHT = 0x04,
-    SHOOT = 0x05,
-    UP = 0x06,
-    DOWN = 0x07,
+enum class InputType  {
+    LEFT  = 0x03,  // Move player left
+    RIGHT = 0x04,  // Move player right
+    SHOOT = 0x05,  // Fire bullet
+    UP    = 0x06,  // Move player up
+    DOWN  = 0x07   // Move player down
 };
 
 class InputManager {
-    public:
-        std::vector <InputType> poll();
+public:
+    std::vector<InputType> poll();
 };
 
 #endif
+
