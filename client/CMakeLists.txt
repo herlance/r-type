@@ -8,8 +8,8 @@ file(GLOB_RECURSE CLIENT_HEADERS CONFIGURE_DEPENDS
 
 add_executable(r-type_client ${CLIENT_SOURCES} ${CLIENT_HEADERS})
 
-# Engine temporairement désactivé
-# target_link_libraries(r-type_client PRIVATE engine)
+# Include directories for headers
+target_include_directories(r-type_client PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
 target_link_libraries(r-type_client PRIVATE engine)
 

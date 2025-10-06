@@ -6,7 +6,9 @@
 */
 #include "../../engine/include/network/Protocol.hpp"
 #include "../include/Error.hpp"
-#include "../include/network/Server.hpp"  // Utilisation de notre version temporaire
+#include "../../engine/include/network/Server.hpp"
+#include "../../engine/include/network/serialisation.hpp"
+
 #include <iostream>
 
 int main() {
