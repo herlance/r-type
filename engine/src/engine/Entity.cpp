@@ -5,9 +5,11 @@
 ** Entity.cpp
 */
 
-#include "Entity.hpp"
+#include "../include/engine/Entity.hpp"
+#include "../../include/components/PositionComponent.hpp"
+#include "../../include/components/VelocityComponent.hpp"
 
-Entity::Entity() {}
+Entity::Entity() = default;
 
 template<typename T>
 void Entity::addComponent(std::shared_ptr<T> component)
@@ -23,3 +25,9 @@ T* Entity::getComponent()
         return dynamic_cast<T*>(it->second.get());
     return nullptr;
 }
+
+// Explicit template instantiations for commonly used component types.
+template void Entity::addComponent<PositionComponent>(std::shared_ptr<PositionComponent> component);
+template void Entity::addComponent<VelocityComponent>(std::shared_ptr<VelocityComponent> component);
+template PositionComponent* Entity::getComponent<PositionComponent>();
+template VelocityComponent* Entity::getComponent<VelocityComponent>();

@@ -62,6 +62,13 @@
         "thread": "cpp",
         "cinttypes": "cpp",
         "typeinfo": "cpp",
-        "variant": "cpp"
+        "variant": "cpp",
+        "*.tcc": "cpp",
+        "complex": "cpp",
+        "ranges": "cpp",
+        "csignal": "cpp",
+        "queue": "cpp",
+        "text_encoding": "cpp",
+        "typeindex": "cpp"
     }
 }

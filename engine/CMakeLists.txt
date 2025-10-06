@@ -2,7 +2,9 @@
 project(engine)
 
 file(GLOB_RECURSE ENGINE_SOURCES CONFIGURE_DEPENDS
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/network/*.cpp")
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/network/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/engine/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/systems/*.cpp")
 file(GLOB_RECURSE ENGINE_HEADERS CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/include/*.hpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/include/*.h")

@@ -83,8 +83,10 @@ Server::~Server() {
 }
 
 void Server::stop() {
-    bool running = false;
-    close(sock);
+    if (sock != -1) {
+        close_socket(sock);
+        sock = -1;
+    }
 }
 
 void Server::run() {
@@ -103,11 +105,15 @@ void Server::run() {
             MessageType type = static_cast<MessageType>(buffer[0]);
             switch(type) {
                 case MessageType::HELLO:
+                    if (_onClientHello) {
+                        _onClientHello(client_addr, addr_len);
+                    }
                     sendWelcome(client_addr, addr_len);
                     break;
                 case MessageType::DISCONNECT:
                     std::cout << "Client déconnecté" << std::endl;
                     stop();
+                    running = false;
                     break;
                 default:
                     std::cout << "Message inconnu reçu" << std::endl;

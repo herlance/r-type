@@ -13,19 +13,15 @@ target_include_directories(r-type_client PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/inc
 
 target_link_libraries(r-type_client PRIVATE engine)
 
-# Link SFML using Conan
-find_package(SFML REQUIRED)
+# Link SFML using modern CMake targets. Specify required components explicitly.
+find_package(SFML 2.6 COMPONENTS graphics audio network window system REQUIRED)
 
-# Manually add SFML include directories and libraries with explicit linking
-target_include_directories(r-type_client PRIVATE ${sfml_INCLUDE_DIRS_RELEASE})
-target_link_directories(r-type_client PRIVATE ${sfml_LIB_DIRS_RELEASE})
-target_link_libraries(r-type_client PRIVATE 
-    -lsfml-graphics 
-    -lsfml-audio 
-    -lsfml-network 
-    -lsfml-window 
-    -lsfml-system
-    ${sfml_SYSTEM_LIBS_RELEASE}
+target_link_libraries(r-type_client PRIVATE
+    sfml-graphics
+    sfml-audio
+    sfml-network
+    sfml-window
+    sfml-system
 )
 
 # For debugging, expose macro
