@@ -4,7 +4,7 @@
 ** File description:
 ** main.cpp
 */
-#include "../include/network/Protocol.hpp"
+#include "../../engine/include/network/Protocol.hpp"
 #include "../include/Error.hpp"
 #include "../../engine/include/network/Server.hpp"
 #include "../../engine/include/network/serialisation.hpp"
@@ -28,7 +28,6 @@ int main(int argc, char** argv)
     std::cout << "[HELLO] Name=" << hello2.playerName
               << " Version=" << (int)hello2.version << std::endl;
 
-    // ==== TEST INPUT ====
     InputMsg in{42, 1, -1, 0};
     auto bufIn = Serializer::serializeInput(in);
     InputMsg in2 = Serializer::deserializeInput(bufIn);
@@ -38,7 +37,6 @@ int main(int argc, char** argv)
               << " dx=" << (int)in2.dx
               << " dy=" << (int)in2.dy << std::endl;
 
-    // ==== TEST SNAPSHOT ====
     SnapshotMsg snap;
     snap.entityCount = 2;
     snap.entities = {

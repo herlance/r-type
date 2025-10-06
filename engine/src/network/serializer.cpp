@@ -55,7 +55,7 @@ std::vector<uint8_t> Serializer::serializeSnapshot(const SnapshotMsg& msg)
 {
     std::vector<uint8_t> buffer;
 
-    static_cast<uint8_t>(MessageType::SNAPSHOT);
+    buffer.push_back(static_cast<uint8_t>(MessageType::SNAPSHOT));
     buffer.push_back(msg.entityCount);
     for (const auto& ent : msg.entities) {
         buffer.push_back(ent.entityId);
@@ -63,7 +63,7 @@ std::vector<uint8_t> Serializer::serializeSnapshot(const SnapshotMsg& msg)
         buffer.push_back((ent.x >> 8) & 0xFF);
         buffer.push_back(ent.y & 0xFF);
         buffer.push_back((ent.y >> 8) & 0xFF);
-        buffer.push_back(e.state);
+        buffer.push_back(ent.state);
     }
     return buffer;
 }
@@ -86,3 +86,4 @@ SnapshotMsg Serializer::deserializeSnapshot(const std::vector<uint8_t>& buf)
     }
     return msg;
 }
+
