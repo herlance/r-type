@@ -63,7 +63,7 @@ endif()
 #  /engine
 #  /server
 #  /client
-# add_subdirectory(engine)  # Temporairement désactivé
+add_subdirectory(engine)
 add_subdirectory(server)
 add_subdirectory(client)
 

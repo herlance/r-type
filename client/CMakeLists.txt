@@ -10,18 +10,14 @@ add_executable(r-type_client ${CLIENT_SOURCES} ${CLIENT_HEADERS})
 
 # Include directories for headers
 target_include_directories(r-type_client PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
-
-target_link_libraries(r-type_client PRIVATE engine)
-
-# Link SFML using modern CMake targets. Specify required components explicitly.
 find_package(SFML 2.6 COMPONENTS graphics audio network window system REQUIRED)
-
 target_link_libraries(r-type_client PRIVATE
+    engine
+    sfml-system
+    sfml-window
     sfml-graphics
     sfml-audio
     sfml-network
-    sfml-window
-    sfml-system
 )
 
 # For debugging, expose macro

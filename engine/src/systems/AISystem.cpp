@@ -9,7 +9,7 @@
 
 #include "../../include/systems/AISystem.hpp"
 
-void AISystem::update(float deltaTime, std::vector<Entity*>& entities) {
+void AISystem::update(float /*deltaTime*/, std::vector<Entity*>& entities) {
     for (auto& entity : entities) {
         auto ai = entity->getComponent<AIComponent>();
         auto vel = entity->getComponent<VelocityComponent>();

@@ -26,3 +26,23 @@ void Engine::update(float deltaTime)
         system->update(deltaTime, rawEntities);
     }
 }
+
+void Engine::clearSystems()
+{
+    _systems.clear();
+}
+
+const std::vector<std::shared_ptr<Entity>>& Engine::getEntities() const
+{
+    return _entities;
+}
+
+std::vector<std::shared_ptr<Entity>>& Engine::getEntities()
+{
+    return _entities;
+}
+
+const std::vector<std::shared_ptr<System>>& Engine::getSystems() const
+{
+    return _systems;
+}

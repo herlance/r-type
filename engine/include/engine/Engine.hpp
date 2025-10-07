@@ -15,6 +15,10 @@ class Engine {
         void addEntity(std::shared_ptr<Entity> entity);
         void addSystem(std::shared_ptr<System> system);
         void update(float deltaTime);
+        void clearSystems();
+        const std::vector<std::shared_ptr<Entity>>& getEntities() const;
+        std::vector<std::shared_ptr<Entity>>& getEntities();
+        const std::vector<std::shared_ptr<System>>& getSystems() const;
 
     private:
         std::vector<std::shared_ptr<Entity>> _entities;

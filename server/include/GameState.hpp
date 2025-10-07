@@ -16,6 +16,10 @@
 #include <vector>
 #include <string>
 #include <chrono>
+#include <memory>
+
+class Engine;
+class Entity;
 
 // Input types enumeration
 // Defines all possible player inputs for game controls
@@ -167,69 +171,51 @@ public:
     // Gets current number of lives for a player
     int getLives(int clientId) const;
 
-    // Network synchronization
-    // Builds complete game snapshot for network transmission
     GameSnapshot buildSnapshot() const;
 
-    // Sends game snapshot to all connected clients
-    void sendSnapshotToClients();
-
     // Game state queries
-    // Checks if game is over (all players dead)
     bool isGameOver() const;
 
-    // Checks if game is won (all enemies defeated) 
+    // Checks if game is won (all enemies defeated)
     bool isVictory() const;
 
-    // Resets game to initial state
-    void resetGame();
+    void applyBonus(int playerId, int bonusType);    // Applies bonus effect to player
 
 private:
-    // Simple collections for game entities
-    // Direct vectors for fast iteration and simple memory management
-    std::vector<Player> players;    // All active players
-    std::vector<Enemy> enemies;     // All active enemies
-    std::vector<Bullet> bullets;    // All active bullets
-    std::vector<Bonus> bonuses;     // All active bonuses
+    // Network synchronization
+    void sendSnapshotToClients();
 
-    // ID management for unique entity identification
-    int nextPlayerId;   // Next available player ID
-    int nextEnemyId;    // Next available enemy ID
-    int nextBulletId;   // Next available bullet ID
-    int nextBonusId;    // Next available bonus ID
+    // ECS helpers
+    void setupEngineSystems();
+    void syncPlayersFromECS();
+    void syncEnemiesFromECS();
+    void syncProjectilesFromECS();
+    void pruneEntityMaps();
 
-    // Score and lives tracking by client ID
-    std::unordered_map<int, int> _scores;   // Player scores
-    std::unordered_map<int, int> _lives;    // Player lives
+    // ECS engine and mappings
+    std::unique_ptr<Engine> _engine;
+    bool _engineInitialized {false};
+    std::unordered_map<int, std::shared_ptr<Entity>> _playerEntities;
+    std::unordered_map<int, std::shared_ptr<Entity>> _enemyEntities;
+    std::unordered_map<int, std::shared_ptr<Entity>> _projectileEntities;
+    std::unordered_map<int, std::shared_ptr<Entity>> _bonusEntities;
 
-    // Game state variables
-    float gameTime;     // Total elapsed game time
-    std::chrono::steady_clock::time_point lastTick; // Timestamp of last tick
-    int gameState;      // Current game state (0=running, 1=game_over, 2=victory)
+    // Legacy data structures (maintained during ECS migration)
+    std::vector<Player> players;
+    std::vector<Enemy> enemies;
+    std::vector<Bullet> bullets;
+    std::vector<Bonus> bonuses;
 
-    // Game constants
-    static constexpr float TICK_RATE = 1.0f / 60.0f;    // 60 ticks per second
-    static constexpr float PLAYER_SPEED = 200.0f;       // Player movement speed
-    static constexpr float BULLET_SPEED = 400.0f;       // Bullet movement speed
-    static constexpr float SHOT_COOLDOWN = 0.2f;        // Minimum time between shots
+    std::unordered_map<int, int> _scores;
+    std::unordered_map<int, int> _lives;
 
-    // Private update functions for each entity type
-    // Called during main update loop to handle entity-specific logic
-    void updatePlayers(float deltaTime);    // Update player positions and states
-    void updateEnemies(float deltaTime);    // Update enemy movement and AI
-    void updateBullets(float deltaTime);    // Update bullet physics and lifetime
-    void updateBonuses(float deltaTime);    // Update bonus movement and collection
-    void cleanupEntities();                 // Remove inactive entities
+    int nextPlayerId;
+    int nextEnemyId;
+    int nextBulletId;
+    int nextBonusId;
 
-    // Utility functions
-    // Checks collision between two entities at given positions
-    bool checkCollision(float x1, float y1, float x2, float y2, float size = 32.0f) const;
-
-    // Collision handlers for different entity type combinations
-    void handlePlayerEnemyCollision(Player& player, Enemy& enemy);    // Player hits enemy
-    void handleBulletEnemyCollision(Bullet& bullet, Enemy& enemy);    // Bullet hits enemy
-    void handlePlayerBonusCollision(Player& player, Bonus& bonus);    // Player collects bonus
-
-    // Bonus system
-    void applyBonus(int playerId, int bonusType);    // Applies bonus effect to player
+    float gameTime;
+    float _uptime;
+    std::chrono::steady_clock::time_point lastTick;
+    int gameState;
 };

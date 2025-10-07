@@ -5,29 +5,18 @@
 ** Entity.cpp
 */
 
-#include "../include/engine/Entity.hpp"
-#include "../../include/components/PositionComponent.hpp"
-#include "../../include/components/VelocityComponent.hpp"
+#include "../../include/engine/Entity.hpp"
 
 Entity::Entity() = default;
 
-template<typename T>
-void Entity::addComponent(std::shared_ptr<T> component)
+// Marque l'entité pour suppression lors du prochain passage du CleanupSystem.
+void Entity::markForRemoval()
 {
-    _components[typeid(T)] = component;
+    _pendingRemoval = true;
 }
 
-template<typename T>
-T* Entity::getComponent()
+// Indique si l'entité doit être retirée du monde.
+bool Entity::isMarkedForRemoval() const
 {
-    auto it = _components.find(typeid(T));
-    if (it != _components.end())
-        return dynamic_cast<T*>(it->second.get());
-    return nullptr;
+    return _pendingRemoval;
 }
-
-// Explicit template instantiations for commonly used component types.
-template void Entity::addComponent<PositionComponent>(std::shared_ptr<PositionComponent> component);
-template void Entity::addComponent<VelocityComponent>(std::shared_ptr<VelocityComponent> component);
-template PositionComponent* Entity::getComponent<PositionComponent>();
-template VelocityComponent* Entity::getComponent<VelocityComponent>();
