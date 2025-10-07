@@ -11,8 +11,16 @@
 
 #include <iostream>
 
-int main() {
-    Server server(12345);
+int main(int argc, char** argv) {
+    int port = 12345;
+    if (argc >= 2) {
+        try {
+            port = std::stoi(argv[1]);
+        } catch (...) {
+            std::cerr << "Port invalide, utilisation du port par défaut 12345" << std::endl;
+        }
+    }
+    Server server(port);
     server.run();
     return 0;
 }

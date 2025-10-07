@@ -64,13 +64,12 @@ Server::Server(int po) : port(po)
 #endif
         exit(EXIT_FAILURE);
     }
-    struct timeval timeout;
-    timeout.tv_sec = 5;
-    timeout.tv_usec = 0;
-    if (setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)) < 0) {
-        throw std::runtime_error("Erreur: setsockopt timeout échoué");
-    }
-    std::cout << "Server started on port " << port << std::endl;
+    // By default we keep the socket in blocking mode so the server will
+    // wait indefinitely for client messages. Previously a recv timeout
+    // of 5s was configured which caused the server to stop if no client
+    // connected quickly. Removing the timeout makes behavior match the
+    // expectation: server waits for clients.
+    std::cout << "Server started on port " << port << " (blocking recv)" << std::endl;
 }
 
 Server::~Server() {

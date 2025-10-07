@@ -11,6 +11,16 @@ add_executable(r-type_server ${SERVER_SOURCES} ${SERVER_HEADERS})
 # Include directories for headers
 target_include_directories(r-type_server PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
+# Also compile the engine networking implementation into the server binary
+# so the Server class (declared in engine/include) is defined.
+file(GLOB_RECURSE ENGINE_NET_SOURCES CONFIGURE_DEPENDS
+    "${CMAKE_SOURCE_DIR}/engine/src/network/*.cpp")
+if(ENGINE_NET_SOURCES)
+  message(STATUS "Including engine network sources into r-type_server")
+  target_sources(r-type_server PRIVATE ${ENGINE_NET_SOURCES})
+  target_include_directories(r-type_server PRIVATE ${CMAKE_SOURCE_DIR}/engine/include)
+endif()
+
 # Engine temporairement désactivé
 # target_link_libraries(r-type_server PRIVATE engine)
 

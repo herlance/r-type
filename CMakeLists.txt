@@ -50,6 +50,24 @@ find_package(spdlog REQUIRED)
 find_package(GTest REQUIRED)
 
 # Manually include SFML Conan files since find_package fails
+## Workaround: ensure an opengl::opengl target exists before including
+## the Conan-generated SFML targets. On some macOS setups the OpenGL
+## imported target isn't available early enough which breaks the
+## SFML target generation.
+if(NOT TARGET opengl::opengl)
+  find_package(OpenGL QUIET)
+  if(TARGET OpenGL::GL)
+    add_library(opengl::opengl INTERFACE IMPORTED)
+    target_link_libraries(opengl::opengl INTERFACE OpenGL::GL)
+  else()
+    add_library(opengl::opengl INTERFACE IMPORTED)
+    if(APPLE)
+      # Link the Apple OpenGL framework as a fallback
+      target_link_libraries(opengl::opengl INTERFACE "-framework OpenGL")
+    endif()
+  endif()
+endif()
+
 if(EXISTS "${CMAKE_BINARY_DIR}/SFMLTargets.cmake")
     include("${CMAKE_BINARY_DIR}/SFMLTargets.cmake")
     include("${CMAKE_BINARY_DIR}/SFML-Target-release.cmake")

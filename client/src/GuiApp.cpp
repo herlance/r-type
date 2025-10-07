@@ -33,6 +33,10 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
     } else {
         audio.playMusic("bgm", true, 70.f);
     }
+    tentacleAnim.load("ressources/r-typesheet36.png", 256, 256, 9, 0.60f);
+    tentacleAnim.setPosition(400.f, 250.f);
+    tentacleAnim.setScale(1.0f, 1.0f);
+
 }
 
 void GuiApp::run()
@@ -46,7 +50,6 @@ void GuiApp::run()
 
         auto actions = input.poll();
         if (!actions.empty()) {
-            // Debug: print detected actions
             std::cout << "Detected actions:";
             for (auto& a : actions) {
                 switch (a) {
@@ -69,10 +72,12 @@ void GuiApp::run()
         
             }
         }
-    window.clear();
-    window.Handle().draw(mapSprite);
-    window.display();
-    std::this_thread::sleep_for(std::chrono::milliseconds(8));
+        tentacleAnim.update(dt);
+        window.clear();
+        window.Handle().draw(mapSprite);
+        tentacleAnim.draw(window.Handle());
+        window.display();
+        std::this_thread::sleep_for(std::chrono::milliseconds(8));
     }
     audio.stopAllMusic();
 }
