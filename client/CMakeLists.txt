@@ -8,16 +8,15 @@ file(GLOB_RECURSE CLIENT_HEADERS CONFIGURE_DEPENDS
 
 add_executable(r-type_client ${CLIENT_SOURCES} ${CLIENT_HEADERS})
 
-# Include directories for headers
+# Include directories for our local headers
 target_include_directories(r-type_client PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
-find_package(SFML 2.6 COMPONENTS graphics audio network window system REQUIRED)
+
+# Lier contre le paquet SFML agrégé fourni par Conan (sfml::sfml)
+find_package(SFML REQUIRED)
+
 target_link_libraries(r-type_client PRIVATE
     engine
-    sfml-system
-    sfml-window
-    sfml-graphics
-    sfml-audio
-    sfml-network
+    sfml::sfml
 )
 
 # For debugging, expose macro
