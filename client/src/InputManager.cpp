@@ -11,16 +11,21 @@ std::vector<InputType> InputManager::poll()
 {
     std::vector<InputType> inputs;
 
-    if (sf::Keyboard::isKeyPressed(sf::Keyboard::Q))
+    if (sf::Keyboard::isKeyPressed(sf::Keyboard::Q)) {
         inputs.push_back(InputType::LEFT);
-    if (sf::Keyboard::isKeyPressed(sf::Keyboard::D))
+    }
+    if (sf::Keyboard::isKeyPressed(sf::Keyboard::D)) {
         inputs.push_back(InputType::RIGHT);
-    if (sf::Keyboard::isKeyPressed(sf::Keyboard::Z))
+    }
+    if (sf::Keyboard::isKeyPressed(sf::Keyboard::Z)) {
         inputs.push_back(InputType::UP);
-    if (sf::Keyboard::isKeyPressed(sf::Keyboard::S))
+    }
+    if (sf::Keyboard::isKeyPressed(sf::Keyboard::S)) {
         inputs.push_back(InputType::DOWN);
-    if (sf::Keyboard::isKeyPressed(sf::Keyboard::Space))
+    }
+    if (sf::Keyboard::isKeyPressed(sf::Keyboard::Space)) {
         inputs.push_back(InputType::SHOOT);
-
+    }
     return inputs;
 }
+

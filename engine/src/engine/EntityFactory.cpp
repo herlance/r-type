@@ -20,6 +20,7 @@ std::shared_ptr<Entity> EntityFactory::createPlayer(float x, float y) {
     player->addComponent(std::make_shared<VelocityComponent>(0, 0));
     player->addComponent(std::make_shared<SpriteComponent>("assets/player.png"));
     player->addComponent(std::make_shared<HealthComponent>(100, 100));
+    player->addComponent(std::make_shared<CollisionComponent>(48.f, 32.f)); // Hitbox joueur
     player->addComponent(std::make_shared<TagComponent>("player"));
     return player;
 }
@@ -31,6 +32,7 @@ std::shared_ptr<Entity> EntityFactory::createEnemy(float x, float y) {
     enemy->addComponent(std::make_shared<SpriteComponent>("assets/enemy.png"));
     enemy->addComponent(std::make_shared<HealthComponent>(50, 50));
     enemy->addComponent(std::make_shared<DamageComponent>(10));
+    enemy->addComponent(std::make_shared<CollisionComponent>(40.f, 28.f)); // Hitbox ennemi
     enemy->addComponent(std::make_shared<TagComponent>("enemy"));
     return enemy;
 }
@@ -41,6 +43,7 @@ std::shared_ptr<Entity> EntityFactory::createMissile(float x, float y, float vx,
     missile->addComponent(std::make_shared<VelocityComponent>(vx, vy));
     missile->addComponent(std::make_shared<SpriteComponent>("assets/missile.png"));
     missile->addComponent(std::make_shared<DamageComponent>(25));
+    missile->addComponent(std::make_shared<CollisionComponent>(16.f, 8.f)); // Hitbox projectile
     missile->addComponent(std::make_shared<TagComponent>("missile"));
     return missile;
 }

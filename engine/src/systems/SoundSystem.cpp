@@ -7,7 +7,7 @@
 
 #include "../../include/systems/SoundSystem.hpp"
 
-void SoundSystem::update(float deltaTime, std::vector<Entity*>& entities) {
+void SoundSystem::update(float /*deltaTime*/, std::vector<Entity*>& entities) {
     for (auto& entity : entities) {
         auto sound = entity->getComponent<SoundComponent>();
         if (sound) {

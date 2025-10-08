@@ -29,6 +29,10 @@ class Entity {
             return nullptr;
         }
 
+        void markForRemoval();
+        bool isMarkedForRemoval() const;
+
     private:
         std::unordered_map<std::type_index, std::shared_ptr<Component>> _components;
+        bool _pendingRemoval {false};
 };

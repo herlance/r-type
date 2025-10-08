@@ -28,21 +28,24 @@ file(GLOB_RECURSE ENGINE_HEADERS CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/include/*.hpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/include/*.h")
 
-# Créer un exécutable engine
-add_executable(engine ${ENGINE_SOURCES} ${ENGINE_HEADERS})
+# Créer une bibliothèque statique engine (utilisée par serveur et client)
+add_library(engine STATIC ${ENGINE_SOURCES} ${ENGINE_HEADERS})
 
 # Include path: pour que l'engine trouve ses propres headers
 target_include_directories(engine
-    PRIVATE
+    PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
 
 # C++ standard
-target_compile_features(engine PRIVATE cxx_std_20)
+target_compile_features(engine PUBLIC cxx_std_20)
 
 # Link dependencies - Threads
 find_package(Threads REQUIRED)
-target_link_libraries(engine PRIVATE Threads::Threads)
+target_link_libraries(engine
+    PUBLIC
+        Threads::Threads
+)
 
 # Chercher les dépendances Conan
 find_package(asio QUIET)
@@ -50,21 +53,12 @@ find_package(spdlog QUIET)
 
 # Link dependencies
 if(TARGET asio::asio)
-  target_link_libraries(engine PRIVATE asio::asio)
+  target_link_libraries(engine PUBLIC asio::asio)
   message(STATUS "Found Asio from Conan")
 else()
   message(WARNING "Asio not found - engine may not compile properly")
 endif()
 
 if(TARGET spdlog::spdlog)
-  target_link_libraries(engine PRIVATE spdlog::spdlog)
-  message(STATUS "Found spdlog from Conan")
-else()
-  message(WARNING "spdlog not found - using header-only mode")
+  target_link_libraries(engine PUBLIC spdlog::spdlog)
 endif()
-
-# Expose a define for engine users
-target_compile_definitions(engine PRIVATE RTYPE_ENGINE=1)
-
-# Install the executable
-install(TARGETS engine RUNTIME DESTINATION bin)

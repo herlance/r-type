@@ -66,6 +66,17 @@ if(NOT TARGET opengl::opengl)
       target_link_libraries(opengl::opengl INTERFACE "-framework OpenGL")
     endif()
   endif()
+
+if(NOT TARGET opengl_DEPS_TARGET)
+  # Some generated SFML targets may reference opengl_DEPS_TARGET; provide a
+  # simple imported interface target that links the system OpenGL/framework.
+  add_library(opengl_DEPS_TARGET INTERFACE IMPORTED)
+  if(TARGET OpenGL::GL)
+    target_link_libraries(opengl_DEPS_TARGET INTERFACE OpenGL::GL)
+  elseif(APPLE)
+    target_link_libraries(opengl_DEPS_TARGET INTERFACE "-framework OpenGL")
+  endif()
+endif()
 endif()
 
 if(EXISTS "${CMAKE_BINARY_DIR}/SFMLTargets.cmake")
@@ -81,7 +92,7 @@ endif()
 #  /engine
 #  /server
 #  /client
-# add_subdirectory(engine)  # Temporairement désactivé
+add_subdirectory(engine)
 add_subdirectory(server)
 add_subdirectory(client)
 

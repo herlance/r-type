@@ -6,11 +6,24 @@
 */
 
 #pragma once
+
 #include "../engine/Component.hpp"
+#include <unordered_set>
+
+class Entity;
 
 struct CollisionComponent : public Component {
     float width;
     float height;
+    bool isColliding {false};
+    std::unordered_set<Entity*> collidingWith;
 
-    CollisionComponent(float width, float height) : width(width), height(height) {}
+    CollisionComponent(float width, float height)
+        : width(width), height(height) {}
+
+    void reset()
+    {
+        isColliding = false;
+        collidingWith.clear();
+    }
 };
