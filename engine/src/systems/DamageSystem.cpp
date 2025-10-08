@@ -7,7 +7,7 @@
 
 #include "../../include/systems/DamageSystem.hpp"
 
-void DamageSystem::update(float deltaTime, std::vector<Entity*>& entities) {
+void DamageSystem::update(float /*deltaTime*/, std::vector<Entity*>& entities) {
     for (auto& entity : entities) {
         auto dmg = entity->getComponent<DamageComponent>();
         auto tag = entity->getComponent<TagComponent>();

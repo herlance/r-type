@@ -7,7 +7,7 @@
 
 #include "../../include/systems/HealthSystem.hpp"
 
-void HealthSystem::update(float deltaTime, std::vector<Entity*>& entities) {
+void HealthSystem::update(float /*deltaTime*/, std::vector<Entity*>& entities) {
     for (auto& entity : entities) {
         auto health = entity->getComponent<HealthComponent>();
         if (health && health->health <= 0) {

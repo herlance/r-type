@@ -1,0 +1,38 @@
+
+# Plan de migration GameState → ECS
+
+## Phase 0 — Préparation
+- **[Audit]** Cartographier les entités actuelles de [server/src/GameState.cpp](cci:7://file:///home/andysags/G-CPP-500-COT-5-1-rtype-4/server/src/GameState.cpp:0:0-0:0) (joueurs, ennemis, projectiles, bonus) et définir leur mapping vers les composants existants (`PositionComponent`, [HealthComponent](cci:2://file:///home/andysags/G-CPP-500-COT-5-1-rtype-4/engine/include/components/HealthComponent.hpp:10:0-14:1), [TagComponent](cci:2://file:///home/andysags/G-CPP-500-COT-5-1-rtype-4/engine/include/components/TagComponent.hpp:11:0-15:1), etc.).  
+- **[Outils]** Compléter `EntityFactory` pour exposer des helpers cohérents ([createPlayer](cci:1://file:///home/andysags/G-CPP-500-COT-5-1-rtype-4/server/src/GameState.cpp:201:0-226:1), [createEnemy](cci:1://file:///home/andysags/G-CPP-500-COT-5-1-rtype-4/engine/src/engine/EntityFactory.cpp:26:0-35:1), `createBullet`, `createBonus`) avec les bons composants/tags.
+
+## Phase 1 — Mise en place du moteur ECS côté serveur
+- **[Intégration]** Ajouter un membre `Engine _engine;` dans [GameState](cci:1://file:///home/andysags/G-CPP-500-COT-5-1-rtype-4/server/src/GameState.cpp:28:0-38:1).  
+- **[Systèmes]** Enregistrer dans [init()](cci:1://file:///home/andysags/G-CPP-500-COT-5-1-rtype-4/server/src/GameState.cpp:47:0-78:1) les systèmes nécessaires (`InputSystem`, `PhysicsSystem`, [CollisionSystem](cci:2://file:///home/andysags/G-CPP-500-COT-5-1-rtype-4/engine/include/systems/CollisionSystem.hpp:16:0-19:1), [CleanupSystem](cci:2://file:///home/andysags/G-CPP-500-COT-5-1-rtype-4/engine/include/systems/CleanupSystem.hpp:16:0-19:1), [HealthSystem](cci:2://file:///home/andysags/G-CPP-500-COT-5-1-rtype-4/engine/include/systems/HealthSystem.hpp:12:0-15:1), `WeaponSystem`, etc.), en les ordonnant correctement.  
+- **[Synchronisation]** Créer des structures de correspondance (`playerId -> shared_ptr<Entity>`) pour accéder aux entités ECS depuis les événements réseau.
+
+## Phase 2 — Migration progressive des entités
+- **[Joueurs]** Lors de [createPlayer()](cci:1://file:///home/andysags/G-CPP-500-COT-5-1-rtype-4/server/src/GameState.cpp:201:0-226:1), créer l’entité ECS via [EntityFactory::createPlayer()](cci:1://file:///home/andysags/G-CPP-500-COT-5-1-rtype-4/server/src/GameState.cpp:201:0-226:1), stocker l’ID dans `players`. Les événements réseau ([processInput](cci:1://file:///home/andysags/G-CPP-500-COT-5-1-rtype-4/server/src/GameState.cpp:254:0-316:1)) manipuleront désormais les composants (`PositionComponent`, `VelocityComponent`) via l’entité.  
+- **[Projectiles]** Remplacer [spawnBullet()](cci:1://file:///home/andysags/G-CPP-500-COT-5-1-rtype-4/server/src/GameState.cpp:337:0-355:1) par la génération d’une entité ECS “projectile” ([DamageComponent](cci:2://file:///home/andysags/G-CPP-500-COT-5-1-rtype-4/engine/include/components/DamageComponent.hpp:10:0-14:1), `VelocityComponent`, tag `missile`).  
+- **[Ennemis / Bonus]** Migrer [spawnEnemy()](cci:1://file:///home/andysags/G-CPP-500-COT-5-1-rtype-4/server/src/GameState.cpp:318:0-335:1) et [spawnBonus()](cci:1://file:///home/andysags/G-CPP-500-COT-5-1-rtype-4/server/src/GameState.cpp:357:0-374:1) de la même manière, en utilisant des tags distincts pour piloter l’IA et la collecte.
+
+## Phase 3 — Boucle de jeu
+- **[Update]** Réduire [GameState::update()](cci:1://file:///home/andysags/G-CPP-500-COT-5-1-rtype-4/engine/src/engine/Engine.cpp:19:0-27:1) à :
+  1. Transférer les entrées (déjà faites dans [processInput](cci:1://file:///home/andysags/G-CPP-500-COT-5-1-rtype-4/server/src/GameState.cpp:254:0-316:1)).  
+  2. Appeler [_engine.update(deltaTime)](cci:1://file:///home/andysags/G-CPP-500-COT-5-1-rtype-4/engine/src/engine/Engine.cpp:19:0-27:1).  
+  3. Gérer les timers/spawns via des systèmes dédiés ou des events (remplacer les ns vecteurs et [updateEnemies](cci:1://file:///home/andysags/G-CPP-500-COT-5-1-rtype-4/server/src/GameState.cpp:390:0-408:1), [updateBullets](cci:1://file:///home/andysags/G-CPP-500-COT-5-1-rtype-4/server/src/GameState.cpp:410:0-431:1), etc.).  
+- **[Collision/Dégâts]** Utiliser [CollisionSystem](cci:2://file:///home/andysags/G-CPP-500-COT-5-1-rtype-4/engine/include/systems/CollisionSystem.hpp:16:0-19:1) + [CleanupSystem](cci:2://file:///home/andysags/G-CPP-500-COT-5-1-rtype-4/engine/include/systems/CleanupSystem.hpp:16:0-19:1) pour remplacer [detectCollisions()](cci:1://file:///home/andysags/G-CPP-500-COT-5-1-rtype-4/server/src/GameState.cpp:479:0-533:1) et [handleCollisions()](cci:1://file:///home/andysags/G-CPP-500-COT-5-1-rtype-4/server/src/GameState.cpp:535:0-593:1). Les callbacks éventuels (score, bonus) pourront être traités par un nouveau système ou via des observateurs.
+
+## Phase 4 — Snapshots réseau
+- **[Collecte]** Parcourir `Engine::_entities` pour construire `GameSnapshot`. Utiliser les tags pour déterminer le type (`player`, `enemy`, `bullet`, `bonus`) et extraire la position/health.  
+- **[Scores/Lives]** S’appuyer sur les composants (ex. [HealthComponent](cci:2://file:///home/andysags/G-CPP-500-COT-5-1-rtype-4/engine/include/components/HealthComponent.hpp:10:0-14:1), `ScoreComponent`) ou conserver des structures parallèles si nécessaire.
+
+## Phase 5 — Nettoyage et validation
+- **[Suppression API]** S’assurer que [CleanupSystem](cci:2://file:///home/andysags/G-CPP-500-COT-5-1-rtype-4/engine/include/systems/CleanupSystem.hpp:16:0-19:1) nettoie également `_engine._entities` (adapter [Engine::update()](cci:1://file:///home/andysags/G-CPP-500-COT-5-1-rtype-4/engine/src/engine/Engine.cpp:19:0-27:1) ou ajouter un système de compaction).  
+- **[Tests]** Mettre en place des tests unitaires/integ (simulation de ticks, vérification des collisions).  
+- **[Documentation]** Mettre à jour le guide développeur pour expliquer la nouvelle architecture ECS et l’intégration réseau.
+
+## Phase 6 — Étapes futures
+- **[Réseau autoritaire]** Étendre `NetworkSystem` pour sérialiser l’état et traiter les snapshots entrants/sortants.  
+- **[CI/CD]** Ajouter tests ECS au pipeline, garantir compatibilité Windows/Linux.
+
+Ce plan permet de migrer [GameState](cci:1://file:///home/andysags/G-CPP-500-COT-5-1-rtype-4/server/src/GameState.cpp:28:0-38:1) par incréments : chaque phase peut être implémentée/testée séparément afin de préserver la jouabilité tout en introduisant progressivement l’ECS.

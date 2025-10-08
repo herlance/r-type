@@ -7,7 +7,7 @@
 
 #include "../../include/systems/NetworkSystem.hpp"
 
-void NetworkSystem::update(float deltaTime, std::vector<Entity*>& entities) {
+void NetworkSystem::update(float /*deltaTime*/, std::vector<Entity*>& entities) {
     for (auto& entity : entities) {
         auto net = entity->getComponent<NetworkComponent>();
         if (net) {

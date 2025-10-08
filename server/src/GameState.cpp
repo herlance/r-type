@@ -25,17 +25,141 @@
 #include <cmath>
 #include <iostream>
 #include <cstdlib>  // For rand() and srand()
+#include <memory>
 
+#include "../../engine/include/engine/Engine.hpp"
+#include "../../engine/include/engine/EntityFactory.hpp"
+#include "../../engine/include/components/VelocityComponent.hpp"
+#include "../../engine/include/components/DamageComponent.hpp"
+#include "../../engine/include/components/PositionComponent.hpp"
+#include "../../engine/include/components/HealthComponent.hpp"
+#include "../../engine/include/components/TagComponent.hpp"
+#include "../../engine/include/components/SpriteComponent.hpp"
+#include "../../engine/include/systems/InputSystem.hpp"
+#include "../../engine/include/systems/PhysicsSystem.hpp"
+#include "../../engine/include/systems/CollisionSystem.hpp"
+#include "../../engine/include/systems/HealthSystem.hpp"
+#include "../../engine/include/systems/CleanupSystem.hpp"
+#define TICK_RATE 1.0f / 60.0f
+#define MAX_ENTITIES 1000
+#define MAX_PLAYERS 10
+#define MAX_ENEMIES 100
+#define MAX_BULLETS 200
+#define MAX_BONUSES 20
+#define PLAYER_SPEED 200.0f
+#define SHOT_COOLDOWN 0.25f
+#define BULLET_SPEED 500.0f
 // GameState constructor
 // Initializes all game state variables and reserves memory for optimal performance
-GameState::GameState() : nextPlayerId(1), nextEnemyId(1), nextBulletId(1), nextBonusId(1),
-                         gameTime(0.0f), lastTick(std::chrono::steady_clock::now()), gameState(0) {
+GameState::GameState()
+    : _engine(std::make_unique<Engine>())
+    , _engineInitialized(false)
+    , nextPlayerId(1)
+    , nextEnemyId(1)
+    , nextBulletId(1)
+    , nextBonusId(1)
+    , gameTime(0.0f)
+    , _uptime(0.0f)
+    , lastTick(std::chrono::steady_clock::now())
+    , gameState(0)
+{
     // Reserve memory for collections to avoid frequent reallocations during gameplay
     // These initial sizes are based on typical game session requirements
     players.reserve(10);    // Support for up to 10 players
     enemies.reserve(100);   // Support for up to 100 enemies
     bullets.reserve(200);   // Support for up to 200 bullets (high frequency shooting)
     bonuses.reserve(20);    // Support for up to 20 bonuses
+
+    setupEngineSystems();
+}
+
+void GameState::setupEngineSystems()
+{
+    if (!_engine)
+        _engine = std::make_unique<Engine>();
+
+    _engine->clearSystems();
+    _engine->addSystem(std::make_shared<InputSystem>());
+    _engine->addSystem(std::make_shared<PhysicsSystem>());
+    _engine->addSystem(std::make_shared<CollisionSystem>());
+    _engine->addSystem(std::make_shared<HealthSystem>());
+    _engine->addSystem(std::make_shared<CleanupSystem>());
+
+    _engineInitialized = true;
+}
+
+void GameState::syncPlayersFromECS()
+{
+    for (auto& [playerId, entity] : _playerEntities) {
+        if (!entity)
+            continue;
+        auto pos = entity->getComponent<PositionComponent>();
+        if (!pos)
+            continue;
+
+        if (auto it = std::find_if(players.begin(), players.end(), [playerId](const Player& p) { return p.id == playerId; }); it != players.end()) {
+            it->x = pos->x;
+            it->y = pos->y;
+            it->active = !entity->isMarkedForRemoval();
+        }
+    }
+}
+
+void GameState::syncEnemiesFromECS()
+{
+    for (auto& [enemyId, entity] : _enemyEntities) {
+        if (!entity)
+            continue;
+
+        auto pos = entity->getComponent<PositionComponent>();
+        auto health = entity->getComponent<HealthComponent>();
+        if (!pos)
+            continue;
+
+        auto it = std::find_if(enemies.begin(), enemies.end(), [enemyId](const Enemy& e) { return e.id == enemyId; });
+        if (it != enemies.end()) {
+            it->x = pos->x;
+            it->y = pos->y;
+            if (health)
+                it->health = health->health;
+            it->active = !entity->isMarkedForRemoval();
+        }
+    }
+}
+
+void GameState::syncProjectilesFromECS()
+{
+    for (auto& [bulletId, entity] : _projectileEntities) {
+        if (!entity)
+            continue;
+        auto pos = entity->getComponent<PositionComponent>();
+        if (!pos)
+            continue;
+
+        auto it = std::find_if(bullets.begin(), bullets.end(), [bulletId](const Bullet& b) { return b.id == bulletId; });
+        if (it != bullets.end()) {
+            it->x = pos->x;
+            it->y = pos->y;
+            it->active = !entity->isMarkedForRemoval();
+        }
+    }
+}
+
+void GameState::pruneEntityMaps()
+{
+    auto prune = [](auto& map) {
+        for (auto it = map.begin(); it != map.end(); ) {
+            if (!it->second || it->second->isMarkedForRemoval())
+                it = map.erase(it);
+            else
+                ++it;
+        }
+    };
+
+    prune(_playerEntities);
+    prune(_enemyEntities);
+    prune(_projectileEntities);
+    prune(_bonusEntities);
 }
 
 // GameState destructor
@@ -50,6 +174,19 @@ GameState::~GameState() {
 void GameState::init() {
     // Log game initialization for debugging and monitoring
     std::cout << "[GameState] Initializing game..." << std::endl;
+
+    if (!_engine) {
+        _engine = std::make_unique<Engine>();
+        _engineInitialized = false;
+    }
+    if (!_engineInitialized) {
+        setupEngineSystems();
+    }
+
+    _playerEntities.clear();
+    _enemyEntities.clear();
+    _projectileEntities.clear();
+    _bonusEntities.clear();
 
     // Reset all game state variables to initial values
     gameTime = 0.0f;                    // Reset elapsed time
@@ -84,20 +221,22 @@ void GameState::update(float deltaTime) {
     // Accumulate total game time for time-based calculations
     gameTime += deltaTime;
 
-    // Update all entity types in sequence
-    // Order matters: players first (input), then enemies, then bullets, then bonuses
-    updatePlayers(deltaTime);           // Update player positions and states
-    updateEnemies(deltaTime);           // Update enemy movement and AI
-    updateBullets(deltaTime);           // Update bullet physics and lifetime
-    updateBonuses(deltaTime);            // Update bonus movement and collection
-
-    // Handle collisions between entities
-    // This must happen after all position updates but before cleanup
-    auto collisions = detectCollisions();    // Detect all entity collisions
-    handleCollisions(collisions);            // Process collision responses
-
-    // Clean up inactive entities to free memory and improve performance
-    cleanupEntities();                  // Remove entities marked as inactive
+    if (_engine) {
+        _engine->update(deltaTime);
+        syncPlayersFromECS();
+        syncEnemiesFromECS();
+        syncProjectilesFromECS();
+        pruneEntityMaps();
+    } else {
+        // Fallback legacy update if engine not ready
+        // updatePlayers(deltaTime);
+        // updateEnemies(deltaTime);
+        // updateBullets(deltaTime);
+        // updateBonuses(deltaTime);
+        auto collisions = detectCollisions();
+        handleCollisions(collisions);
+        // cleanupEntities();
+    }
 
     // Fixed tick system for consistent game logic timing
     // Ensures game logic runs at consistent intervals regardless of frame rate
@@ -215,6 +354,13 @@ int GameState::createPlayer(int clientId) {
     // Add player to active players collection
     players.push_back(player);
 
+    // Create ECS player entity and register it with the engine
+    if (_engine) {
+        auto ecsPlayer = EntityFactory::createPlayer(player.x, player.y);
+        _engine->addEntity(ecsPlayer);
+        _playerEntities[player.id] = ecsPlayer;
+    }
+
     // Initialize score and lives tracking for this client
     _scores[clientId] = 0;              // Initialize score tracking
     _lives[clientId] = 3;               // Initialize lives tracking
@@ -236,6 +382,13 @@ void GameState::removePlayer(int clientId) {
     // If player found, remove them from the collection
     if (it != players.end()) {
         std::cout << "[GameState] Removing player " << clientId << std::endl;
+
+        if (auto entityIt = _playerEntities.find(it->id); entityIt != _playerEntities.end()) {
+            if (entityIt->second)
+                entityIt->second->markForRemoval();
+            _playerEntities.erase(entityIt);
+        }
+
         players.erase(it);              // Remove player from vector
     }
     // Note: Score and lives tracking will be cleaned up by cleanupEntities()
@@ -331,6 +484,17 @@ void GameState::spawnEnemy(float x, float y) {
     // Add enemy to active enemies collection
     enemies.push_back(enemy);
 
+    if (_engine) {
+        auto ecsEnemy = EntityFactory::createEnemy(x, y);
+        // Adapter la vitesse ECS à la vitesse gameplay actuelle
+        if (auto vel = ecsEnemy->getComponent<VelocityComponent>()) {
+            vel->vx = -enemy.speed;
+            vel->vy = 0.f;
+        }
+        _engine->addEntity(ecsEnemy);
+        _enemyEntities[enemy.id] = ecsEnemy;
+    }
+
     // Log enemy spawn for debugging
     std::cout << "[GameState] Enemy spawned (ID: " << enemy.id << ")" << std::endl;
 }
@@ -350,6 +514,14 @@ void GameState::spawnBullet(float x, float y, float speed, int damage) {
 
     // Add bullet to active bullets collection
     bullets.push_back(bullet);
+
+    if (_engine) {
+        auto ecsProjectile = EntityFactory::createMissile(x, y, speed, 0.f);
+        if (auto dmg = ecsProjectile->getComponent<DamageComponent>())
+            dmg->damage = damage;
+        _engine->addEntity(ecsProjectile);
+        _projectileEntities[bullet.id] = ecsProjectile;
+    }
 
     // Log bullet spawn for debugging
     std::cout << "[GameState] Bullet spawned (ID: " << bullet.id << ")" << std::endl;
@@ -376,7 +548,7 @@ void GameState::spawnBonus(float x, float y, int type) {
 
 // Update all active players
 // Currently players are updated only through input processing
-void GameState::updatePlayers(float deltaTime) {
+// void GameState::updatePlayers(float deltaTime) {
     // Player updates are handled directly in processInput()
     // This function is reserved for future player-specific logic
     // such as passive effects, animations, or AI behaviors
@@ -385,276 +557,171 @@ void GameState::updatePlayers(float deltaTime) {
     // - Apply passive effects (healing, damage over time)
     // - Update animations and visual effects
     // - Handle AI for non-player entities
-    (void)deltaTime; // Suppress unused parameter warning for now
-}
+    // (void)deltaTime; // Suppress unused parameter warning for now
+// }
 
 // Update all active enemies
 // Handles enemy movement and boundary checking
-void GameState::updateEnemies(float deltaTime) {
-    // Iterate through all enemies and update their state
-    for (auto& enemy : enemies) {
-        // Skip inactive enemies (optimization)
-        if (!enemy.active) continue;
+// void GameState::updateEnemies(float deltaTime) {
+//     // Iterate through all enemies and update their state
+//     for (auto& enemy : enemies) {
+//         // Skip inactive enemies (optimization)
+//         if (!enemy.active) continue;
 
-        // Simple AI movement: move left at constant speed
-        // This creates basic left-to-right scrolling shooter behavior
-        enemy.x -= enemy.speed * deltaTime;
+//         // Simple AI movement: move left at constant speed
+//         // This creates basic left-to-right scrolling shooter behavior
+//         enemy.x -= enemy.speed * deltaTime;
 
-        // Remove enemies that have moved off-screen
-        // This prevents memory leaks and improves performance
-        if (enemy.x < -50) {            // -50 allows for off-screen cleanup buffer
-            enemy.active = false;       // Mark for cleanup
-        }
-    }
-}
+//         // Remove enemies that have moved off-screen
+//         // This prevents memory leaks and improves performance
+//         if (enemy.x < -50) {            // -50 allows for off-screen cleanup buffer
+//             enemy.active = false;       // Mark for cleanup
+//         }
+//     }
+// }
 
 // Update all active bullets
 // Handles bullet movement, lifetime, and boundary checking
-void GameState::updateBullets(float deltaTime) {
-    // Iterate through all bullets and update their state
-    for (auto& bullet : bullets) {
-        // Skip inactive bullets (optimization)
-        if (!bullet.active) continue;
+// void GameState::updateBullets(float deltaTime) {
+//     // Iterate through all bullets and update their state
+//     for (auto& bullet : bullets) {
+//         // Skip inactive bullets (optimization)
+//         if (!bullet.active) continue;
 
-        // Move bullet to the right at constant speed
-        // Bullets move faster than enemies for dynamic gameplay
-        bullet.x += bullet.speed * deltaTime;
+//         // Move bullet to the right at constant speed
+//         // Bullets move faster than enemies for dynamic gameplay
+//         bullet.x += bullet.speed * deltaTime;
 
-        // Decrease bullet lifetime
-        bullet.lifetime -= deltaTime;
+//         // Decrease bullet lifetime
+//         bullet.lifetime -= deltaTime;
 
-        // Remove bullets that are off-screen or expired
-        // This prevents memory leaks and improves performance
-        if (bullet.x > 850 || bullet.lifetime <= 0) { // 850 allows for off-screen buffer
-            bullet.active = false;      // Mark for cleanup
-        }
-    }
-}
+//         // Remove bullets that are off-screen or expired
+//         // This prevents memory leaks and improves performance
+//         if (bullet.x > 850 || bullet.lifetime <= 0) { // 850 allows for off-screen buffer
+//             bullet.active = false;      // Mark for cleanup
+//         }
+//     }
+// }
 
-// Update all active bonuses
-// Handles bonus movement and boundary checking
-void GameState::updateBonuses(float deltaTime) {
-    // Iterate through all bonuses and update their state
-    for (auto& bonus : bonuses) {
-        // Skip inactive bonuses (optimization)
-        if (!bonus.active) continue;
+// // Update all active bonuses
+// // Handles bonus movement and boundary checking
+// void GameState::updateBonuses(float deltaTime) {
+//     // Iterate through all bonuses and update their state
+//     for (auto& bonus : bonuses) {
+//         // Skip inactive bonuses (optimization)
+//         if (!bonus.active) continue;
 
-        // Move bonus downward at constant speed
-        // This creates collectible items that fall from the top
-        bonus.y += 30.0f * deltaTime;
+//         // Move bonus downward at constant speed
+//         // This creates collectible items that fall from the top
+//         bonus.y += 30.0f * deltaTime;
 
-        // Remove bonuses that have moved off-screen
-        // This prevents memory leaks and improves performance
-        if (bonus.y > 650) {            // 650 allows for off-screen buffer
-            bonus.active = false;       // Mark for cleanup
-        }
-    }
-}
+//         // Remove bonuses that have moved off-screen
+//         // This prevents memory leaks and improves performance
+//         if (bonus.y > 650) {            // 650 allows for off-screen buffer
+//             bonus.active = false;       // Mark for cleanup
+//         }
+//     }
+// }
 
-// Clean up inactive entities
-// Removes all entities marked as inactive to free memory
-void GameState::cleanupEntities() {
-    // Remove inactive enemies using erase-remove idiom
-    // This is the most efficient way to remove elements from a vector
-    enemies.erase(
-        std::remove_if(enemies.begin(), enemies.end(),
-            [](const Enemy& e) { return !e.active; }),  // Lambda to identify inactive enemies
-        enemies.end()                                   // Erase up to end of valid range
-    );
+// // Clean up inactive entities
+// // Removes all entities marked as inactive to free memory
+// void GameState::cleanupEntities() {
+//     // Remove inactive enemies using erase-remove idiom
+//     // This is the most efficient way to remove elements from a vector
+//     enemies.erase(
+//         std::remove_if(enemies.begin(), enemies.end(),
+//             [](const Enemy& e) { return !e.active; }),  // Lambda to identify inactive enemies
+//         enemies.end()                                   // Erase up to end of valid range
+//     );
 
-    // Remove inactive bullets using erase-remove idiom
-    bullets.erase(
-        std::remove_if(bullets.begin(), bullets.end(),
-            [](const Bullet& b) { return !b.active; }), // Lambda to identify inactive bullets
-        bullets.end()                                   // Erase up to end of valid range
-    );
+//     // Remove inactive bullets using erase-remove idiom
+//     bullets.erase(
+//         std::remove_if(bullets.begin(), bullets.end(),
+//             [](const Bullet& b) { return !b.active; }), // Lambda to identify inactive bullets
+//         bullets.end()                                   // Erase up to end of valid range
+//     );
 
-    // Remove inactive bonuses using erase-remove idiom
-    bonuses.erase(
-        std::remove_if(bonuses.begin(), bonuses.end(),
-            [](const Bonus& b) { return !b.active; }),  // Lambda to identify inactive bonuses
-        bonuses.end()                                   // Erase up to end of valid range
-    );
-}
+//     // Remove inactive bonuses using erase-remove idiom
+//     bonuses.erase(
+//         std::remove_if(bonuses.begin(), bonuses.end(),
+//             [](const Bonus& b) { return !b.active; }),  // Lambda to identify inactive bonuses
+//         bonuses.end()                                   // Erase up to end of valid range
+//     );
+// }
 
-// Detect collisions between all entity types
-// Uses brute force O(n²) approach suitable for small numbers of entities
 std::vector<CollisionPair> GameState::detectCollisions() {
-    std::vector<CollisionPair> collisions;  // Collection to store detected collisions
-
-    // Check collisions between players and enemies
-    // Player-Enemy collisions result in player taking damage
-    for (auto& player : players) {
-        if (!player.active) continue;       // Skip inactive players
-        for (auto& enemy : enemies) {
-            if (!enemy.active) continue;    // Skip inactive enemies
-            if (checkCollision(player.x, player.y, enemy.x, enemy.y)) {
-                // Create collision record
-                CollisionPair pair;
-                pair.entityA = player.id;   // Player ID
-                pair.entityB = enemy.id;    // Enemy ID
-                collisions.push_back(pair); // Add collision to collection
-            }
-        }
-    }
-
-    // Check collisions between bullets and enemies
-    // Bullet-Enemy collisions result in enemy taking damage
-    for (auto& bullet : bullets) {
-        if (!bullet.active) continue;       // Skip inactive bullets
-        for (auto& enemy : enemies) {
-            if (!enemy.active) continue;    // Skip inactive enemies
-            if (checkCollision(bullet.x, bullet.y, enemy.x, enemy.y)) {
-                // Create collision record
-                CollisionPair pair;
-                pair.entityA = bullet.id;   // Bullet ID
-                pair.entityB = enemy.id;    // Enemy ID
-                collisions.push_back(pair); // Add collision to collection
-            }
-        }
-    }
-
-    // Check collisions between players and bonuses
-    // Player-Bonus collisions result in player collecting bonus
-    for (auto& player : players) {
-        if (!player.active) continue;       // Skip inactive players
-        for (auto& bonus : bonuses) {
-            if (!bonus.active) continue;    // Skip inactive bonuses
-            if (checkCollision(player.x, player.y, bonus.x, bonus.y)) {
-                // Create collision record
-                CollisionPair pair;
-                pair.entityA = player.id;   // Player ID
-                pair.entityB = bonus.id;    // Bonus ID
-                collisions.push_back(pair); // Add collision to collection
-            }
-        }
-    }
-
-    return collisions;  // Return all detected collisions
+    // TODO (ECS migration): gérer les collisions via CollisionSystem & composants.
+    return {};
 }
 
 // Handle all detected collisions
 // Processes collision responses based on entity types involved
 void GameState::handleCollisions(const std::vector<CollisionPair>& collisions) {
-    // Process each collision pair
-    for (const auto& pair : collisions) {
-        // Find the entities involved in this collision
-        Player* player = nullptr;           // Pointer to player (if involved)
-        Enemy* enemy = nullptr;             // Pointer to enemy (if involved)
-        Bullet* bullet = nullptr;           // Pointer to bullet (if involved)
-        Bonus* bonus = nullptr;             // Pointer to bonus (if involved)
-
-        // Identify entity types by searching collections
-        // Player identification
-        for (auto& p : players) {
-            if (p.id == pair.entityA || p.id == pair.entityB) {
-                player = &p;
-                break;  // Found player, exit loop
-            }
-        }
-
-        // Enemy identification
-        for (auto& e : enemies) {
-            if (e.id == pair.entityA || e.id == pair.entityB) {
-                enemy = &e;
-                break;  // Found enemy, exit loop
-            }
-        }
-
-        // Bullet identification
-        for (auto& b : bullets) {
-            if (b.id == pair.entityA || b.id == pair.entityB) {
-                bullet = &b;
-                break;  // Found bullet, exit loop
-            }
-        }
-
-        // Bonus identification
-        for (auto& bo : bonuses) {
-            if (bo.id == pair.entityA || bo.id == pair.entityB) {
-                bonus = &bo;
-                break;  // Found bonus, exit loop
-            }
-        }
-
-        // Handle collision based on entity types
-        // Each collision type has specific game logic
-        if (player && enemy) {
-            // Player-Enemy collision: player takes damage
-            handlePlayerEnemyCollision(*player, *enemy);
-        } else if (bullet && enemy) {
-            // Bullet-Enemy collision: enemy takes damage, bullet destroyed
-            handleBulletEnemyCollision(*bullet, *enemy);
-        } else if (player && bonus) {
-            // Player-Bonus collision: player collects bonus
-            handlePlayerBonusCollision(*player, *bonus);
-        }
-        // Note: Other collision types (bullet-bonus, enemy-bonus) are ignored
-    }
+    (void)collisions;
 }
 
 // Check collision between two entities at given positions
 // Uses simple bounding box collision detection with configurable size
-bool GameState::checkCollision(float x1, float y1, float x2, float y2, float size) const {
-    // Calculate absolute differences in position
-    float deltaX = std::abs(x1 - x2);
-    float deltaY = std::abs(y1 - y2);
+// bool GameState::checkCollision(float x1, float y1, float x2, float y2, float size) const {
+//     // Calculate absolute differences in position
+//     float deltaX = std::abs(x1 - x2);
+//     float deltaY = std::abs(y1 - y2);
 
-    // Check if entities overlap within collision size
-    // This implements Axis-Aligned Bounding Box (AABB) collision detection
-    return (deltaX < size) && (deltaY < size);
-}
+//     // Check if entities overlap within collision size
+//     // This implements Axis-Aligned Bounding Box (AABB) collision detection
+//     return (deltaX < size) && (deltaY < size);
+// }
 
-// Handle player-enemy collision
-// Results in player taking damage and enemy being destroyed
-void GameState::handlePlayerEnemyCollision(Player& player, Enemy& enemy) {
-    // Validate player has a valid client ID
-    if (!player.clientId) return;
+// // Handle player-enemy collision
+// // Results in player taking damage and enemy being destroyed
+// void GameState::handlePlayerEnemyCollision(Player& player, Enemy& enemy) {
+//     // Validate player has a valid client ID
+//     if (!player.clientId) return;
 
-    // Player takes damage (loses a life)
-    decreaseLife(player.clientId);
+//     // Player takes damage (loses a life)
+//     decreaseLife(player.clientId);
 
-    // Enemy is destroyed on contact
-    enemy.active = false;
+//     // Enemy is destroyed on contact
+//     enemy.active = false;
 
-    // Log collision for debugging
-    std::cout << "[GameState] Player-Enemy collision detected!" << std::endl;
-}
+//     // Log collision for debugging
+//     std::cout << "[GameState] Player-Enemy collision detected!" << std::endl;
+// }
 
 // Handle bullet-enemy collision
 // Results in enemy taking damage and bullet being destroyed
-void GameState::handleBulletEnemyCollision(Bullet& bullet, Enemy& enemy) {
-    // Enemy takes damage from bullet
-    enemy.health -= bullet.damage;
+// void GameState::handleBulletEnemyCollision(Bullet& bullet, Enemy& enemy) {
+//     // Enemy takes damage from bullet
+//     enemy.health -= bullet.damage;
 
-    // Bullet is destroyed on impact
-    bullet.active = false;
+//     // Bullet is destroyed on impact
+//     bullet.active = false;
 
-    // Check if enemy is destroyed
-    if (enemy.health <= 0) {
-        enemy.active = false;           // Mark enemy for cleanup
+//     // Check if enemy is destroyed
+//     if (enemy.health <= 0) {
+//         enemy.active = false;           // Mark enemy for cleanup
 
-        // TODO: Track which player fired this bullet for score attribution
-        // Currently score attribution is not implemented
-        std::cout << "[GameState] Enemy destroyed by bullet!" << std::endl;
-    }
-}
+//         // TODO: Track which player fired this bullet for score attribution
+//         // Currently score attribution is not implemented
+//         std::cout << "[GameState] Enemy destroyed by bullet!" << std::endl;
+//     }
+// }
 
 // Handle player-bonus collision
 // Results in player collecting bonus and bonus being destroyed
-void GameState::handlePlayerBonusCollision(Player& player, Bonus& bonus) {
-    // Validate player has a valid client ID
-    if (!player.clientId) return;
+// void GameState::handlePlayerBonusCollision(Player& player, Bonus& bonus) {
+//     // Validate player has a valid client ID
+//     if (!player.clientId) return;
 
-    // Apply bonus effect to player
-    applyBonus(player.clientId, bonus.type);
+//     // Apply bonus effect to player
+//     applyBonus(player.clientId, bonus.type);
 
-    // Bonus is collected and destroyed
-    bonus.active = false;
+//     // Bonus is collected and destroyed
+//     bonus.active = false;
 
-    // Log bonus collection for debugging
-    std::cout << "[GameState] Bonus collected by player!" << std::endl;
-}
+//     // Log bonus collection for debugging
+//     std::cout << "[GameState] Bonus collected by player!" << std::endl;
+// }
 
 // Add points to a player's score
 // Updates both internal tracking and player object
@@ -733,94 +800,79 @@ void GameState::applyBonus(int playerId, int bonusType) {
 // Build complete game snapshot for network transmission
 // Serializes all game state data for client synchronization
 GameSnapshot GameState::buildSnapshot() const {
-    // Create new snapshot instance
     GameSnapshot snapshot;
-    snapshot.gameTime = gameTime;       // Set total game time
-    snapshot.gameState = gameState;     // Set current game state
+    snapshot.gameTime = _uptime;
+    snapshot.gameState = gameState;
 
-    // Add all active players to snapshot
-    for (const auto& player : players) {
-        if (!player.active) continue;   // Skip inactive players
+    if (false) {
+        // TODO: Réactiver la sérialisation ECS lorsque Entity exposera un identifiant stable.
+    } else {
+        // Fallback legacy snapshot building
+        for (const auto& player : players) {
+            if (!player.active)
+                continue;
+            EntitySnapshot entitySnap{};
+            entitySnap.id = player.id;
+            entitySnap.type = 0;
+            entitySnap.x = player.x;
+            entitySnap.y = player.y;
+            entitySnap.health = player.lives;
+            entitySnap.spriteId = 1;
+            entitySnap.visible = player.active;
+            snapshot.entities.push_back(entitySnap);
+            snapshot.playerScores[player.clientId] = player.score;
+            snapshot.playerLives[player.clientId] = player.lives;
+        }
 
-        // Create player entity snapshot
-        EntitySnapshot entitySnap;
-        entitySnap.id = player.id;          // Player ID
-        entitySnap.type = 0;                // Entity type: player
-        entitySnap.x = player.x;            // Player X position
-        entitySnap.y = player.y;            // Player Y position
-        entitySnap.health = player.lives;   // Player lives as health
-        entitySnap.spriteId = 1;            // Player sprite ID
-        entitySnap.visible = player.active; // Player visibility
+        for (const auto& enemy : enemies) {
+            if (!enemy.active)
+                continue;
+            EntitySnapshot entitySnap{};
+            entitySnap.id = enemy.id;
+            entitySnap.type = 1;
+            entitySnap.x = enemy.x;
+            entitySnap.y = enemy.y;
+            entitySnap.health = enemy.health;
+            entitySnap.spriteId = 2;
+            entitySnap.visible = enemy.active;
+            snapshot.entities.push_back(entitySnap);
+        }
 
-        // Add player to snapshot entities
-        snapshot.entities.push_back(entitySnap);
+        for (const auto& bullet : bullets) {
+            if (!bullet.active)
+                continue;
+            EntitySnapshot entitySnap{};
+            entitySnap.id = bullet.id;
+            entitySnap.type = 2;
+            entitySnap.x = bullet.x;
+            entitySnap.y = bullet.y;
+            entitySnap.health = 1;
+            entitySnap.spriteId = 3;
+            entitySnap.visible = bullet.active;
+            snapshot.entities.push_back(entitySnap);
+        }
 
-        // Add player score and lives to snapshot
-        snapshot.playerScores[player.clientId] = player.score;
-        snapshot.playerLives[player.clientId] = player.lives;
+        for (const auto& bonus : bonuses) {
+            if (!bonus.active)
+                continue;
+            EntitySnapshot entitySnap{};
+            entitySnap.id = bonus.id;
+            entitySnap.type = 3;
+            entitySnap.x = bonus.x;
+            entitySnap.y = bonus.y;
+            entitySnap.health = 1;
+            entitySnap.spriteId = 4 + bonus.type;
+            entitySnap.visible = bonus.active;
+            snapshot.entities.push_back(entitySnap);
+        }
     }
 
-    // Add all active enemies to snapshot
-    for (const auto& enemy : enemies) {
-        if (!enemy.active) continue;    // Skip inactive enemies
-
-        // Create enemy entity snapshot
-        EntitySnapshot entitySnap;
-        entitySnap.id = enemy.id;           // Enemy ID
-        entitySnap.type = 1;                // Entity type: enemy
-        entitySnap.x = enemy.x;             // Enemy X position
-        entitySnap.y = enemy.y;             // Enemy Y position
-        entitySnap.health = enemy.health;   // Enemy health
-        entitySnap.spriteId = 2;            // Enemy sprite ID
-        entitySnap.visible = enemy.active;  // Enemy visibility
-
-        // Add enemy to snapshot entities
-        snapshot.entities.push_back(entitySnap);
-    }
-
-    // Add all active bullets to snapshot
-    for (const auto& bullet : bullets) {
-        if (!bullet.active) continue;   // Skip inactive bullets
-
-        // Create bullet entity snapshot
-        EntitySnapshot entitySnap;
-        entitySnap.id = bullet.id;          // Bullet ID
-        entitySnap.type = 2;                // Entity type: bullet
-        entitySnap.x = bullet.x;            // Bullet X position
-        entitySnap.y = bullet.y;            // Bullet Y position
-        entitySnap.health = 1;              // Bullet health (always 1)
-        entitySnap.spriteId = 3;            // Bullet sprite ID
-        entitySnap.visible = bullet.active; // Bullet visibility
-
-        // Add bullet to snapshot entities
-        snapshot.entities.push_back(entitySnap);
-    }
-
-    // Add all active bonuses to snapshot
-    for (const auto& bonus : bonuses) {
-        if (!bonus.active) continue;    // Skip inactive bonuses
-
-        // Create bonus entity snapshot
-        EntitySnapshot entitySnap;
-        entitySnap.id = bonus.id;                   // Bonus ID
-        entitySnap.type = 3;                        // Entity type: bonus
-        entitySnap.x = bonus.x;                     // Bonus X position
-        entitySnap.y = bonus.y;                     // Bonus Y position
-        entitySnap.health = 1;                      // Bonus health (always 1)
-        entitySnap.spriteId = 4 + bonus.type;       // Bonus sprite ID (type-specific)
-        entitySnap.visible = bonus.active;          // Bonus visibility
-
-        // Add bonus to snapshot entities
-        snapshot.entities.push_back(entitySnap);
-    }
-
-    return snapshot;    // Return completed snapshot
+    return snapshot;
 }
 
 // Send game snapshot to all connected clients
 // Currently logs snapshot info (network implementation TODO)
 void GameState::sendSnapshotToClients() {
-    // Build current game snapshot
     GameSnapshot snapshot = buildSnapshot();
 
     // Log snapshot information for debugging
@@ -849,7 +901,7 @@ bool GameState::isVictory() const {
 
 // Reset game to initial state
 // Reinitializes all game state for a new game session
-void GameState::resetGame() {
-    std::cout << "[GameState] Resetting game..." << std::endl;
-    init();  // Call init() to reset all game state
-}
+// void GameState::resetGame() {
+//     std::cout << "[GameState] Resetting game..." << std::endl;
+//     init();  // Call init() to reset all game state
+// }

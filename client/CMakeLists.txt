@@ -8,30 +8,16 @@ file(GLOB_RECURSE CLIENT_HEADERS CONFIGURE_DEPENDS
 
 add_executable(r-type_client ${CLIENT_SOURCES} ${CLIENT_HEADERS})
 
-# Engine temporairement désactivé
-# target_link_libraries(r-type_client PRIVATE engine)
-
-# Use SFML from Conan - use individual component targets and add explicit lib paths
-target_link_libraries(r-type_client PRIVATE 
-    sfml-graphics 
-    sfml-window 
+# Include directories for headers
+target_include_directories(r-type_client PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+find_package(SFML 2.6 COMPONENTS graphics audio network window system REQUIRED)
+target_link_libraries(r-type_client PRIVATE
+    engine
     sfml-system
-    sfml-network
-)
-
-# Link audio component as well
-target_link_libraries(r-type_client PRIVATE 
-    sfml-audio
-)
-
-# Add explicit SFML library directory and links
-target_link_directories(r-type_client PRIVATE 
-    "/home/FeLLeRGLITCH_x/.conan2/p/b/sfml4f67164ed8063/p/lib"
-)
-target_link_libraries(r-type_client PRIVATE 
-    sfml-graphics
     sfml-window
-    sfml-system
+    sfml-graphics
+    sfml-audio
+    sfml-network
 )
 
 # Add explicit SFML include directory from Conan package

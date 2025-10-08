@@ -7,7 +7,7 @@
 
 #include "../../include/systems/ScoreSystem.hpp"
 
-void ScoreSystem::update(float deltaTime, std::vector<Entity*>& entities) {
+void ScoreSystem::update(float /*deltaTime*/, std::vector<Entity*>& entities) {
     for (auto& entity : entities) {
         auto score = entity->getComponent<ScoreComponent>();
         if (score) {
