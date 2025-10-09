@@ -60,3 +60,11 @@ ssize_t UdpSocket::receiveFrom(std::vector<uint8_t>& buffer, std::string& sender
     }
     return received;
 }
+
+void UdpSocket::closeSocket()
+{
+    if (sockfd >= 0) {
+        close(sockfd);
+        sockfd = -1;
+    }
+}
