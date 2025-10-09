@@ -69,6 +69,11 @@
         "csignal": "cpp",
         "queue": "cpp",
         "text_encoding": "cpp",
+<<<<<<< HEAD
+        "typeindex": "cpp"
+    },
+    "C_Cpp.errorSquiggles": "disabled"
+=======
         "typeindex": "cpp",
         "any": "cpp",
         "strstream": "cpp",
@@ -100,4 +105,5 @@
         "syncstream": "cpp",
         "valarray": "cpp"
     }
+>>>>>>> 4e9ee8e0dea65b68e01416ed10c37d1f022811ce
 }

@@ -1,1 +1,0 @@
-. "/Users/gottinsogbossi/G-CPP-500-COT-5-1-rtype-4/deactivate_conanbuildenv-release-armv8.sh"

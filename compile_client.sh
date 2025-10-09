@@ -6,7 +6,7 @@
 echo "🔧 Compilation du client R-Type avec correction SFML..."
 
 # Variables
-PROJECT_ROOT="/home/fllrglitch_x/EPITECH/G-CPP-500-COT-5-1-rtype-4"
+PROJECT_ROOT="."
 BUILD_DIR="$PROJECT_ROOT/build"
 CLIENT_DIR="$BUILD_DIR/client"
 SFML_LIB_DIR="/home/FeLLeRGLITCH_x/.conan2/p/b/sfml4f67164ed8063/p/lib"

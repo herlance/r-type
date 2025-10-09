@@ -44,34 +44,19 @@ else()
 endif()
 
 # --- Import Conan dependencies -------------------
-# Import all the packages from Conan (except SFML which has target issues)
+# Import all the packages from Conan
 find_package(asio REQUIRED)
 find_package(spdlog REQUIRED)
 find_package(GTest REQUIRED)
+# Dépendances transitives de SFML (nécessaires avant l'inclusion des cibles SFML)
+find_package(opengl_system REQUIRED)
+find_package(xorg REQUIRED)
+find_package(libudev REQUIRED)
 
-# Manually include SFML Conan files since find_package fails
-## Workaround: ensure an opengl::opengl target exists before including
-## the Conan-generated SFML targets. On some macOS setups the OpenGL
-## imported target isn't available early enough which breaks the
-## SFML target generation.
-if(NOT TARGET opengl::opengl)
-  find_package(OpenGL QUIET)
-  if(TARGET OpenGL::GL)
-    add_library(opengl::opengl INTERFACE IMPORTED)
-    target_link_libraries(opengl::opengl INTERFACE OpenGL::GL)
-  else()
-    add_library(opengl::opengl INTERFACE IMPORTED)
-    if(APPLE)
-      # Link the Apple OpenGL framework as a fallback
-      target_link_libraries(opengl::opengl INTERFACE "-framework OpenGL")
-    endif()
-  endif()
-endif()
-
+# Charger les cibles SFML générées par Conan (CMakeDeps) après leurs dépendances
 if(EXISTS "${CMAKE_BINARY_DIR}/SFMLTargets.cmake")
-    include("${CMAKE_BINARY_DIR}/SFMLTargets.cmake")
-    include("${CMAKE_BINARY_DIR}/SFML-Target-release.cmake")
-    message(STATUS "SFML targets loaded manually")
+  include("${CMAKE_BINARY_DIR}/SFMLTargets.cmake")
+  message(STATUS "SFML targets loaded via CMakeDeps")
 endif()
 
 # Note: SFML targets are created automatically by CMakeDeps and available as sfml::sfml

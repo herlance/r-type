@@ -4,23 +4,51 @@
 ** File description:
 ** main.cpp
 */
-#include "../../engine/include/network/Protocol.hpp"
 #include "../include/Error.hpp"
+#include "../include/GameState.hpp"
+#include "../include/hub/HubServer.hpp"
 #include "../../engine/include/network/Server.hpp"
+#include "../../engine/include/network/Protocol.hpp"
 #include "../../engine/include/network/serialisation.hpp"
 
+#include <chrono>
 #include <iostream>
+#include <thread>
 
-int main(int argc, char** argv) {
-    int port = 12345;
-    if (argc >= 2) {
-        try {
-            port = std::stoi(argv[1]);
-        } catch (...) {
-            std::cerr << "Port invalide, utilisation du port par défaut 12345" << std::endl;
-        }
+static constexpr std::uint16_t HUB_DEFAULT_PORT = 4242;
+static constexpr std::uint16_t GAME_DEFAULT_PORT = 12345;
+
+int main() {
+    try {
+        rtype::hub::HubServer hub(HUB_DEFAULT_PORT);
+        hub.start();
+
+        Server gameServer(GAME_DEFAULT_PORT);
+
+        GameState gameState;
+        gameState.init();
+
+        gameServer.setOnClientHello([&hub, &gameState](const sockaddr_in& addr, socklen_t addrLen) {
+            (void)addrLen;
+            std::cout << "[Server] New client from " << inet_ntoa(addr.sin_addr) << ":" << ntohs(addr.sin_port) << std::endl;
+            static int fakeClientId = 1;
+            gameState.createPlayer(fakeClientId++);
+
+            rtype::hub::PlayerSession session;
+            session.playerId = std::to_string(fakeClientId);
+            session.displayName = "Player" + session.playerId;
+            hub.upsertPlayer(std::move(session));
+        });
+
+        gameServer.run();
+
+        hub.stop();
+        return 0;
+    } catch (const std::exception& e) {
+        std::cerr << "Server fatal error: " << e.what() << std::endl;
+        return 84;
+    } catch (...) {
+        std::cerr << "Server fatal error: unknown" << std::endl;
+        return 84;
     }
-    Server server(port);
-    server.run();
-    return 0;
 }
