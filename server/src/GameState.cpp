@@ -73,21 +73,29 @@ GameState::GameState()
     setupEngineSystems();
 }
 
+// Set up all required engine systems for the ECS engine.
+// This function initializes the engine with the necessary systems for game logic.
 void GameState::setupEngineSystems()
 {
     if (!_engine)
         _engine = std::make_unique<Engine>();
 
+    // Remove any existing systems to avoid duplicates.
     _engine->clearSystems();
+
+    // Add core systems for input, physics, collision, health, and cleanup.
     _engine->addSystem(std::make_shared<InputSystem>());
     _engine->addSystem(std::make_shared<PhysicsSystem>());
     _engine->addSystem(std::make_shared<CollisionSystem>());
     _engine->addSystem(std::make_shared<HealthSystem>());
     _engine->addSystem(std::make_shared<CleanupSystem>());
 
+    // Mark engine as initialized.
     _engineInitialized = true;
 }
 
+// Synchronize player data from ECS entities to legacy Player structs.
+// Updates position and active status for each player.
 void GameState::syncPlayersFromECS()
 {
     for (auto& [playerId, entity] : _playerEntities) {
@@ -97,6 +105,7 @@ void GameState::syncPlayersFromECS()
         if (!pos)
             continue;
 
+        // Find matching Player struct and update its data.
         if (auto it = std::find_if(players.begin(), players.end(), [playerId](const Player& p) { return p.id == playerId; }); it != players.end()) {
             it->x = pos->x;
             it->y = pos->y;
@@ -105,6 +114,8 @@ void GameState::syncPlayersFromECS()
     }
 }
 
+// Synchronize enemy data from ECS entities to legacy Enemy structs.
+// Updates position, health, and active status for each enemy.
 void GameState::syncEnemiesFromECS()
 {
     for (auto& [enemyId, entity] : _enemyEntities) {
@@ -116,6 +127,7 @@ void GameState::syncEnemiesFromECS()
         if (!pos)
             continue;
 
+        // Find matching Enemy struct and update its data.
         auto it = std::find_if(enemies.begin(), enemies.end(), [enemyId](const Enemy& e) { return e.id == enemyId; });
         if (it != enemies.end()) {
             it->x = pos->x;
@@ -127,6 +139,8 @@ void GameState::syncEnemiesFromECS()
     }
 }
 
+// Synchronize projectile data from ECS entities to legacy Bullet structs.
+// Updates position and active status for each bullet.
 void GameState::syncProjectilesFromECS()
 {
     for (auto& [bulletId, entity] : _projectileEntities) {
@@ -136,6 +150,7 @@ void GameState::syncProjectilesFromECS()
         if (!pos)
             continue;
 
+        // Find matching Bullet struct and update its data.
         auto it = std::find_if(bullets.begin(), bullets.end(), [bulletId](const Bullet& b) { return b.id == bulletId; });
         if (it != bullets.end()) {
             it->x = pos->x;
@@ -145,8 +160,11 @@ void GameState::syncProjectilesFromECS()
     }
 }
 
+// Remove entities from internal maps if they are marked for removal or invalid.
+// This keeps entity maps in sync with the ECS engine and prevents memory leaks.
 void GameState::pruneEntityMaps()
 {
+    // Lambda to prune a map by erasing entities that are removed or null.
     auto prune = [](auto& map) {
         for (auto it = map.begin(); it != map.end(); ) {
             if (!it->second || it->second->isMarkedForRemoval())
@@ -776,26 +794,26 @@ int GameState::getLives(int clientId) const {
 
 // Apply bonus effect to player
 // Handles different bonus types with specific effects
-void GameState::applyBonus(int playerId, int bonusType) {
-    switch (bonusType) {
-        case 0: // Extra life bonus
-            _lives[playerId]++;         // Grant extra life
-            std::cout << "[GameState] Player " << playerId
-                      << " gained an extra life!" << std::endl;
-            break;
+// void GameState::applyBonus(int playerId, int bonusType) {
+//     switch (bonusType) {
+//         case 0: // Extra life bonus
+//             _lives[playerId]++;         // Grant extra life
+//             std::cout << "[GameState] Player " << playerId
+//                       << " gained an extra life!" << std::endl;
+//             break;
 
-        case 1: // Weapon upgrade bonus
-            // TODO: Implement weapon upgrade logic
-            // This could include faster shooting, more damage, etc.
-            std::cout << "[GameState] Player " << playerId
-                      << " weapon upgraded!" << std::endl;
-            break;
+//         case 1: // Weapon upgrade bonus
+//             // TODO: Implement weapon upgrade logic
+//             // This could include faster shooting, more damage, etc.
+//             std::cout << "[GameState] Player " << playerId
+//                       << " weapon upgraded!" << std::endl;
+//             break;
 
-        default: // Unknown bonus type
-            std::cout << "[GameState] Unknown bonus type applied: " << bonusType << std::endl;
-            break;
-    }
-}
+//         default: // Unknown bonus type
+//             std::cout << "[GameState] Unknown bonus type applied: " << bonusType << std::endl;
+//             break;
+//     }
+// }
 
 // Build complete game snapshot for network transmission
 // Serializes all game state data for client synchronization
@@ -878,7 +896,7 @@ void GameState::sendSnapshotToClients() {
     // Log snapshot information for debugging
     std::cout << "[GameState] Sending snapshot: " << snapshot.entities.size()
               << " entities, " << snapshot.playerScores.size() << " players" << std::endl;
-
+    
     // TODO: Implement actual network transmission to clients
     // This would involve:
     // 1. Serializing snapshot data
