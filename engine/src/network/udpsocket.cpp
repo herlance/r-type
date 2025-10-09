@@ -31,3 +31,16 @@ void UdpSocket::bindSocket(int port)
 
     isbounded = true;
 }
+
+void UdpSocket::sendTo(const std::vector<uint8_t>& data, const std::string& host, int port)
+{
+    sockaddr_in addr{};
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(port);
+    addr.sin_addr.s_addr = inet_addr(host.c_str());
+
+    ssize_t send = sendto(sockfd, data.data(), data.size(), 0,
+                          (struct sockaddr*)&addr, sizeof(addr));
+    if (send < 0)
+        perror("sendto failed");
+}
