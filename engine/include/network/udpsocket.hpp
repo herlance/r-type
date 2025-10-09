@@ -1,19 +1,37 @@
-#pragma once
-#include <cstdint>
+/*
+** EPITECH PROJECT, 2025
+** G-CPP-500-COT-5-1-rtype-4
+** File description:
+** udpsocket.hpp
+*/
+
 #include <string>
 #include <vector>
-#include <netinet/in.h>   // sockaddr_in
-#include <unistd.h>       // close()
+#include <array>
+#include <cstdint>
+#include <stdexcept>
+#include <netinet/in.h> // sockaddr_in
+#include <arpa/inet.h>  // inet_addr
+#include <unistd.h>     // close
 
+// __define-ocg__: UdpSocket abstraction layer
 class UdpSocket {
-public:
-    UdpSocket();
-    ~UdpSocket();
+    private:
+        int sockfd;
+        bool isbounded;
+    public:
+        UdpSocket();
+        ~UdpSocket();
 
-    bool bind(const std::string& ip, uint16_t port);
-    bool sendTo(const std::vector<uint8_t>& data, const sockaddr_in& dest);
-    std::vector<uint8_t> recvFrom(sockaddr_in& src);
+        // Ouvre un socket UDP sur le port donné (pour le serveur)
+        void bindSocket(int port);
 
-private:
-    int _fd;
+        // Envoie un buffer vers une adresse et un port
+        void sendTo(const std::vector<uint8_t>& data, const std::string& host, int port);
+
+        // Reçoit un buffer depuis une adresse (remplit host et port)
+        ssize_t receiveFrom(std::vector<uint8_t>& buffer, std::string& senderHost, int& senderPort);
+
+        // Ferme le socket proprement
+        void closeSocket();
 };

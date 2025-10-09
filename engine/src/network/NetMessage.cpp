@@ -1,4 +1,11 @@
-#include "../../include/network/Protocol.hpp"
+/*
+** EPITECH PROJECT, 2025
+** G-CPP-500-COT-5-1-rtype-4
+** File description:
+** NetMessage.cpp
+*/
+
+#include "../../include/network/NetMessage.hpp"
 #include <stdexcept>
 #include <vector>
 
