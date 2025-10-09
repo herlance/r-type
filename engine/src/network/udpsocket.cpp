@@ -44,3 +44,19 @@ void UdpSocket::sendTo(const std::vector<uint8_t>& data, const std::string& host
     if (send < 0)
         perror("sendto failed");
 }
+
+ssize_t UdpSocket::receiveFrom(std::vector<uint8_t>& buffer, std::string& senderHost, int& senderPort)
+{
+    sockaddr_in senderAddress{};
+    socklen_t senderLeng = sizeof(senderAddress);
+    buffer.resize(1500); // MTU classique
+
+    ssize_t received = recvfrom(sockfd, buffer.data(), buffer.size(), MSG_DONTWAIT,
+                                (struct sockaddr*)&senderAddress, &senderLeng);
+    if (received > 0) {
+        buffer.resize(received);
+        senderHost = inet_ntoa(senderAddress.sin_addr);
+        senderPort = ntohs(senderAddress.sin_port);
+    }
+    return received;
+}
