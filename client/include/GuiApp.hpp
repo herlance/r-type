@@ -38,6 +38,8 @@
     #include "../include/Window.hpp"
     #include "../include/AudioManager.hpp"
     #include "../include/InputManager.hpp"
+    #include "../include/Network.hpp"
+    #include "../include/SpriteAnimation.hpp"
    
 
 class GuiApp {
@@ -57,6 +59,7 @@ private:
     sf::UdpSocket socket;
     sf::IpAddress serverIp;
     unsigned short serverPort;
+    SpriteAnimation tentacleAnim;
 };
 
 #endif

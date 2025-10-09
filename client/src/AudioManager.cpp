@@ -8,52 +8,101 @@
 #include "../include/AudioManager.hpp"
 #include <iostream>
 
-AudioManager::AudioManager() : masterVolume(100.0f), muted(false) {
-    std::cout << "[AudioManager] Audio disabled (no SFML Audio)" << std::endl;
-}
+AudioManager::AudioManager() : masterVolume(100.0f), muted(false) 
+{}
 
 AudioManager::~AudioManager() = default;
 
-bool AudioManager::loadSoundBuffer(const std::string& id, const std::string& filepath) {
-    std::cout << "[AudioManager] loadSoundBuffer: " << id << " from " << filepath << " (disabled)" << std::endl;
-    return true; // Fake success
+bool AudioManager::loadSoundBuffer(const std::string& id, const std::string& filepath) 
+{
+    auto buf = std::make_shared<sf::SoundBuffer>();
+    if (!buf->loadFromFile(filepath)) {
+        std::cerr << "[AudioManager] Failed to load sound buffer: " << filepath << std::endl;
+        return false;
+    }
+    soundBuffers[id] = buf;
+    return true;
 }
 
-bool AudioManager::loadMusic(const std::string& id, const std::string& filepath) {
-    std::cout << "[AudioManager] loadMusic: " << id << " from " << filepath << " (disabled)" << std::endl;
-    return true; // Fake success
+bool AudioManager::loadMusic(const std::string& id, const std::string& filepath) 
+{
+    auto m = std::make_unique<sf::Music>();
+    if (!m->openFromFile(filepath)) {
+        std::cerr << "[AudioManager] Failed to open music file: " << filepath << std::endl;
+        return false;
+    }
+    m->setLoop(true);
+    m->setVolume(masterVolume);
+    musics[id] = std::move(m);
+    return true;
 }
 
-void AudioManager::playSound(const std::string& id, float volumePercent) {
-    std::cout << "[AudioManager] playSound: " << id << " at " << volumePercent << "% (disabled)" << std::endl;
+void AudioManager::playSound(const std::string& id, float volumePercent) 
+{
+    auto it = soundBuffers.find(id);
+    if (it == soundBuffers.end()) {
+        std::cerr << "[AudioManager] playSound: buffer not found: " << id << std::endl;
+        return;
+    }
+    sf::Sound s;
+    s.setBuffer(*it->second);
+    float vol = muted ? 0.f : (volumePercent * masterVolume / 100.f);
+    s.setVolume(vol);
+    s.play();
+    activeSounds.push_back(std::move(s));
 }
 
-void AudioManager::playMusic(const std::string& id, bool loop, float volumePercent) {
-    std::cout << "[AudioManager] playMusic: " << id << " loop=" << loop << " at " << volumePercent << "% (disabled)" << std::endl;
+void AudioManager::playMusic(const std::string& id, bool loop, float volumePercent)
+{
+    auto it = musics.find(id);
+    if (it == musics.end()) {
+        std::cerr << "[AudioManager] playMusic: music not found: " << id << std::endl;
+        return;
+    }
+    auto &m = it->second;
+    m->setLoop(loop);
+    float vol = muted ? 0.f : (volumePercent * masterVolume / 100.f);
+    m->setVolume(vol);
+    m->play();
 }
 
-void AudioManager::stopMusic(const std::string& id) {
-    std::cout << "[AudioManager] stopMusic: " << id << " (disabled)" << std::endl;
+void AudioManager::stopMusic(const std::string& id) 
+{
+    auto it = musics.find(id);
+    if (it != musics.end()) it->second->stop();
 }
 
-void AudioManager::stopAllSounds() {
-    std::cout << "[AudioManager] stopAllSounds (disabled)" << std::endl;
+void AudioManager::stopAllSounds() 
+{
+    for (auto &s : activeSounds) s.stop();
+    activeSounds.clear();
 }
 
-void AudioManager::stopAllMusic() {
-    std::cout << "[AudioManager] stopAllMusic (disabled)" << std::endl;
+void AudioManager::stopAllMusic() 
+{
+    for (auto &p : musics) p.second->stop();
 }
 
-void AudioManager::setMasterVolume(float volumePercent) {
+void AudioManager::setMasterVolume(float volumePercent)
+{
     masterVolume = volumePercent;
-    std::cout << "[AudioManager] setMasterVolume: " << volumePercent << "% (disabled)" << std::endl;
+    for (auto &p : musics) {
+        p.second->setVolume(masterVolume);
+    }
 }
 
-void AudioManager::setMute(bool mute) {
+void AudioManager::setMute(bool mute) 
+{
     muted = mute;
-    std::cout << "[AudioManager] setMute: " << mute << " (disabled)" << std::endl;
+    for (auto &p : musics) {
+        p.second->setVolume(mute ? 0.f : masterVolume);
+    }
 }
 
-void AudioManager::update() {
-    // Nothing to update when audio is disabled
+void AudioManager::update() 
+{
+    // Cleanup finished sounds
+    activeSounds.erase(std::remove_if(activeSounds.begin(), activeSounds.end(), [](const sf::Sound &s){
+        return s.getStatus() == sf::Sound::Stopped;
+    }), activeSounds.end());
 }
