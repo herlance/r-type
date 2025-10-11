@@ -578,5 +578,5 @@ perf report
 - GDB/LLDB pour le débogage
 
 ### Références
-- [Protocole réseau pour jeux temps réel](https://gafferongames.com/post/udp_vs_tcp/)
-- [Techniques d'interpolation pour jeux en ligne](https://www.gabrielgambetta.com/client-server-game-architecture.html)
+- Protocole réseau pour jeux temps réel (https://gafferongames.com/post/udp_vs_tcp/)
+- Techniques d'interpolation pour jeux en ligne (https://www.gabrielgambetta.com/client-server-game-architecture.html)
