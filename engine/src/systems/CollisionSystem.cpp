@@ -74,9 +74,9 @@ void CollisionSystem::update(float /*deltaTime*/, Registry& registry)
                 continue;
 
             col->isColliding = true;
-            col->collidingWith.insert(nullptr); // keep previous semantics minimal (can't store Entity* anymore)
+            col->collidingWith.insert(static_cast<size_t>(entity));
             otherCol->isColliding = true;
-            otherCol->collidingWith.insert(nullptr);
+            otherCol->collidingWith.insert(static_cast<size_t>(other));
 
             applyDamage(registry, entity, other);
             applyDamage(registry, other, entity);
