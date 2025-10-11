@@ -118,6 +118,17 @@ void Server::run() {
                         _onClientDisconnect(client_addr, addr_len);
                     }
                     break;
+                case MessageType::INPUT:
+                    if (_onClientInput) {
+                        try {
+                            std::vector<uint8_t> payload(buffer, buffer + bytes_received);
+                            InputMsg msg = Serializer::deserializeInput(payload);
+                            _onClientInput(client_addr, addr_len, msg);
+                        } catch (const std::exception& e) {
+                            std::cerr << "Erreur de désérialisation INPUT: " << e.what() << std::endl;
+                        }
+                    }
+                    break;
                 default:
                     std::cout << "Message inconnu reçu" << std::endl;
             }
@@ -154,3 +165,4 @@ void Server::sendSnapshot(sockaddr_in& client_addr, socklen_t addr_len, const Sn
                   << static_cast<int>(snapshot.entityCount) << ")" << std::endl;
     }
 }
+

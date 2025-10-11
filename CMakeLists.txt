@@ -50,8 +50,13 @@ find_package(spdlog REQUIRED)
 find_package(GTest REQUIRED)
 # Dépendances transitives de SFML (nécessaires avant l'inclusion des cibles SFML)
 find_package(opengl_system REQUIRED)
-find_package(xorg REQUIRED)
-find_package(libudev REQUIRED)
+# xorg and libudev are Linux-specific; skip them on macOS/Windows
+if(UNIX AND NOT APPLE)
+  find_package(xorg REQUIRED)
+  find_package(libudev REQUIRED)
+else()
+  message(STATUS "Skipping xorg/libudev lookups on non-Linux platform")
+endif()
 
 # Charger les cibles SFML générées par Conan (CMakeDeps) après leurs dépendances
 if(EXISTS "${CMAKE_BINARY_DIR}/SFMLTargets.cmake")

@@ -21,7 +21,7 @@ Entity Registry::spawnEntity() {
 }
 
 void Registry::killEntity(Entity entity) {
-    size_t id = static_cast<size_t>(entity);
+    //size_t id = static_cast<size_t>(entity);
     
     // Supprimer tous les composants de cette entité
     for (auto& [typeIndex, eraseFunc] : _eraseFunctions) {

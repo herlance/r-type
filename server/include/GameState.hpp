@@ -19,6 +19,10 @@
 #include <memory>
 #include <functional>
 
+// ECS engine
+#include "../../engine/include/GameEngine.hpp"
+#include "../../engine/include/engine/Entity.hpp"
+
 // Dépendances sockets pour stocker les endpoints clients (cross-platform)
 #ifdef _WIN32
     #ifndef _WIN32_WINNT
@@ -36,8 +40,7 @@
     #include <arpa/inet.h>
 #endif
 
-class Engine;
-class Entity;
+// Forward déjà couverts par les includes ci-dessus
 class Server; // forward declaration du serveur UDP
 
 // Input types enumeration
@@ -162,12 +165,7 @@ public:
     // Spawns new bonuses at specified position
     void spawnBonus(float x, float y, int type);
 
-    // Collision detection and handling
-    // Detects all collisions between entities
-    std::vector<CollisionPair> detectCollisions();
-
-    // Processes all detected collisions
-    void handleCollisions(const std::vector<CollisionPair>& collisions);
+    // (ECS) Les collisions sont gérées par les systèmes ECS (Collision/Health/etc.)
 
     // Score and lives management
     // Adds points to a player's score
@@ -224,12 +222,12 @@ private:
     void pruneEntityMaps();
 
     // ECS engine and mappings
-    std::unique_ptr<Engine> _engine;
+    std::unique_ptr<GameEngine> _engine;
     bool _engineInitialized {false};
-    std::unordered_map<int, std::shared_ptr<Entity>> _playerEntities;
-    std::unordered_map<int, std::shared_ptr<Entity>> _enemyEntities;
-    std::unordered_map<int, std::shared_ptr<Entity>> _projectileEntities;
-    std::unordered_map<int, std::shared_ptr<Entity>> _bonusEntities;
+    std::unordered_map<int, Entity> _playerEntities;
+    std::unordered_map<int, Entity> _enemyEntities;
+    std::unordered_map<int, Entity> _projectileEntities;
+    std::unordered_map<int, Entity> _bonusEntities;
 
     // Legacy data structures (maintained during ECS migration)
     std::vector<Player> players;

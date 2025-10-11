@@ -13,14 +13,13 @@
 #include <string>
 #include "../include/MapManager.hpp"
 #include "../include/InputManager.hpp"
+#include "../include/SnapshotParser.hpp"
 
 // Intégration ECS (moteur maison)
-#include "../../engine/include/engine/Engine.hpp"
+//#include "../../engine/include/engine/Engine.hpp"
 #include "../../engine/include/engine/Entity.hpp"
-#include "../../engine/include/components/PositionComponent.hpp"
-#include "../../engine/include/components/SpriteComponent.hpp"
-#include "../../engine/include/components/AnimationComponent.hpp"
-#include "../../engine/include/systems/AnimationSystem.hpp"
+#include "../../engine/include/components/VelocityComponent.hpp"
+#include "../../engine/include/systems/MovementSystem.hpp"
 
 GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title,
                unsigned short port)
@@ -30,7 +29,10 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
       serverPort(port)
 {
     socket.bind(sf::Socket::AnyPort);
-
+    unsigned short localPort = socket.getLocalPort();
+    std::cout << "Client UDP bound to local port: " << localPort << std::endl;
+    socket.setBlocking(false);
+    
     mapPos = {0.f, 0.f};
     if (!mapTexture.loadFromFile("ressources/map.png")) {
         std::cerr << "Erreur: impossible de charger ressources/map.png" << std::endl;
@@ -42,23 +44,83 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
     } else {
         audio.playMusic("bgm", true, 70.f);
     }
-    // Retiré: spritesheet r-typesheet36 (coeur/tentacule) non utilisée
-
-    // --- ECS client: setup d'une entité animée ---
-    setupClientEcs();
+    //tentacleAnim.load("ressources/r-typesheet36.png", 256, 256, 9, 0.60f);
+    //tentacleAnim.setPosition(400.f, 250.f);
+    //tentacleAnim.setScale(1.0f, 1.0f);
+    injectFakeSnapshot();
 
 }
 
 GuiApp::~GuiApp() = default;
+
+void GuiApp::injectFakeSnapshot()
+{
+    GameSnapshot snap;
+    snap.tick = 12345;
+    snap.timestamp = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
+                        std::chrono::system_clock::now().time_since_epoch()).count());
+    snap.scroll_position = 0.f;
+    snap.current_wave = 1;
+
+    // Add two players
+    PlayerSnapshot p1{};
+    p1.id = 1; p1.x = 200.f; p1.y = 300.f; p1.health = 100.f; p1.score = 420;
+    PlayerSnapshot p2{};
+    p2.id = 2; p2.x = 260.f; p2.y = 300.f; p2.health = 80.f; p2.score = 1337;
+    snap.players.push_back(p1);
+    snap.players.push_back(p2);
+
+    // Add a couple of enemies
+    EnemySnapshot e1{}; e1.id = 10; e1.type = 1; e1.x = 500.f; e1.y = 200.f; e1.health = 50.f;
+    EnemySnapshot e2{}; e2.id = 11; e2.type = 2; e2.x = 540.f; e2.y = 250.f; e2.health = 70.f;
+    snap.enemies.push_back(e1);
+    snap.enemies.push_back(e2);
+
+    // Add projectiles
+    ProjectileSnapshot b1{}; b1.id = 100; b1.x = 220.f; b1.y = 290.f; b1.vx = 0.f; b1.vy = -200.f; b1.owner_id = 1;
+    snap.projectiles.push_back(b1);
+
+    // Add a powerup
+    PowerUpSnapshot u1{}; u1.id = 200; u1.type = 3; u1.x = 600.f; u1.y = 120.f;
+    snap.powerups.push_back(u1);
+
+    currentSnapshot = std::move(snap);
+    std::cout << "[FakeSnapshot] tick=" << currentSnapshot.tick
+              << " players=" << currentSnapshot.players.size()
+              << " enemies=" << currentSnapshot.enemies.size()
+              << " projectiles=" << currentSnapshot.projectiles.size()
+              << " powerups=" << currentSnapshot.powerups.size() << std::endl;
+}
 
 void GuiApp::run()
 {
     sf::Clock clock;
     while (running && window.isOpen()) {
     float dt = clock.restart().asSeconds();
+        if (simulateSnapshots) {
+            updateFakeSimulation(dt);
+        }
         window.pollEvents();
         audio.update();
         rtype::manageViewMap(mapSprite, mapPos, mapSpeed, dt);
+
+        {
+            static const std::size_t RECV_BUF_SIZE = 64 * 1024;
+            static std::vector<char> recvBuf(RECV_BUF_SIZE);
+            std::size_t received = 0;
+            sf::IpAddress sender;
+            unsigned short senderPort = 0;
+            sf::Socket::Status status = socket.receive(recvBuf.data(), recvBuf.size(), received, sender, senderPort);
+            if (status == sf::Socket::Done && received > 0) {
+                try {
+                    SnapshotParser parser(reinterpret_cast<const uint8_t*>(recvBuf.data()), received);
+                    currentSnapshot = parser.parse();
+                    onReceiveSnapshot(reinterpret_cast<const uint8_t*>(recvBuf.data()), received);
+                } catch (const std::exception &e) {
+                    std::cerr << "Error parsing incoming snapshot: " << e.what() << std::endl;
+                }
+            }
+        }
 
         auto actions = input.poll();
         if (!actions.empty()) {
@@ -74,141 +136,101 @@ void GuiApp::run()
             }
             std::cout << std::endl;
 
-            sf::Packet packet;
-            packet << std::string("INPUT");
-            packet << static_cast<std::uint32_t>(actions.size());
+            // Créer un message INPUT au format serveur (MessageType::INPUT = 0x03)
+            std::vector<uint8_t> inputMsg;
+            inputMsg.push_back(0x03); // MessageType::INPUT
+            inputMsg.push_back(1);    // playerId (fixe pour l'instant)
+            
+            // Convertir actions en dx/dy/shoot
+            int8_t dx = 0, dy = 0;
+            uint8_t shoot = 0;
             for (auto& action : actions) {
-                packet << static_cast<std::uint8_t>(action);
+                switch (action) {
+                    case InputType::LEFT: dx = -1; break;
+                    case InputType::RIGHT: dx = 1; break;
+                    case InputType::UP: dy = -1; break;
+                    case InputType::DOWN: dy = 1; break;
+                    case InputType::SHOOT: shoot = 1; break;
+                }
             }
-            if (socket.send(packet, serverIp, serverPort) != sf::Socket::Done) {
-        
+            
+            inputMsg.push_back(shoot);
+            inputMsg.push_back(static_cast<uint8_t>(dx));
+            inputMsg.push_back(static_cast<uint8_t>(dy));
+            
+            if (socket.send(inputMsg.data(), inputMsg.size(), serverIp, serverPort) != sf::Socket::Done) {
+                // Erreur d'envoi
             }
         }
-        // Mettre à jour ECS animations
-        if (_engine && _ecsInitialized) {
-            _engine->update(dt);
-        }
-
-    // (r-typesheet36 retiré)
+     //   tentacleAnim.update(dt);
+    bool k1 = sf::Keyboard::isKeyPressed(sf::Keyboard::Num1);
+    bool k2 = sf::Keyboard::isKeyPressed(sf::Keyboard::Num2);
+    bool k3 = sf::Keyboard::isKeyPressed(sf::Keyboard::Num3);
+    bool k4 = sf::Keyboard::isKeyPressed(sf::Keyboard::Num4);
+    bool kSpace = sf::Keyboard::isKeyPressed(sf::Keyboard::Space);
+    if (k1 && !prevKey1) showPlayers = !showPlayers;
+    if (k2 && !prevKey2) showEnemies = !showEnemies;
+    if (k3 && !prevKey3) showProjectiles = !showProjectiles;
+    if (k4 && !prevKey4) showPowerups = !showPowerups;
+    if (kSpace && !prevKeySpace) {
+        injectFakeSnapshot();
+    }
+    prevKeySpace = kSpace;
+    prevKey1 = k1; prevKey2 = k2; prevKey3 = k3; prevKey4 = k4;
         window.clear();
         window.Handle().draw(mapSprite);
-        // Construire la liste de dessin depuis l'ECS et dessiner
-        buildDrawListFromEcs();
-        for (auto& di : _drawList) {
-            window.Handle().draw(di.sprite);
+       // tentacleAnim.draw(window.Handle());
+
+        if (showPlayers) {
+            for (const auto &p : currentSnapshot.players) {
+                sf::CircleShape s(12.f);
+                s.setFillColor(sf::Color::Green);
+                s.setPosition(p.x, p.y);
+                window.Handle().draw(s);
+            }
         }
-    // (r-typesheet36 retiré)
+        if (showEnemies) {
+            for (const auto &e : currentSnapshot.enemies) {
+                sf::RectangleShape r(sf::Vector2f(20.f, 20.f));
+                r.setFillColor(sf::Color::Red);
+                r.setPosition(e.x, e.y);
+                window.Handle().draw(r);
+            }
+        }
+        if (showProjectiles) {
+            for (const auto &b : currentSnapshot.projectiles) {
+                sf::CircleShape c(4.f);
+                c.setFillColor(sf::Color::Yellow);
+                c.setPosition(b.x, b.y);
+                window.Handle().draw(c);
+            }
+        }
+        if (showPowerups) {
+            for (const auto &u : currentSnapshot.powerups) {
+                sf::CircleShape c(8.f);
+                c.setFillColor(sf::Color::Cyan);
+                c.setPosition(u.x, u.y);
+                window.Handle().draw(c);
+            }
+        }
         window.display();
         std::this_thread::sleep_for(std::chrono::milliseconds(8));
     }
     audio.stopAllMusic();
 }
 
-// Crée un mini monde ECS avec une entité animée affichée par le client
-void GuiApp::setupClientEcs()
+void GuiApp::updateFakeSimulation(float dt)
 {
-    if (_ecsInitialized) return;
-    _engine = std::make_unique<Engine>();
-    _engine->addSystem(std::make_shared<AnimationSystem>());
-
-    // Créer une entité avec Sprite + Animation + Position
-    auto entity = std::make_shared<Entity>();
-    // Texture de démo: utiliser la spritesheet r-typesheet1.gif/png si disponible
-    const std::string texPath = "ressources/r-typesheet1.gif";
-    entity->addComponent(std::make_shared<SpriteComponent>(texPath));
-
-    auto anim = std::make_shared<AnimationComponent>();
-    // Définir une animation indexée: 1 = vaisseau (première ligne en haut)
-    AnimationComponent::IndexAnimData ship;
-    ship.count = 8;              // nombre de frames sur la première rangée (ajustez ici si besoin)
-    ship.time = 0.10f;           // vitesse d'animation
-    ship.loop = true;
-    ship.startLeft = 0;          // départ à gauche
-    ship.startTop = 0;           // tout en haut de la spritesheet
-    ship.cols = ship.count;      // toutes les frames sur une seule ligne
-    anim->animationsByIndex[1] = ship;
-    anim->selectedIndex = 1; // par défaut, animer le vaisseau
-    anim->currentFrame = 0; anim->elapsedTime = 0.f;
-    entity->addComponent(anim);
-
-    auto pos = std::make_shared<PositionComponent>(200.f, 300.f);
-    entity->addComponent(pos);
-
-    // Agrandir le vaisseau (ex: x2)
-    if (auto spr = entity->getComponent<SpriteComponent>()) {
-        spr->scaleX = 2.0f;
-        spr->scaleY = 2.0f;
+    for (auto &b : currentSnapshot.projectiles) {
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
     }
 
-    _engine->addEntity(entity);
-    _demoEntity = entity;
-    _ecsInitialized = true;
-}
-
-// Construit les sprites SFML depuis l'état ECS (SpriteComponent + PositionComponent)
-void GuiApp::buildDrawListFromEcs()
-{
-    _drawList.clear();
-    if (!_engine) return;
-    for (auto& spEntity : _engine->getEntities()) {
-        if (!spEntity) continue;
-        auto spriteComp = spEntity->getComponent<SpriteComponent>();
-        auto pos = spEntity->getComponent<PositionComponent>();
-        if (!spriteComp || !pos) continue;
-
-        // Charger ou récupérer la texture selon texturePath
-        sf::Texture* texPtr = nullptr;
-        auto it = _textures.find(spriteComp->texturePath);
-        if (it == _textures.end()) {
-            sf::Texture tex;
-            if (!tex.loadFromFile(spriteComp->texturePath)) {
-                // Fallback: utiliser la map comme texture pour éviter crash
-                tex = mapTexture; // copie autorisée
-            }
-            auto [insIt, ok] = _textures.emplace(spriteComp->texturePath, std::move(tex));
-            texPtr = &insIt->second;
-        } else {
-            texPtr = &it->second;
-        }
-
-    DrawItem di;
-        di.path = spriteComp->texturePath;
-        di.sprite.setTexture(*texPtr);
-    // lissage utile si on upscale (evite l’aliasing lors du scale)
-    texPtr->setSmooth(true);
-
-        // Appliquer le rect d'animation si défini (>0), sinon init via AnimationComponent
-        const auto& r = spriteComp->rect;
-        if (r.width > 0 && r.height > 0) {
-            di.sprite.setTextureRect(sf::IntRect(r.left, r.top, r.width, r.height));
-            // Centre l'origine pour éviter l'impression de rotation/jitter entre frames
-            di.sprite.setOrigin(static_cast<float>(r.width) * 0.5f, static_cast<float>(r.height) * 0.5f);
-        } else if (auto a = spEntity->getComponent<AnimationComponent>(); a) {
-            if (a->selectedIndex > 0) {
-                auto itIdx = a->animationsByIndex.find(a->selectedIndex);
-                if (itIdx != a->animationsByIndex.end()) {
-                    const auto& A = itIdx->second;
-                    di.sprite.setTextureRect(sf::IntRect(A.startLeft, A.startTop, A.w, A.h));
-                    di.sprite.setOrigin(static_cast<float>(A.w) * 0.5f, static_cast<float>(A.h) * 0.5f);
-                }
-            }
-        }
-    // Avec une origine centrée, pos représente le centre visuel
-    di.sprite.setPosition(pos->x, pos->y);
-    // Appliquer l'échelle éventuelle
-    di.sprite.setScale(spriteComp->scaleX, spriteComp->scaleY);
-        _drawList.emplace_back(std::move(di));
+    static float accumulator = 0.f;
+    accumulator += dt;
+    float phase = std::sin(accumulator * 2.0f) * 10.f;
+    for (size_t i = 0; i < currentSnapshot.enemies.size(); ++i) {
+        currentSnapshot.enemies[i].x += ((i % 2 == 0) ? 1.f : -1.f) * phase * dt;
     }
-}
-
-// API: sélectionner l'animation par index (1=vaisseau,...)
-void GuiApp::setEcsAnimation(int index)
-{
-    if (!_demoEntity) return;
-    if (auto anim = _demoEntity->getComponent<AnimationComponent>(); anim) {
-        anim->setAnimation(index, true);
-        if (auto spr = _demoEntity->getComponent<SpriteComponent>(); spr) {
-            spr->rect = {0,0,0,0};
-        }
-    }
+    currentSnapshot.tick++;
 }

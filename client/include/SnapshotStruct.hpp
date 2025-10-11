@@ -1,0 +1,57 @@
+/*
+** EPITECH PROJECT, 2025
+** G-CPP-500-COT-5-1-rtype-4
+** File description:
+** SnapshotStruct.hpp
+*/
+
+#ifndef SNAPSHOT_HPP
+    #define SNAPSHOT_HPP
+    #include <iostream>
+    #include <vector>
+    #include <cstdint>
+    #include <cstring>
+    #include <stdexcept>
+    #include <iostream>
+
+// Structures des entités (ce que tu vas recevoir)
+struct PlayerSnapshot {
+    uint32_t id;
+    float x, y;
+    float health;
+    uint32_t score;
+};
+
+struct EnemySnapshot {
+    uint32_t id;
+    uint8_t type;
+    float x, y;
+    float health;
+};
+
+struct ProjectileSnapshot {
+    uint32_t id;
+    float x, y;
+    float vx, vy;
+    uint32_t owner_id;
+};
+
+struct PowerUpSnapshot {
+    uint32_t id;
+    uint8_t type;
+    float x, y;
+};
+
+struct GameSnapshot {
+    uint32_t tick;
+    uint64_t timestamp;
+    float scroll_position;
+    uint32_t current_wave;
+    std::vector<PlayerSnapshot> players;
+    std::vector<EnemySnapshot> enemies;
+    std::vector<ProjectileSnapshot> projectiles;
+    std::vector<PowerUpSnapshot> powerups;
+};
+
+#endif
+

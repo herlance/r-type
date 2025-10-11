@@ -21,8 +21,9 @@ endif()
 
 # Collecter tous les fichiers sources
 file(GLOB_RECURSE ENGINE_SOURCES CONFIGURE_DEPENDS
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/network/*.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/engine/*.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/network/*.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/engine/*.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/src/systems/*.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/src/components/*.cpp")
 file(GLOB_RECURSE ENGINE_HEADERS CONFIGURE_DEPENDS

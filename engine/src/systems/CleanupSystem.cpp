@@ -11,7 +11,7 @@
 #include "../../include/components/PositionComponent.hpp"
 #include "../../include/components/CollisionComponent.hpp"
 
-void CleanupSystem::update(float deltaTime, Registry& registry)
+void CleanupSystem::update(float /*deltaTime*/, Registry& registry)
 {
     // Itérer sur toutes les entités vivantes et demander au Registry de supprimer
     // celles qui doivent l'être (hors champ, pv <= 0, marquées, collisions, etc.).
