@@ -28,8 +28,7 @@
 #include <cstdlib>  // For rand() and srand()
 #include <memory>
 
-#include "../../engine/include/engine/Engine.hpp"
-#include "../../engine/include/engine/EntityFactory.hpp"
+#include "../../engine/include/engine/Entity.hpp"
 #include "../../engine/include/components/VelocityComponent.hpp"
 #include "../../engine/include/components/DamageComponent.hpp"
 #include "../../engine/include/components/PositionComponent.hpp"
