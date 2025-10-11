@@ -7,16 +7,24 @@
 
 #include "../../include/engine/Entity.hpp"
 
-Entity::Entity() = default;
+Entity::Entity(size_t id) : _id(id) {}
 
-// Marque l'entité pour suppression lors du prochain passage du CleanupSystem.
-void Entity::markForRemoval()
+Entity::operator size_t() const
 {
-    _pendingRemoval = true;
+    return _id;
 }
 
-// Indique si l'entité doit être retirée du monde.
-bool Entity::isMarkedForRemoval() const
+bool Entity::operator==(const Entity& other) const
 {
-    return _pendingRemoval;
+    return _id == other._id;
+}
+
+bool Entity::operator!=(const Entity& other) const
+{
+    return _id != other._id;
+}
+
+size_t Entity::getId() const
+{
+    return _id;
 }

@@ -9,30 +9,25 @@
 #include <unordered_map>
 #include <typeindex>
 #include <memory>
+#include <cstddef>
 
 class Component;
-
+// L'Entity n'est plus qu'un ID
 class Entity {
-    public:
-        Entity();
-        
-        template<typename T>
-        void addComponent(std::shared_ptr<T> component) {
-            _components[typeid(T)] = component;
-        }
-
-        template<typename T>
-        T* getComponent() {
-            auto it = _components.find(typeid(T));
-            if (it != _components.end())
-                return dynamic_cast<T*>(it->second.get());
-            return nullptr;
-        }
-
-        void markForRemoval();
-        bool isMarkedForRemoval() const;
-
     private:
-        std::unordered_map<std::type_index, std::shared_ptr<Component>> _components;
-        bool _pendingRemoval {false};
+        // Constructeur privé, seul Registry peut créer des Entity
+        explicit Entity(size_t id);
+        size_t _id;
+        friend class Registry;
+    public:
+        // Conversion implicite vers size_t
+        operator size_t() const;
+        
+        // Opérateurs de comparaison
+        bool operator==(const Entity& other) const;
+        bool operator!=(const Entity& other) const;
+        
+        // Getter
+        size_t getId() const;
+
 };
