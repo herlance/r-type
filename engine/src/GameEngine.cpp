@@ -170,7 +170,7 @@ void GameEngine::cleanup() {
 //     for (Entity entity : toRemove) {
 //         _registry.killEntity(entity);
 //     }
-// }
+}
 
 // === Accès au Registry ===
 
