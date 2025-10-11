@@ -24,6 +24,12 @@ static constexpr std::uint16_t HUB_DEFAULT_PORT = 4243;
 int main(int ac, char** av) {
     try {
     // Évite que le processus soit tué si la sortie standard est fermée (ex: `| head`)
+    if (ac != 2) {
+        std::cerr << "Usage: " << av[0] << " <server_port>" << std::endl;
+        throw Error("Invalid arguments");
+    } else if (std::atoi(av[1]) == 4242 || std::atoi(av[1]) < 1024 || std::atoi(av[1]) > 65535) {
+        throw Error("Invalid port number");
+    }
     std::signal(SIGPIPE, SIG_IGN);
         rtype::hub::HubServer hub(HUB_DEFAULT_PORT);
         hub.start();
