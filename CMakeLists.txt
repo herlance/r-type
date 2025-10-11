@@ -45,7 +45,7 @@ endif()
 
 # --- Import Conan dependencies -------------------
 # Import all the packages from Conan
-find_package(asio REQUIRED)
+include_directories(/usr/include)
 find_package(spdlog REQUIRED)
 find_package(GTest REQUIRED)
 # Dépendances transitives de SFML (nécessaires avant l'inclusion des cibles SFML)

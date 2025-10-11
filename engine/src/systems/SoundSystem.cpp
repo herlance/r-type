@@ -6,10 +6,11 @@
 */
 
 #include "../../include/systems/SoundSystem.hpp"
+#include "../../include/components/SoundComponent.hpp"
 
-void SoundSystem::update(float /*deltaTime*/, std::vector<Entity*>& entities) {
-    for (auto& entity : entities) {
-        auto sound = entity->getComponent<SoundComponent>();
+void SoundSystem::update(float /*deltaTime*/, Registry& registry) {
+    for (Entity entity : registry.getAliveEntities()) {
+        auto sound = registry.getComponent<SoundComponent>(entity);
         if (sound) {
             // Play sound
         }

@@ -39,13 +39,13 @@
     #include "../include/AudioManager.hpp"
     #include "../include/InputManager.hpp"
     #include "../include/Network.hpp"
-    #include "../include/SpriteAnimation.hpp"
     #include "../include/SnapshotStruct.hpp"
    
 
 class GuiApp {
 public:
     GuiApp(unsigned int width, unsigned int height, const std::string& title, unsigned short port);
+    ~GuiApp();
     void run();
 
 private:
@@ -60,7 +60,6 @@ private:
     sf::UdpSocket socket;
     sf::IpAddress serverIp;
     unsigned short serverPort;
-    SpriteAnimation tentacleAnim;
     GameSnapshot currentSnapshot;
     void injectFakeSnapshot();
     bool simulateSnapshots = true;

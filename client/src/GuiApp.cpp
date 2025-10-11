@@ -4,8 +4,9 @@
 ** File description:
 ** GuiApp.cpp
 */
-
 #include "../include/GuiApp.hpp"
+#include <SFML/Network/Packet.hpp>
+#include <cstdint>
 #include <iostream>
 #include <thread>
 #include <chrono>
@@ -13,6 +14,12 @@
 #include "../include/MapManager.hpp"
 #include "../include/InputManager.hpp"
 #include "../include/SnapshotParser.hpp"
+
+// Intégration ECS (moteur maison)
+//#include "../../engine/include/engine/Engine.hpp"
+#include "../../engine/include/engine/Entity.hpp"
+#include "../../engine/include/components/VelocityComponent.hpp"
+#include "../../engine/include/systems/MovementSystem.hpp"
 
 GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title,
                unsigned short port)
@@ -25,7 +32,7 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
     unsigned short localPort = socket.getLocalPort();
     std::cout << "Client UDP bound to local port: " << localPort << std::endl;
     socket.setBlocking(false);
-
+    
     mapPos = {0.f, 0.f};
     if (!mapTexture.loadFromFile("ressources/map.png")) {
         std::cerr << "Erreur: impossible de charger ressources/map.png" << std::endl;
@@ -37,7 +44,14 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
     } else {
         audio.playMusic("bgm", true, 70.f);
     }
+    tentacleAnim.load("ressources/r-typesheet36.png", 256, 256, 9, 0.60f);
+    tentacleAnim.setPosition(400.f, 250.f);
+    tentacleAnim.setScale(1.0f, 1.0f);
+    injectFakeSnapshot();
+
 }
+
+GuiApp::~GuiApp() = default;
 
 void GuiApp::injectFakeSnapshot()
 {
@@ -122,21 +136,17 @@ void GuiApp::run()
             }
             std::cout << std::endl;
 
-            // Send each detected action as a raw InputType octet (e.g. 0x03..0x07)
-            // This matches the server expectation of receiving action bytes directly.
-            std::vector<uint8_t> out;
-            out.reserve(actions.size() + 1);
-            // Prefix with MessageType::INPUT so server knows this packet contains inputs
-            out.push_back(static_cast<uint8_t>(0x03));
-            for (auto &a : actions) {
-                out.push_back(static_cast<uint8_t>(a));
+            sf::Packet packet;
+            packet << std::string("INPUT");
+            packet << static_cast<sf::Uint32>(actions.size());
+            for (auto& action : actions) {
+                packet << static_cast<sf::Uint8>(action);
             }
-            if (!out.empty()) {
-                if (socket.send(out.data(), out.size(), serverIp, serverPort) != sf::Socket::Done) {
-                    // send failed; ignore for now
-                }
+            if (socket.send(packet, serverIp, serverPort) != sf::Socket::Done) {
+        
             }
         }
+        tentacleAnim.update(dt);
     bool k1 = sf::Keyboard::isKeyPressed(sf::Keyboard::Num1);
     bool k2 = sf::Keyboard::isKeyPressed(sf::Keyboard::Num2);
     bool k3 = sf::Keyboard::isKeyPressed(sf::Keyboard::Num3);

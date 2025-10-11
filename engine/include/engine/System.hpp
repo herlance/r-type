@@ -6,11 +6,11 @@
 */
 
 #pragma once
-#include "Entity.hpp"
-#include <vector>
+
+class Registry;
 
 class System {
-    public:
-        virtual ~System() = default;
-        virtual void update(float deltaTime, std::vector<Entity*>& entities) = 0;
+public:
+    virtual ~System() = default;
+    virtual void update(float deltaTime, Registry& registry) = 0;
 };

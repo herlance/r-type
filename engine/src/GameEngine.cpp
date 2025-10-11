@@ -1,0 +1,193 @@
+/*
+** EPITECH PROJECT, 2025
+** G-CPP-500-COT-5-1-rtype-4 [WSL : FedoraLinux-42]
+** File description:
+** GameEngine.cpp
+*/
+
+#include "../include/GameEngine.hpp"
+#include "../include/components/PositionComponent.hpp"
+#include "../include/components/VelocityComponent.hpp"
+#include "../include/components/TagComponent.hpp"
+#include "../include/components/HealthComponent.hpp"
+#include "../include/components/WeaponComponent.hpp"
+#include "../include/components/SpriteComponent.hpp"
+#include "../include/components/CollisionComponent.hpp"
+#include "../include/components/DamageComponent.hpp"
+#include "../include/components/AIComponent.hpp"
+#include <iostream>
+
+GameEngine::GameEngine() {
+    std::cout << "GameEngine initialisé" << std::endl;
+    registerAllComponents();
+}
+
+void GameEngine::registerAllComponents() {
+    _registry.registerComponent<PositionComponent>();
+    _registry.registerComponent<VelocityComponent>();
+    _registry.registerComponent<TagComponent>();
+    _registry.registerComponent<HealthComponent>();
+    _registry.registerComponent<WeaponComponent>();
+    _registry.registerComponent<SpriteComponent>();
+    _registry.registerComponent<CollisionComponent>();
+    _registry.registerComponent<DamageComponent>();
+    _registry.registerComponent<AIComponent>();
+    
+    std::cout << "Tous les composants enregistrés" << std::endl;
+}
+
+// === Factory d'entités ===
+
+Entity GameEngine::createPlayer(float x, float y) {
+    Entity player = _registry.spawnEntity();
+    
+    _registry.addComponent(player, 
+        std::make_shared<PositionComponent>(x, y));
+    
+    _registry.addComponent(player, 
+        std::make_shared<VelocityComponent>(0.0f, 0.0f));
+    
+    _registry.addComponent(player, 
+        std::make_shared<TagComponent>("Player"));
+    
+    _registry.addComponent(player, 
+        std::make_shared<HealthComponent>(100, 100));
+    
+    _registry.addComponent(player, 
+        std::make_shared<WeaponComponent>(4.0f, 0.0f));
+    
+    _registry.addComponent(player, 
+        std::make_shared<SpriteComponent>("player.png"));
+    
+    _registry.addComponent(player, 
+        std::make_shared<CollisionComponent>(32, 32));
+    
+    return player;
+}
+
+Entity GameEngine::createEnemy(float x, float y) {
+    Entity enemy = _registry.spawnEntity();
+    
+    _registry.addComponent(enemy, 
+        std::make_shared<PositionComponent>(x, y));
+    
+    _registry.addComponent(enemy, 
+        std::make_shared<VelocityComponent>(-50.0f, 0.0f));
+    
+    _registry.addComponent(enemy, 
+        std::make_shared<TagComponent>("Enemy"));
+    
+    _registry.addComponent(enemy, 
+        std::make_shared<HealthComponent>(50, 50));
+    
+    _registry.addComponent(enemy, 
+        std::make_shared<AIComponent>("basic"));
+    
+    _registry.addComponent(enemy, 
+        std::make_shared<SpriteComponent>("enemy.png"));
+    
+    _registry.addComponent(enemy, 
+        std::make_shared<CollisionComponent>(32, 32));
+    
+    _registry.addComponent(enemy, 
+        std::make_shared<DamageComponent>(20));
+    
+    return enemy;
+}
+
+Entity GameEngine::createMissile(float x, float y, float vx, float vy) {
+    Entity missile = _registry.spawnEntity();
+    
+    _registry.addComponent(missile, 
+        std::make_shared<PositionComponent>(x, y));
+    
+    _registry.addComponent(missile, 
+        std::make_shared<VelocityComponent>(vx, vy));
+    
+    _registry.addComponent(missile, 
+        std::make_shared<TagComponent>("Missile"));
+    
+    _registry.addComponent(missile, 
+        std::make_shared<SpriteComponent>("missile.png"));
+    
+    _registry.addComponent(missile, 
+        std::make_shared<CollisionComponent>(8, 8));
+    
+    _registry.addComponent(missile, 
+        std::make_shared<DamageComponent>(25));
+    
+    return missile;
+}
+
+Entity GameEngine::createPowerUp(float x, float y) {
+    Entity powerup = _registry.spawnEntity();
+    
+    _registry.addComponent(powerup, 
+        std::make_shared<PositionComponent>(x, y));
+    
+    _registry.addComponent(powerup, 
+        std::make_shared<VelocityComponent>(-30.0f, 0.0f));
+    
+    _registry.addComponent(powerup, 
+        std::make_shared<TagComponent>("PowerUp"));
+    
+    _registry.addComponent(powerup, 
+        std::make_shared<SpriteComponent>("powerup.png"));
+    
+    _registry.addComponent(powerup, 
+        std::make_shared<CollisionComponent>(24, 24));
+    
+    return powerup;
+}
+
+// === Gestion des systèmes ===
+
+void GameEngine::addSystem(std::shared_ptr<System> system) {
+    _registry.addSystem(system);
+}
+
+// === Game Loop ===
+
+void GameEngine::update(float deltaTime) {
+    _registry.updateSystems(deltaTime);
+    cleanup();
+}
+
+void GameEngine::render() {
+    // Le système de rendu s'en occupe
+}
+
+void GameEngine::cleanup() {
+//     std::vector<Entity> toRemove;
+    
+//     for (Entity entity : _registry.getAliveEntities()) {
+//         auto health = _registry.getComponent<HealthComponent>(entity);
+//         if (health && health->getCurrentHealth() <= 0) {
+//             toRemove.push_back(entity);
+//         }
+//     }
+    
+//     for (Entity entity : toRemove) {
+//         _registry.killEntity(entity);
+//     }
+}
+
+// === Accès au Registry ===
+
+Registry& GameEngine::getRegistry() {
+    return _registry;
+}
+
+const Registry& GameEngine::getRegistry() const {
+    return _registry;
+}
+
+// === Utilitaires ===
+
+void GameEngine::clear() {
+    _registry.clear();
+}
+
+size_t GameEngine::getEntityCount() const {
+    return _registry.getEntityCount();
+}

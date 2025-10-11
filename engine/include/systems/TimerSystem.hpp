@@ -7,10 +7,9 @@
 
 #pragma once
 #include "../engine/System.hpp"
-#include "../components/TimerComponent.hpp"
-
+#include "../engine/Registry.hpp"
 
 class TimerSystem : public System {
 public:
-    void update(float deltaTime, std::vector<Entity*>& entities) override;
+    void update(float deltaTime, Registry& registry) override;
 };

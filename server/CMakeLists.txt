@@ -1,26 +1,42 @@
-project(r-type_server)
+# Serveur : construction de l'exécutable côté serveur
 
-file(GLOB_RECURSE SERVER_SOURCES CONFIGURE_DEPENDS
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp")
-file(GLOB_RECURSE SERVER_HEADERS CONFIGURE_DEPENDS
-    "${CMAKE_CURRENT_SOURCE_DIR}/include/*.hpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/include/*.h")
+set(SERVER_SOURCES
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/main.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/GameState.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/hub/HubServer.cpp
+)
 
-add_executable(r-type_server ${SERVER_SOURCES} ${SERVER_HEADERS})
+# Rechercher les dépendances nécessaires (provenant de Conan)
+find_package(asio QUIET)
+find_package(spdlog QUIET)
+find_package(libudev QUIET)
 
-# Include directories for headers
-target_include_directories(r-type_server PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+add_executable(r-type_server ${SERVER_SOURCES})
 
-target_link_libraries(r-type_server PRIVATE engine)
+target_include_directories(r-type_server
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+)
 
-# Server might want logging library or other deps provided by Conan/vcpkg
-# Example: if spdlog is available as target, link it:
-if(TARGET spdlog::spdlog)
-  target_link_libraries(r-type_server PRIVATE spdlog::spdlog)
+target_link_libraries(r-type_server
+    PRIVATE
+        engine
+)
+
+if(TARGET asio::asio)
+    target_link_libraries(r-type_server PRIVATE asio::asio)
 endif()
 
-# Define default server options (compile-time)
-target_compile_definitions(r-type_server PRIVATE RTYPE_SERVER=1)
+if(TARGET spdlog::spdlog)
+    target_link_libraries(r-type_server PRIVATE spdlog::spdlog)
+endif()
 
-# Install rule (for CPack)
-install(TARGETS r-type_server RUNTIME DESTINATION bin)
+if(TARGET libudev::libudev)
+    target_link_libraries(r-type_server PRIVATE libudev::libudev)
+endif()
+
+if(TARGET sfml::sfml)
+    target_link_libraries(r-type_server PRIVATE sfml::sfml)
+endif()
+
+target_compile_definitions(r-type_server PRIVATE RTYPE_SERVER=1)

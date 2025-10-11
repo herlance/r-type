@@ -64,12 +64,13 @@ Server::Server(int po) : port(po)
 #endif
         exit(EXIT_FAILURE);
     }
-    // By default we keep the socket in blocking mode so the server will
-    // wait indefinitely for client messages. Previously a recv timeout
-    // of 5s was configured which caused the server to stop if no client
-    // connected quickly. Removing the timeout makes behavior match the
-    // expectation: server waits for clients.
-    std::cout << "Server started on port " << port << " (blocking recv)" << std::endl;
+    struct timeval timeout;
+    timeout.tv_sec = 1; // poll every second to allow responsive shutdown
+    timeout.tv_usec = 0;
+    if (setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)) < 0) {
+        throw std::runtime_error("Erreur: setsockopt timeout échoué");
+    }
+    std::cout << "Server started on port " << port << std::endl;
 }
 
 Server::~Server() {
@@ -97,22 +98,36 @@ void Server::run() {
         int bytes_received = recvfrom(sock, buffer, sizeof(buffer), 0,
                                         (struct sockaddr*)&client_addr, &addr_len);
         if (bytes_received < 0) {
-            std::cout << "Timeout atteint, arrêt du serveur" << std::endl;
-            break;
+            // timeout: continue loop to keep server alive
+            continue;
         }
         if (bytes_received > 0) {
             MessageType type = static_cast<MessageType>(buffer[0]);
             switch(type) {
                 case MessageType::HELLO:
+                    // Répond d'abord par HELLO_ACK pour stabiliser le handshake côté client,
+                    // puis déclenche la logique applicative.
+                    sendWelcome(client_addr, addr_len);
                     if (_onClientHello) {
                         _onClientHello(client_addr, addr_len);
                     }
-                    sendWelcome(client_addr, addr_len);
                     break;
                 case MessageType::DISCONNECT:
                     std::cout << "Client déconnecté" << std::endl;
-                    stop();
-                    running = false;
+                    if (_onClientDisconnect) {
+                        _onClientDisconnect(client_addr, addr_len);
+                    }
+                    break;
+                case MessageType::INPUT:
+                    if (_onClientInput) {
+                        try {
+                            std::vector<uint8_t> payload(buffer, buffer + bytes_received);
+                            InputMsg msg = Serializer::deserializeInput(payload);
+                            _onClientInput(client_addr, addr_len, msg);
+                        } catch (const std::exception& e) {
+                            std::cerr << "Erreur de désérialisation INPUT: " << e.what() << std::endl;
+                        }
+                    }
                     break;
                 default:
                     std::cout << "Message inconnu reçu" << std::endl;
@@ -127,3 +142,27 @@ void Server::sendWelcome(sockaddr_in& client_addr, socklen_t addr_len) {
     sendto(sock, response, 1, 0, (struct sockaddr*)&client_addr, addr_len);
     std::cout << "HELLO_ACK envoyé" << std::endl;
 }
+
+void Server::sendSnapshot(sockaddr_in& client_addr, socklen_t addr_len, const SnapshotMsg& snapshot)
+{
+    // 1. Sérialiser le snapshot
+    std::vector<uint8_t> payload = Serializer::serializeSnapshot(snapshot);
+    // 2. Préfixer avec le type de message SNAPSHOT
+    if (payload.empty()) {
+        // s'assurer d'avoir au moins l'octet de type
+        payload.push_back(static_cast<uint8_t>(MessageType::SNAPSHOT));
+    } else {
+        // Le serializer actuel n'ajoute pas le type; on l'insère en tête
+        payload.insert(payload.begin(), static_cast<uint8_t>(MessageType::SNAPSHOT));
+    }
+    // 3. Envoyer via UDP
+    ssize_t sent = sendto(sock, reinterpret_cast<const char*>(payload.data()), static_cast<int>(payload.size()), 0,
+                          (struct sockaddr*)&client_addr, addr_len);
+    if (sent < 0) {
+        std::perror("sendto snapshot failed");
+    } else {
+        std::cout << "SNAPSHOT envoyé (" << sent << " bytes, entities="
+                  << static_cast<int>(snapshot.entityCount) << ")" << std::endl;
+    }
+}
+
