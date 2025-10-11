@@ -7,9 +7,9 @@
 
 #include "../../include/systems/TimerSystem.hpp"
 
-void TimerSystem::update(float deltaTime, std::vector<Entity*>& entities) {
-    for (auto& entity : entities) {
-        auto timer = entity->getComponent<TimerComponent>();
+void TimerSystem::update(float deltaTime, Registry& registry) {
+    for (Entity entity : registry.getAliveEntities()) {
+        auto timer = registry.getComponent<TimerComponent>(entity);
         if (timer) {
             timer->elapsed += deltaTime;
             if (timer->elapsed >= timer->duration) {
