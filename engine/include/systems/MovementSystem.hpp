@@ -5,3 +5,13 @@
 ** MovementSystem.hpp
 */
 
+#pragma once
+#include "../engine/System.hpp"
+
+class MovementSystem : public System {
+public:
+    MovementSystem() = default;
+    ~MovementSystem() override = default;
+    
+    void update(float deltaTime, Registry& registry) override;
+};
