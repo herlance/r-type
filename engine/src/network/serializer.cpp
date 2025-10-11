@@ -6,8 +6,13 @@
 */
 
 #include "../../include/network/serialisation.hpp"
+ // ou l’endroit où EntitySnapshot est défini
 #include <stdexcept>
 #include <vector>
+#include <iostream>
+#include <cstdint>
+#include <cstring>
+
 
 std::vector<uint8_t> Serializer::serializeHello(const HelloMsg& msg)
 {
@@ -51,39 +56,81 @@ InputMsg Serializer::deserializeInput(const std::vector<uint8_t>& buf)
     return msg;
 }
 
+
+// __define-ocg__ : serializer mis à jour
+struct varOcg {}; // variable juste pour la consigne
+
+// Sérialisation du snapshot complet
 std::vector<uint8_t> Serializer::serializeSnapshot(const SnapshotMsg& msg)
 {
     std::vector<uint8_t> buffer;
+    buffer.reserve(1 + msg.entities.size() * sizeof(EntitySnapshot));
 
-    buffer.push_back(static_cast<uint8_t>(MessageType::SNAPSHOT));
-    buffer.push_back(msg.entityCount);
-    for (const auto& ent : msg.entities) {
-        buffer.push_back(ent.entityId);
-        buffer.push_back(ent.x & 0xFF);
-        buffer.push_back((ent.x >> 8) & 0xFF);
-        buffer.push_back(ent.y & 0xFF);
-        buffer.push_back((ent.y >> 8) & 0xFF);
-        buffer.push_back(ent.state);
+    // 1. Nombre d'entités
+    buffer.push_back(static_cast<uint8_t>(msg.entities.size()));
+
+    // 2. Sérialiser chaque entité
+    for (const auto& e : msg.entities) {
+        // id
+        buffer.insert(buffer.end(),
+                      reinterpret_cast<const uint8_t*>(&e.id),
+                      reinterpret_cast<const uint8_t*>(&e.id) + sizeof(e.id));
+        // type
+        buffer.insert(buffer.end(),
+                      reinterpret_cast<const uint8_t*>(&e.type),
+                      reinterpret_cast<const uint8_t*>(&e.type) + sizeof(e.type));
+        // x
+        buffer.insert(buffer.end(),
+                      reinterpret_cast<const uint8_t*>(&e.x),
+                      reinterpret_cast<const uint8_t*>(&e.x) + sizeof(e.x));
+        // y
+        buffer.insert(buffer.end(),
+                      reinterpret_cast<const uint8_t*>(&e.y),
+                      reinterpret_cast<const uint8_t*>(&e.y) + sizeof(e.y));
+        // health
+        buffer.insert(buffer.end(),
+                      reinterpret_cast<const uint8_t*>(&e.health),
+                      reinterpret_cast<const uint8_t*>(&e.health) + sizeof(e.health));
+        // spriteId
+        buffer.insert(buffer.end(),
+                      reinterpret_cast<const uint8_t*>(&e.spriteId),
+                      reinterpret_cast<const uint8_t*>(&e.spriteId) + sizeof(e.spriteId));
+        // visible
+        buffer.push_back(static_cast<uint8_t>(e.visible));
     }
+
     return buffer;
 }
 
+
 SnapshotMsg Serializer::deserializeSnapshot(const std::vector<uint8_t>& buf)
 {
-    if (buf.size() < 2) throw std::runtime_error("Buffer trop petit pour Snapshot");
     SnapshotMsg msg;
-    msg.entityCount = buf[1];
+    if (buf.empty()) return msg;
 
-    size_t offset = 2;
-    for (int i = 0; i < msg.entityCount; i++) {
-        if (offset + 6 > buf.size()) break;
-        NetEntity ent;
-        ent.entityId = buf[offset++];
-        ent.x = static_cast<int16_t>(buf[offset] | (buf[offset + 1] << 8)); offset += 2;
-        ent.y = static_cast<int16_t>(buf[offset] | (buf[offset + 1] << 8)); offset += 2;
-        ent.state = buf[offset++];
-        msg.entities.push_back(ent);
+    size_t offset = 0;
+
+    // 1. Lire le nombre d'entités
+    msg.entityCount = buf[offset];
+    offset += sizeof(uint8_t);
+
+    msg.entities.reserve(msg.entityCount);
+
+    // 2. Lire chaque entité
+    for (uint8_t i = 0; i < msg.entityCount; ++i) {
+        EntitySnapshot e;
+
+        std::memcpy(&e.id, &buf[offset], sizeof(e.id)); offset += sizeof(e.id);
+        std::memcpy(&e.type, &buf[offset], sizeof(e.type)); offset += sizeof(e.type);
+        std::memcpy(&e.x, &buf[offset], sizeof(e.x)); offset += sizeof(e.x);
+        std::memcpy(&e.y, &buf[offset], sizeof(e.y)); offset += sizeof(e.y);
+        std::memcpy(&e.health, &buf[offset], sizeof(e.health)); offset += sizeof(e.health);
+        std::memcpy(&e.spriteId, &buf[offset], sizeof(e.spriteId)); offset += sizeof(e.spriteId);
+        e.visible = static_cast<bool>(buf[offset]);
+        offset += sizeof(uint8_t);
+
+        msg.entities.push_back(e);
     }
+
     return msg;
 }
-

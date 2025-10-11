@@ -33,6 +33,12 @@ struct NetEntity {
 struct SnapshotMsg {
     uint8_t entityCount;
     std::vector<NetEntity> entities;
+    int id;         // Unique entity identifier
+    int type;       // Entity type: 0=player, 1=enemy, 2=bullet, 3=bonus
+    float x, y;     // Entity position
+    int health;     // Current health/max health
+    int spriteId;   // Sprite/asset identifier for rendering
+    bool visible;
 };
 
 class Serializer {
