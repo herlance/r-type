@@ -19,7 +19,7 @@ class SnapshotParser {
 private:
     const uint8_t* buffer;
     size_t buffer_size;
-    size_t off;
+    size_t offset;
 
 public:
     SnapshotParser(const uint8_t* data, size_t size);
