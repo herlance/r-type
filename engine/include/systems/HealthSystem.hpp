@@ -8,8 +8,6 @@
 #pragma once
 #include "../engine/System.hpp"
 #include "../engine/Registry.hpp"
-#include "../components/HealthComponent.hpp"
-
 
 class HealthSystem : public System {
 public:

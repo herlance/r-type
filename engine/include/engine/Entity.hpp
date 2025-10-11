@@ -6,9 +6,6 @@
 */
 
 #pragma once
-#include <unordered_map>
-#include <typeindex>
-#include <memory>
 #include <cstddef>
 
 class Component;

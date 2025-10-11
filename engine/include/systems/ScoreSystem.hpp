@@ -8,9 +8,6 @@
 #pragma once
 #include "../engine/System.hpp"
 #include "../engine/Registry.hpp"
-#include "../components/ScoreComponent.hpp"
-#include "../components/TagComponent.hpp"
-
 
 class ScoreSystem : public System {
 public:

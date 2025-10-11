@@ -8,10 +8,6 @@
 #pragma once
 #include "../engine/System.hpp"
 #include "../engine/Registry.hpp"
-#include "../components/DamageComponent.hpp"
-#include "../components/HealthComponent.hpp"
-#include "../components/TagComponent.hpp"
-
 
 class DamageSystem : public System {
 public:

@@ -8,9 +8,6 @@
 #pragma once
 #include "../engine/System.hpp"
 #include "../engine/Registry.hpp"
-#include "../components/AIComponent.hpp"
-#include "../components/VelocityComponent.hpp"
-#include "../components/PositionComponent.hpp"
 
 
 class AISystem : public System {

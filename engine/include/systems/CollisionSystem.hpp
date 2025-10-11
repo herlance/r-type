@@ -8,12 +8,6 @@
 #pragma once
 #include "../engine/System.hpp"
 #include "../engine/Registry.hpp"
-#include "../components/PositionComponent.hpp"
-#include "../components/CollisionComponent.hpp"
-#include "../components/TagComponent.hpp"
-#include "../components/DamageComponent.hpp"
-#include "../components/HealthComponent.hpp"
-
 
 class CollisionSystem : public System {
 public:

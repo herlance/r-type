@@ -1,6 +1,5 @@
 #pragma once
 #include "Entity.hpp"
-#include "Component.hpp"
 #include "System.hpp"
 #include "ComponentArray.hpp"
 #include <vector>
