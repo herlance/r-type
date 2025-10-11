@@ -17,9 +17,28 @@
 #include <string>
 #include <chrono>
 #include <memory>
+#include <functional>
+
+// Dépendances sockets pour stocker les endpoints clients (cross-platform)
+#ifdef _WIN32
+    #ifndef _WIN32_WINNT
+    #  define _WIN32_WINNT 0x0601
+    #endif
+    #ifndef WIN32_LEAN_AND_MEAN
+    #  define WIN32_LEAN_AND_MEAN
+    #endif
+    #include <winsock2.h>
+    #include <ws2tcpip.h>
+    typedef int socklen_t;
+#else
+    #include <sys/socket.h>
+    #include <netinet/in.h>
+    #include <arpa/inet.h>
+#endif
 
 class Engine;
 class Entity;
+class Server; // forward declaration du serveur UDP
 
 // Input types enumeration
 // Defines all possible player inputs for game controls
@@ -80,16 +99,8 @@ struct CollisionPair {
     float overlapX, overlapY; // Overlap distance between entities
 };
 
-// Structure for entity snapshots
-// Contains all data needed to synchronize entity state with clients
-struct EntitySnapshot {
-    int id;         // Unique entity identifier
-    int type;       // Entity type: 0=player, 1=enemy, 2=bullet, 3=bonus
-    float x, y;     // Entity position
-    int health;     // Current health/max health
-    int spriteId;   // Sprite/asset identifier for rendering
-    bool visible;   // Whether entity should be rendered
-};
+// Reuse the network serialization snapshot structure to avoid duplicate definitions
+#include "../../engine/include/network/serialisation.hpp"
 
 // Structure for complete game state snapshot
 // Contains all game data to be sent to clients for synchronization
@@ -181,6 +192,26 @@ public:
 
     void applyBonus(int playerId, int bonusType);    // Applies bonus effect to player
 
+    // Réseau: configuration et enregistrement des clients
+    void setNetworkServer(Server* server);           // Injecte le serveur réseau pour les envois
+    void registerClient(const sockaddr_in& addr, socklen_t addrLen); // Mémorise un client pour diffusion
+    void clearClients();
+    // Retire un client spécifique (par endpoint) de la liste d'abonnés aux snapshots
+    void removeClient(const sockaddr_in& addr, socklen_t addrLen);
+    // Diffuse immédiatement un snapshot aux clients enregistrés
+    void broadcastSnapshot();
+
+    // Indique s'il y a des clients enregistrés pour recevoir des snapshots
+    bool hasClients() const { return !_clients.empty(); }
+
+    // Indique s'il y a au moins un joueur actif
+    bool hasActivePlayers() const {
+        for (const auto& p : players) {
+            if (p.active) return true;
+        }
+        return false;
+    }
+
 private:
     // Network synchronization
     void sendSnapshotToClients();
@@ -218,4 +249,21 @@ private:
     float _uptime;
     std::chrono::steady_clock::time_point lastTick;
     int gameState;
+
+    // Réseau
+    struct ClientEndpoint {
+        sockaddr_in addr;
+        socklen_t addrLen;
+        std::chrono::steady_clock::time_point lastSeen;
+    };
+    std::vector<ClientEndpoint> _clients;
+    Server* _netServer {nullptr}; // non-owning
+    // Callback déclenché lorsqu'un client est retiré (prune ou disconnect)
+    std::function<void(const sockaddr_in&)> _onClientRemoved;
+    void pruneInactiveClients(float maxIdleSeconds = 5.0f);
+public:
+    // Marque un client comme actif récemment (mise à jour lastSeen)
+    void touchClient(const sockaddr_in& addr);
+    // Permet à l'appelant d'être notifié lorsqu'un client est retiré
+    void setOnClientRemoved(std::function<void(const sockaddr_in&)> cb) { _onClientRemoved = std::move(cb); }
 };

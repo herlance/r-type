@@ -21,6 +21,7 @@
 */
 
 #include "../include/GameState.hpp"
+#include "../../engine/include/network/Server.hpp"
 #include <algorithm>
 #include <cmath>
 #include <iostream>
@@ -40,6 +41,7 @@
 #include "../../engine/include/systems/CollisionSystem.hpp"
 #include "../../engine/include/systems/HealthSystem.hpp"
 #include "../../engine/include/systems/CleanupSystem.hpp"
+#include "../../engine/include/systems/AnimationSystem.hpp"
 #define TICK_RATE 1.0f / 60.0f
 #define MAX_ENTITIES 1000
 #define MAX_PLAYERS 10
@@ -89,6 +91,8 @@ void GameState::setupEngineSystems()
     _engine->addSystem(std::make_shared<CollisionSystem>());
     _engine->addSystem(std::make_shared<HealthSystem>());
     _engine->addSystem(std::make_shared<CleanupSystem>());
+    // Anime les sprites côté logique (utile si le client souhaite synchroniser l'état visuel)
+    _engine->addSystem(std::make_shared<AnimationSystem>());
 
     // Mark engine as initialized.
     _engineInitialized = true;
@@ -190,8 +194,8 @@ GameState::~GameState() {
 // Initialize game state
 // Sets up the initial game world with default values and spawns test entities
 void GameState::init() {
-    // Log game initialization for debugging and monitoring
-    std::cout << "[GameState] Initializing game..." << std::endl;
+    // Log de debug réduit; la logique complète ne démarre que quand un joueur est présent
+    std::cout << "[GameState] Initializing game (idle until players connect)..." << std::endl;
 
     if (!_engine) {
         _engine = std::make_unique<Engine>();
@@ -224,13 +228,9 @@ void GameState::init() {
     nextBulletId = 1;                   // Reset bullet ID counter
     nextBonusId = 1;                    // Reset bonus ID counter
 
-    // Spawn test entities for development and testing
-    // These enemies will help test collision detection and gameplay mechanics
-    spawnEnemy(400, 100);               // Spawn enemy at position (400, 100)
-    spawnEnemy(600, 200);               // Spawn enemy at position (600, 200)
-
-    // Log successful initialization
-    std::cout << "[GameState] Game initialized successfully" << std::endl;
+    // Ne plus spawner automatiquement des entités au démarrage.
+    // La boucle de tick s'activera quand un joueur sera présent.
+    std::cout << "[GameState] Game initialized (no auto-spawn)" << std::endl;
 }
 
 // Main game update function
@@ -268,6 +268,10 @@ void GameState::update(float deltaTime) {
 // Fixed tick function for periodic game logic
 // Called at regular intervals (60 times per second) for consistent gameplay
 void GameState::tick() {
+    // Ne rien faire tant qu'aucun joueur actif n'est présent
+    if (!hasActivePlayers()) {
+        return;
+    }
     // Periodic game logic goes here
     // Examples: spawning new enemies, updating difficulty, etc.
     // Currently empty but available for future game logic expansion
@@ -318,7 +322,7 @@ void GameState::tick() {
         float y = 50;                   // Top of screen
         int bonusType = rand() % 2;     // 0 = life, 1 = weapon upgrade
         spawnBonus(x, y, bonusType);
-        std::cout << "[GameState] Random bonus spawned (type: " << bonusType << ")" << std::endl;
+        // log conservé
     }
 
     // 4. SCORE MULTIPLIER SYSTEM
@@ -490,6 +494,7 @@ void GameState::processInput(int clientId, InputType input) {
 // Spawn a new enemy at specified position
 // Creates enemy with default movement and health values
 void GameState::spawnEnemy(float x, float y) {
+    if (!hasActivePlayers()) return; // pas de spawn tant qu'il n'y a pas de joueur
     // Create new enemy instance
     Enemy enemy;
     enemy.id = nextEnemyId++;           // Assign unique ID
@@ -520,6 +525,7 @@ void GameState::spawnEnemy(float x, float y) {
 // Spawn a new bullet with specified parameters
 // Creates bullet with custom speed and damage values
 void GameState::spawnBullet(float x, float y, float speed, int damage) {
+    if (!hasActivePlayers()) return;
     // Create new bullet instance
     Bullet bullet;
     bullet.id = nextBulletId++;         // Assign unique ID
@@ -548,6 +554,7 @@ void GameState::spawnBullet(float x, float y, float speed, int damage) {
 // Spawn a new bonus at specified position
 // Creates bonus with specified type (0=extra life, 1=weapon upgrade)
 void GameState::spawnBonus(float x, float y, int type) {
+    if (!hasActivePlayers()) return;
     // Create new bonus instance
     Bonus bonus;
     bonus.id = nextBonusId++;           // Assign unique ID
@@ -891,18 +898,84 @@ GameSnapshot GameState::buildSnapshot() const {
 // Send game snapshot to all connected clients
 // Currently logs snapshot info (network implementation TODO)
 void GameState::sendSnapshotToClients() {
-    GameSnapshot snapshot = buildSnapshot();
+    // Ne rien envoyer si aucun serveur ou aucun client n'est prêt
+    if (_netServer == nullptr) {
+        return; // mode hors-ligne: pas d'envoi, pas de log bruyant
+    }
+    // Purge des endpoints inactifs
+    pruneInactiveClients(5.0f);
+    if (_clients.empty()) {
+        return; // aucune cible -> aucun snapshot envoyé
+    }
 
-    // Log snapshot information for debugging
-    std::cout << "[GameState] Sending snapshot: " << snapshot.entities.size()
-              << " entities, " << snapshot.playerScores.size() << " players" << std::endl;
-    
-    // TODO: Implement actual network transmission to clients
-    // This would involve:
-    // 1. Serializing snapshot data
-    // 2. Sending to all connected clients
-    // 3. Handling network errors and disconnections
-    // For now, we just log the snapshot info
+    // Construire le snapshot logique, convertir en message réseau, et diffuser
+    GameSnapshot snapshot = buildSnapshot();
+    SnapshotMsg netSnap;
+    netSnap.entities = snapshot.entities;
+    netSnap.entityCount = static_cast<uint8_t>(std::min<std::size_t>(netSnap.entities.size(), 255));
+
+    for (const auto& c : _clients) {
+        // Envoi unicast à chaque client enregistré
+        _netServer->sendSnapshot(const_cast<sockaddr_in&>(c.addr), c.addrLen, netSnap);
+    }
+}
+
+void GameState::setNetworkServer(Server* server) {
+    _netServer = server; // non-owning, durée de vie gérée ailleurs
+}
+
+void GameState::registerClient(const sockaddr_in& addr, socklen_t addrLen) {
+    // Évite les doublons naïvement; on pourrait affiner avec comparaison complète
+    auto it = std::find_if(_clients.begin(), _clients.end(), [&](const ClientEndpoint& c) {
+        return c.addr.sin_addr.s_addr == addr.sin_addr.s_addr && c.addr.sin_port == addr.sin_port;
+    });
+    if (it == _clients.end()) {
+        _clients.push_back(ClientEndpoint{addr, addrLen, std::chrono::steady_clock::now()});
+        std::cout << "[GameState] Client enregistré pour snapshots: "
+                  << inet_ntoa(addr.sin_addr) << ":" << ntohs(addr.sin_port) << std::endl;
+    }
+}
+
+void GameState::clearClients() {
+    _clients.clear();
+}
+
+void GameState::broadcastSnapshot() {
+    sendSnapshotToClients();
+}
+
+void GameState::removeClient(const sockaddr_in& addr, socklen_t addrLen) {
+    (void)addrLen;
+    auto oldSize = _clients.size();
+    _clients.erase(std::remove_if(_clients.begin(), _clients.end(), [&](const ClientEndpoint& c) {
+        return c.addr.sin_addr.s_addr == addr.sin_addr.s_addr && c.addr.sin_port == addr.sin_port;
+    }), _clients.end());
+    if (_onClientRemoved && _clients.size() != oldSize) {
+        _onClientRemoved(addr);
+    }
+}
+
+void GameState::touchClient(const sockaddr_in& addr) {
+    for (auto& c : _clients) {
+        if (c.addr.sin_addr.s_addr == addr.sin_addr.s_addr && c.addr.sin_port == addr.sin_port) {
+            c.lastSeen = std::chrono::steady_clock::now();
+            break;
+        }
+    }
+}
+
+void GameState::pruneInactiveClients(float maxIdleSeconds) {
+    const auto now = std::chrono::steady_clock::now();
+    for (auto it = _clients.begin(); it != _clients.end(); ) {
+        if (std::chrono::duration<float>(now - it->lastSeen).count() > maxIdleSeconds) {
+            if (_onClientRemoved) {
+                _onClientRemoved(it->addr);
+            }
+            it = _clients.erase(it);
+        } else {
+            ++it;
+        }
+    }
 }
 
 // Check if game is over
@@ -923,3 +996,10 @@ bool GameState::isVictory() const {
 //     std::cout << "[GameState] Resetting game..." << std::endl;
 //     init();  // Call init() to reset all game state
 // }
+
+// Minimal stub for applyBonus to keep interface consistent
+void GameState::applyBonus(int playerId, int bonusType) {
+    (void)playerId;
+    (void)bonusType;
+    // TODO: implement bonus effects (extra life, weapon upgrade)
+}

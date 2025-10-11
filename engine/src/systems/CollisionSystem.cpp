@@ -6,6 +6,11 @@
 */
 
 #include "../../include/systems/CollisionSystem.hpp"
+#include "../../include/components/DamageComponent.hpp"
+#include "../../include/components/TagComponent.hpp"
+#include "../../include/components/HealthComponent.hpp"
+#include "../../include/components/PositionComponent.hpp"
+#include "../../include/components/CollisionComponent.hpp"
 #include <algorithm>
 #include <cmath>
 #include <string>
@@ -17,15 +22,13 @@ bool isProjectile(const std::string& tag)
     return tag == "missile" || tag == "player_projectile" || tag == "enemy_projectile";
 }
 
-void applyDamage(Entity* attacker, Entity* target)
+// Apply damage using registry to access components
+void applyDamage(Registry& registry, Entity attacker, Entity target)
 {
-    if (!attacker || !target)
-        return;
-
-    auto damage = attacker->getComponent<DamageComponent>();
-    auto attackerTag = attacker->getComponent<TagComponent>();
-    auto targetHealth = target->getComponent<HealthComponent>();
-    auto targetTag = target->getComponent<TagComponent>();
+    auto damage = registry.getComponent<DamageComponent>(attacker);
+    auto attackerTag = registry.getComponent<TagComponent>(attacker);
+    auto targetHealth = registry.getComponent<HealthComponent>(target);
+    auto targetTag = registry.getComponent<TagComponent>(target);
 
     if (!damage || !targetHealth)
         return;
@@ -39,52 +42,49 @@ void applyDamage(Entity* attacker, Entity* target)
     targetHealth->health = std::max(0, targetHealth->health - damage->damage);
 
     if (isProjectile(attackerLabel))
-        attacker->markForRemoval();
+        registry.killEntity(attacker);
 }
 
 } // namespace
 
-void CollisionSystem::update(float, std::vector<Entity*>& entities)
+void CollisionSystem::update(float /*deltaTime*/, Registry& registry)
 {
-    for (auto& entity : entities) {
-        if (auto col = entity->getComponent<CollisionComponent>()) {
+    // Reset collision state
+    for (Entity e : registry.getAliveEntities()) {
+        if (auto col = registry.getComponent<CollisionComponent>(e)) {
             col->reset();
         }
     }
 
+    const auto& entities = registry.getAliveEntities();
     const std::size_t count = entities.size();
     for (std::size_t i = 0; i < count; ++i) {
-        auto* entity = entities[i];
-        if (entity->isMarkedForRemoval())
-            continue;
-
-        auto pos = entity->getComponent<PositionComponent>();
-        auto col = entity->getComponent<CollisionComponent>();
+        Entity entity = entities[i];
+        // If entity was killed during processing, skip
+        auto pos = registry.getComponent<PositionComponent>(entity);
+        auto col = registry.getComponent<CollisionComponent>(entity);
         if (!pos || !col)
             continue;
 
         for (std::size_t j = i + 1; j < count; ++j) {
-            auto* other = entities[j];
-            if (other->isMarkedForRemoval())
-                continue;
-
-            auto otherPos = other->getComponent<PositionComponent>();
-            auto otherCol = other->getComponent<CollisionComponent>();
+            Entity other = entities[j];
+            auto otherPos = registry.getComponent<PositionComponent>(other);
+            auto otherCol = registry.getComponent<CollisionComponent>(other);
             if (!otherPos || !otherCol)
                 continue;
 
-            const bool overlapX = std::abs(pos->x - otherPos->x) <= (col->width + otherCol->width) * 0.5f;
-            const bool overlapY = std::abs(pos->y - otherPos->y) <= (col->height + otherCol->height) * 0.5f;
+            const bool overlapX = std::abs(pos->getX() - otherPos->getX()) <= (col->width + otherCol->width) * 0.5f;
+            const bool overlapY = std::abs(pos->getY() - otherPos->getY()) <= (col->height + otherCol->height) * 0.5f;
             if (!overlapX || !overlapY)
                 continue;
 
             col->isColliding = true;
-            col->collidingWith.insert(other);
+            col->collidingWith.insert(static_cast<size_t>(entity));
             otherCol->isColliding = true;
-            otherCol->collidingWith.insert(entity);
+            otherCol->collidingWith.insert(static_cast<size_t>(other));
 
-            applyDamage(entity, other);
-            applyDamage(other, entity);
+            applyDamage(registry, entity, other);
+            applyDamage(registry, other, entity);
         }
     }
 }

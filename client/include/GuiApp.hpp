@@ -39,13 +39,21 @@
     #include "../include/AudioManager.hpp"
     #include "../include/InputManager.hpp"
     #include "../include/Network.hpp"
-    #include "../include/SpriteAnimation.hpp"
+    // #include "../include/SpriteAnimation.hpp" // retiré (plus d'usage)
+    #include <memory>
+    #include <unordered_map>
+
+// Forward declaration de la classe Engine (moteur ECS global)
+class Engine;
    
 
 class GuiApp {
 public:
     GuiApp(unsigned int width, unsigned int height, const std::string& title, unsigned short port);
+    ~GuiApp();
     void run();
+    // API demandée: choisir l'animation par index (1=vaisseau, 2=...)
+    void setEcsAnimation(int index);
 
 private:
     Window window;
@@ -59,7 +67,21 @@ private:
     sf::UdpSocket socket;
     sf::IpAddress serverIp;
     unsigned short serverPort;
-    SpriteAnimation tentacleAnim;
+    // SpriteAnimation tentacleAnim; // retiré
+
+    // --- ECS de démonstration côté client ---
+    std::unique_ptr<Engine> _engine; // moteur ECS
+    bool _ecsInitialized {false};
+    std::shared_ptr<class Entity> _demoEntity; // entité animée côté client
+
+    // Ressources graphiques (cache de textures par chemin)
+    std::unordered_map<std::string, sf::Texture> _textures;
+    struct DrawItem { sf::Sprite sprite; std::string path; }; // sprite réutilisable
+    std::vector<DrawItem> _drawList; // rempli à chaque frame depuis l'ECS
+
+    // Initialisation et rendu ECS côté client
+    void setupClientEcs();
+    void buildDrawListFromEcs();
 };
 
 #endif

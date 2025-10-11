@@ -1,9 +1,9 @@
 #pragma once
 
 #include "../engine/System.hpp"
-#include "../components/NetworkComponent.hpp"
+#include "../engine/Registry.hpp"
 
 class NetworkSystem : public System {
 public:
-    void update(float deltaTime, std::vector<Entity*>& entities) override;
+    void update(float deltaTime, Registry& registry) override;
 };

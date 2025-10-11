@@ -6,14 +6,18 @@
 */
 
 #include "../../include/systems/PhysicsSystem.hpp"
+#include "../../include/components/PositionComponent.hpp"
+#include "../../include/components/VelocityComponent.hpp"
 
-void PhysicsSystem::update(float dt, std::vector<Entity*>& entities) {
-    for (auto& entity : entities) {
-        auto pos = entity->getComponent<PositionComponent>();
-        auto vel = entity->getComponent<VelocityComponent>();
+void PhysicsSystem::update(float dt, Registry& registry) {
+    for (Entity entity : registry.getAliveEntities()) {
+        auto pos = registry.getComponent<PositionComponent>(entity);
+        auto vel = registry.getComponent<VelocityComponent>(entity);
         if (pos && vel) {
-            pos->x += vel->vx * dt;
-            pos->y += vel->vy * dt;
+            float newX = pos->getX() + vel->getVx() * dt;
+            float newY = pos->getY() + vel->getVy() * dt;
+            pos->setX(newX);
+            pos->setY(newY);
         }
     }
 }

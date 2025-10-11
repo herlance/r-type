@@ -42,6 +42,8 @@
     typedef int socket_t;
 #endif
 #include "Protocol.hpp"
+// Accès aux messages réseau sérialisés (Hello/Input/Snapshot)
+#include "serialisation.hpp"
 
 class Server {
     private:
@@ -49,6 +51,7 @@ class Server {
         Protocol protocol;
         int port;
         std::function<void(const sockaddr_in&, socklen_t)> _onClientHello;
+        std::function<void(const sockaddr_in&, socklen_t)> _onClientDisconnect;
 
     public:
         Server(int po);
@@ -56,6 +59,9 @@ class Server {
         void run();
         void stop();
         void sendWelcome(sockaddr_in& client_addr, socklen_t addr_len);
+        // Envoie un snapshot sérialisé à un client spécifique (UDP)
+        void sendSnapshot(sockaddr_in& client_addr, socklen_t addr_len, const SnapshotMsg& snapshot);
         void setOnClientHello(std::function<void(const sockaddr_in&, socklen_t)> callback) { _onClientHello = std::move(callback); }
+    void setOnClientDisconnect(std::function<void(const sockaddr_in&, socklen_t)> callback) { _onClientDisconnect = std::move(callback); }
 };
 #endif /* SERVER_HPP */

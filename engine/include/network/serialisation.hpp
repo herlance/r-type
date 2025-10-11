@@ -5,6 +5,9 @@
 ** serialisation.hpp
 */
 
+#pragma once
+#ifndef RTYPE_SERIALISATION_HPP
+#define RTYPE_SERIALISATION_HPP
 
 #include <cstdint>
 #include <vector>
@@ -30,15 +33,19 @@ struct NetEntity {
     uint8_t state;
 };
 
-struct SnapshotMsg {
-    uint8_t entityCount;
-    std::vector<NetEntity> entities;
+struct EntitySnapshot {
     int id;         // Unique entity identifier
-    int type;       // Entity type: 0=player, 1=enemy, 2=bullet, 3=bonus
-    float x, y;     // Entity position
-    int health;     // Current health/max health
-    int spriteId;   // Sprite/asset identifier for rendering
+    int type;       // Entity type: 0=player, 1=enemy, 2=projectile, 3=bonus
+    float x;
+    float y;
+    int health;
+    int spriteId;
     bool visible;
+};
+
+struct SnapshotMsg {
+    uint8_t entityCount {0};
+    std::vector<EntitySnapshot> entities;
 };
 
 class Serializer {
@@ -54,3 +61,5 @@ class Serializer {
         static std::vector<uint8_t> serializeSnapshot(const SnapshotMsg& msg);
         static SnapshotMsg deserializeSnapshot(const std::vector<uint8_t>& buf);
 };
+
+#endif // RTYPE_SERIALISATION_HPP

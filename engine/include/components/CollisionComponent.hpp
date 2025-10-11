@@ -16,7 +16,7 @@ struct CollisionComponent : public Component {
     float width;
     float height;
     bool isColliding {false};
-    std::unordered_set<Entity*> collidingWith;
+    std::unordered_set<size_t> collidingWith;
 
     CollisionComponent(float width, float height)
         : width(width), height(height) {}

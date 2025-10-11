@@ -14,15 +14,10 @@ target_include_directories(r-type_client PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/inc
 # Lier contre le paquet SFML agrégé fourni par Conan (sfml::sfml)
 find_package(SFML 2.6 COMPONENTS system window graphics network audio REQUIRED)
 
-target_link_libraries(r-type_client
-    PRIVATE
-        sfml-system
-        sfml-window
-        sfml-graphics
-        sfml-audio
-        sfml-network
+target_link_libraries(r-type_client PRIVATE
+    engine
+    sfml::sfml
 )
-
 
 # For debugging, expose macro
 target_compile_definitions(r-type_client PRIVATE RTYPE_CLIENT=1)

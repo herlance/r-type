@@ -1,54 +1,32 @@
-/*
-** EPITECH PROJECT, 2025
-** G-CPP-500-COT-5-1-rtype-4
-** File description:
-** main.cpp
-*/
-#include "../include/Error.hpp"
-#include "../include/GameState.hpp"
-#include "../include/hub/HubServer.hpp"
-#include "../../engine/include/network/Server.hpp"
-#include "../../engine/include/network/Protocol.hpp"
-#include "../../engine/include/network/serialisation.hpp"
+project(r-type_client)
 
-#include <chrono>
-#include <iostream>
-#include <thread>
+find_package(SFML CONFIG REQUIRED)
 
-static constexpr std::uint16_t HUB_DEFAULT_PORT = 4242;
-static constexpr std::uint16_t GAME_DEFAULT_PORT = 12345;
+file(GLOB_RECURSE CLIENT_SOURCES CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp")
+file(GLOB_RECURSE CLIENT_HEADERS CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/include/*.hpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/include/*.h")
 
-int main() {
-    try {
-        rtype::hub::HubServer hub(HUB_DEFAULT_PORT);
-        hub.start();
+add_executable(r-type_client ${CLIENT_SOURCES} ${CLIENT_HEADERS})
 
-        Server gameServer(GAME_DEFAULT_PORT);
+# Include directories for our local headers
+target_include_directories(r-type_client PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
-        GameState gameState;
-        gameState.init();
+# Lier contre le paquet SFML agrégé fourni par Conan (sfml::sfml)
+# La cible sfml::sfml est déjà déclarée par Conan dans le CMakeLists.txt principal
+# Lier contre le moteur ECS et les composants SFML de Conan (cibles sfml-*)
+target_link_libraries(r-type_client PRIVATE
+    engine
+    sfml-graphics
+    sfml-window
+    sfml-system
+    sfml-audio
+    sfml-network
+)
 
-        gameServer.setOnClientHello([&hub, &gameState](const sockaddr_in& addr, socklen_t addrLen) {
-            (void)addrLen;
-            std::cout << "[Server] New client from " << inet_ntoa(addr.sin_addr) << ":" << ntohs(addr.sin_port) << std::endl;
-            static int fakeClientId = 1;
-            gameState.createPlayer(fakeClientId++);
 
-            rtype::hub::PlayerSession session;
-            session.playerId = std::to_string(fakeClientId);
-            session.displayName = "Player" + session.playerId;
-            hub.upsertPlayer(std::move(session));
-        });
+# For debugging, expose macro
+target_compile_definitions(r-type_client PRIVATE RTYPE_CLIENT=1)
 
-        gameServer.run();
-
-        hub.stop();
-        return 0;
-    } catch (const std::exception& e) {
-        std::cerr << "Server fatal error: " << e.what() << std::endl;
-        return 84;
-    } catch (...) {
-        std::cerr << "Server fatal error: unknown" << std::endl;
-        return 84;
-    }
-}
+install(TARGETS r-type_client RUNTIME DESTINATION bin)
