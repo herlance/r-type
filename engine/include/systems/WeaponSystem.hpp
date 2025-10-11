@@ -8,10 +8,6 @@
 #pragma once
 #include "../engine/System.hpp"
 #include "../engine/Registry.hpp"
-#include "../components/WeaponComponent.hpp"
-#include "../components/PositionComponent.hpp"
-#include "../components/TagComponent.hpp"
-
 
 class WeaponSystem : public System {
 public:

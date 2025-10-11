@@ -8,8 +8,6 @@
 #pragma once
 #include "../engine/System.hpp"
 #include "../engine/Registry.hpp"
-#include "../components/TimerComponent.hpp"
-
 
 class TimerSystem : public System {
 public:

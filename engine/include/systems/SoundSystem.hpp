@@ -8,9 +8,6 @@
 #pragma once
 #include "../engine/System.hpp"
 #include "../engine/Registry.hpp"
-#include "../components/SoundComponent.hpp"
-#include "../components/TagComponent.hpp"
-
 
 class SoundSystem : public System {
 public:

@@ -13,8 +13,7 @@ void InputSystem::update(float, Registry& registry) {
     for (Entity entity : registry.getAliveEntities()) {
         auto vel = registry.getComponent<VelocityComponent>(entity);
         if (vel) {
-            vel->vx = 1.0f;
-            vel->vy = 0.0f;
+            vel->setVelocity(1.0f, 0.0f);
         }
     }
 }

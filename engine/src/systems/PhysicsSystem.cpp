@@ -12,8 +12,8 @@ void PhysicsSystem::update(float dt, Registry& registry) {
         auto pos = registry.getComponent<PositionComponent>(entity);
         auto vel = registry.getComponent<VelocityComponent>(entity);
         if (pos && vel) {
-            float newX = pos->getX() + vel->vx * dt;
-            float newY = pos->getY() + vel->vy * dt;
+            float newX = pos->getX() + vel->getVx() * dt;
+            float newY = pos->getY() + vel->getVy() * dt;
             pos->setX(newX);
             pos->setY(newY);
         }

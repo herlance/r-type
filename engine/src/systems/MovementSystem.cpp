@@ -20,8 +20,8 @@ void MovementSystem::update(float deltaTime, Registry& registry) {
         // Si l'entité a les deux composants
         if (pos && vel) {
             // Mettre à jour la position
-            float newX = pos->getX() + vel->vx * deltaTime;
-            float newY = pos->getY() + vel->vy * deltaTime;
+            float newX = pos->getX() + vel->getVx() * deltaTime;
+            float newY = pos->getY() + vel->getVy() * deltaTime;
 
             pos->setX(newX);
             pos->setY(newY);

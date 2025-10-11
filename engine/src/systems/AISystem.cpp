@@ -8,6 +8,8 @@
 
 
 #include "../../include/systems/AISystem.hpp"
+#include "../../include/components/AIComponent.hpp"
+#include "../../include/components/VelocityComponent.hpp"
 
 void AISystem::update(float /*deltaTime*/, Registry& registry) {
     for (Entity entity : registry.getAliveEntities()) {
@@ -15,7 +17,7 @@ void AISystem::update(float /*deltaTime*/, Registry& registry) {
         auto vel = registry.getComponent<VelocityComponent>(entity);
         if (ai && vel) {
             if (ai->behavior == "patrol") {
-                vel->vx = -50.0f;
+                vel->setVx(-50.0f);
             }
         }
     }
