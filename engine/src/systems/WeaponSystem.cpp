@@ -7,9 +7,9 @@
 
 #include "../../include/systems/WeaponSystem.hpp"
 
-void WeaponSystem::update(float deltaTime, std::vector<Entity*>& entities) {
-    for (auto& entity : entities) {
-        auto weapon = entity->getComponent<WeaponComponent>();
+void WeaponSystem::update(float deltaTime, Registry& registry) {
+    for (Entity entity : registry.getAliveEntities()) {
+        auto weapon = registry.getComponent<WeaponComponent>(entity);
         if (weapon) {
             weapon->cooldown -= deltaTime;
             if (weapon->cooldown <= 0.0f) {
