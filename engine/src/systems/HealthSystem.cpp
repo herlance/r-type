@@ -7,11 +7,11 @@
 
 #include "../../include/systems/HealthSystem.hpp"
 
-void HealthSystem::update(float /*deltaTime*/, std::vector<Entity*>& entities) {
-    for (auto& entity : entities) {
-        auto health = entity->getComponent<HealthComponent>();
+void HealthSystem::update(float /*deltaTime*/, Registry& registry) {
+    for (Entity entity : registry.getAliveEntities()) {
+        auto health = registry.getComponent<HealthComponent>(entity);
         if (health && health->health <= 0) {
-            // Entity should be removed
+            registry.killEntity(entity);
         }
     }
 }
