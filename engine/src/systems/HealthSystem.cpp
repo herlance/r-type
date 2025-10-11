@@ -6,6 +6,7 @@
 */
 
 #include "../../include/systems/HealthSystem.hpp"
+#include "../../include/components/HealthComponent.hpp"
 
 void HealthSystem::update(float /*deltaTime*/, Registry& registry) {
     for (Entity entity : registry.getAliveEntities()) {

@@ -6,6 +6,10 @@
 */
 
 #include "../../include/systems/CleanupSystem.hpp"
+#include "../../include/components/TagComponent.hpp"
+#include "../../include/components/HealthComponent.hpp"
+#include "../../include/components/PositionComponent.hpp"
+#include "../../include/components/CollisionComponent.hpp"
 
 void CleanupSystem::update(float deltaTime, Registry& registry)
 {

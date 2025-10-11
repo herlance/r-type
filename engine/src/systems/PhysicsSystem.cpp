@@ -6,6 +6,8 @@
 */
 
 #include "../../include/systems/PhysicsSystem.hpp"
+#include "../../include/components/PositionComponent.hpp"
+#include "../../include/components/VelocityComponent.hpp"
 
 void PhysicsSystem::update(float dt, Registry& registry) {
     for (Entity entity : registry.getAliveEntities()) {

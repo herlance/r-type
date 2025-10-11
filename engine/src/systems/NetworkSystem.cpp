@@ -6,6 +6,7 @@
 */
 
 #include "../../include/systems/NetworkSystem.hpp"
+#include "../../include/components/NetworkComponent.hpp"
 
 void NetworkSystem::update(float /*deltaTime*/, Registry& registry) {
     for (Entity entity : registry.getAliveEntities()) {

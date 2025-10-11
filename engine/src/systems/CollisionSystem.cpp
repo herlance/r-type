@@ -6,6 +6,11 @@
 */
 
 #include "../../include/systems/CollisionSystem.hpp"
+#include "../../include/components/DamageComponent.hpp"
+#include "../../include/components/TagComponent.hpp"
+#include "../../include/components/HealthComponent.hpp"
+#include "../../include/components/PositionComponent.hpp"
+#include "../../include/components/CollisionComponent.hpp"
 #include <algorithm>
 #include <cmath>
 #include <string>

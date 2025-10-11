@@ -6,6 +6,9 @@
 */
 
 #include "../../include/systems/DamageSystem.hpp"
+#include "../../include/components/DamageComponent.hpp"
+#include "../../include/components/TagComponent.hpp"
+#include "../../include/components/HealthComponent.hpp"
 
 void DamageSystem::update(float /*deltaTime*/, Registry& registry) {
     for (Entity entity : registry.getAliveEntities()) {

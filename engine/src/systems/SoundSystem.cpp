@@ -6,6 +6,7 @@
 */
 
 #include "../../include/systems/SoundSystem.hpp"
+#include "../../include/components/SoundComponent.hpp"
 
 void SoundSystem::update(float /*deltaTime*/, Registry& registry) {
     for (Entity entity : registry.getAliveEntities()) {
