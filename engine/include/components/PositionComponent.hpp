@@ -8,8 +8,21 @@
 #pragma once
 #include "../engine/Component.hpp"
 
-struct PositionComponent : public Component {
-    float x;
-    float y;
-    PositionComponent(float x = 0, float y = 0) : x(x), y(y) {}
+class PositionComponent : public Component {
+public:
+    PositionComponent(float x, float y);
+    ~PositionComponent() override = default;
+    
+    // Getters
+    float getX() const;
+    float getY() const;
+    
+    // Setters
+    void setX(float x);
+    void setY(float y);
+    void setPosition(float x, float y);
+
+private:
+    float _x;
+    float _y;
 };

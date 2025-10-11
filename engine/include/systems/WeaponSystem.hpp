@@ -7,6 +7,7 @@
 
 #pragma once
 #include "../engine/System.hpp"
+#include "../engine/Registry.hpp"
 #include "../components/WeaponComponent.hpp"
 #include "../components/PositionComponent.hpp"
 #include "../components/TagComponent.hpp"
@@ -14,5 +15,5 @@
 
 class WeaponSystem : public System {
 public:
-    void update(float deltaTime, std::vector<Entity*>& entities) override;
+    void update(float deltaTime, Registry& registry) override;
 };

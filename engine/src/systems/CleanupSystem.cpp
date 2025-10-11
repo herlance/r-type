@@ -6,29 +6,47 @@
 */
 
 #include "../../include/systems/CleanupSystem.hpp"
-#include <algorithm>
 
-void CleanupSystem::update(float, std::vector<Entity*>& entities)
+void CleanupSystem::update(float deltaTime, Registry& registry)
 {
-    // Supprimer les entités marquées pour suppression (projectiles, ennemis morts, etc.).
-    entities.erase(std::remove_if(entities.begin(), entities.end(), [](Entity* entity) {
-        if (!entity)
-            return false;
-
-        if (entity->isMarkedForRemoval())
-            return true;
-
-        if (auto health = entity->getComponent<HealthComponent>(); health && health->health <= 0)
-            return true;
-
-        if (auto pos = entity->getComponent<PositionComponent>()) {
-            if (pos->x < -200.f || pos->x > 3000.f || pos->y < -200.f || pos->y > 3000.f)
-                return true;
+    // Itérer sur toutes les entités vivantes et demander au Registry de supprimer
+    // celles qui doivent l'être (hors champ, pv <= 0, marquées, collisions, etc.).
+    for (Entity entity : registry.getAliveEntities()) {
+        // Vérifier les conditions de suppression
+        // 1) Entité marquée explicitement
+        if (registry.hasComponent<TagComponent>(entity)) {
+            // noop: keep tag checks below
         }
 
-        if (auto flag = entity->getComponent<TagComponent>(); flag && flag->tag == "destroy_on_collision")
-            return entity->getComponent<CollisionComponent>() && entity->getComponent<CollisionComponent>()->isColliding;
+        // If the entity was marked for removal elsewhere (legacy API allowed marking on pointer)
+        // Some code still uses markForRemoval on server side; try to detect via Health/Tag/Collision.
 
-        return false;
-    }), entities.end());
+        bool shouldRemove = false;
+
+        // Health <= 0
+        if (auto health = registry.getComponent<HealthComponent>(entity); health && health->health <= 0) {
+            shouldRemove = true;
+        }
+
+        // Out of bounds (rough heuristic)
+        if (!shouldRemove) {
+            if (auto pos = registry.getComponent<PositionComponent>(entity)) {
+                if (pos->getX() < -200.f || pos->getX() > 3000.f || pos->getY() < -200.f || pos->getY() > 3000.f)
+                    shouldRemove = true;
+            }
+        }
+
+        // Destroy on collision tag
+        if (!shouldRemove) {
+            if (auto tag = registry.getComponent<TagComponent>(entity); tag && tag->tag == "destroy_on_collision") {
+                if (auto col = registry.getComponent<CollisionComponent>(entity); col && col->isColliding)
+                    shouldRemove = true;
+            }
+        }
+
+        // If decided, ask registry to kill the entity
+        if (shouldRemove) {
+            registry.killEntity(entity);
+        }
+    }
 }

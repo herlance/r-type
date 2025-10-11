@@ -7,6 +7,7 @@
 
 #pragma once
 #include "../engine/System.hpp"
+#include "../engine/Registry.hpp"
 #include "../components/DamageComponent.hpp"
 #include "../components/HealthComponent.hpp"
 #include "../components/TagComponent.hpp"
@@ -14,5 +15,5 @@
 
 class DamageSystem : public System {
 public:
-    void update(float deltaTime, std::vector<Entity*>& entities) override;
+    void update(float deltaTime, Registry& registry) override;
 };

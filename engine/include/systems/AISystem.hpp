@@ -7,6 +7,7 @@
 
 #pragma once
 #include "../engine/System.hpp"
+#include "../engine/Registry.hpp"
 #include "../components/AIComponent.hpp"
 #include "../components/VelocityComponent.hpp"
 #include "../components/PositionComponent.hpp"
@@ -14,5 +15,5 @@
 
 class AISystem : public System {
 public:
-    void update(float deltaTime, std::vector<Entity*>& entities) override;
+    void update(float deltaTime, Registry& registry) override;
 };
