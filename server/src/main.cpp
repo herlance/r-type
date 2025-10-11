@@ -19,16 +19,16 @@
 #include <string>
 
 static constexpr std::uint16_t HUB_DEFAULT_PORT = 4243;
-static constexpr std::uint16_t GAME_DEFAULT_PORT = 12347;
+// static constexpr std::uint16_t GAME_DEFAULT_PORT = 12347;
 
-int main() {
+int main(int ac, char** av) {
     try {
     // Évite que le processus soit tué si la sortie standard est fermée (ex: `| head`)
     std::signal(SIGPIPE, SIG_IGN);
         rtype::hub::HubServer hub(HUB_DEFAULT_PORT);
         hub.start();
 
-        Server gameServer(GAME_DEFAULT_PORT);
+        Server gameServer(std::atoi(av[1]));
 
         GameState gameState;
         gameState.init();
