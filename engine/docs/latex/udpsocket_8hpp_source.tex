@@ -1,0 +1,25 @@
+\doxysection{udpsocket.\+hpp}
+\hypertarget{udpsocket_8hpp_source}{}\label{udpsocket_8hpp_source}\index{include/network/udpsocket.hpp@{include/network/udpsocket.hpp}}
+
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#pragma\ once}}
+\DoxyCodeLine{00002\ \textcolor{preprocessor}{\#include\ <cstdint>}}
+\DoxyCodeLine{00003\ \textcolor{preprocessor}{\#include\ <string>}}
+\DoxyCodeLine{00004\ \textcolor{preprocessor}{\#include\ <vector>}}
+\DoxyCodeLine{00005\ \textcolor{preprocessor}{\#include\ <netinet/in.h>}\ \ \ \textcolor{comment}{//\ sockaddr\_in}}
+\DoxyCodeLine{00006\ \textcolor{preprocessor}{\#include\ <unistd.h>}\ \ \ \ \ \ \ \textcolor{comment}{//\ close()}}
+\DoxyCodeLine{00007\ }
+\DoxyCodeLine{00008\ \textcolor{keyword}{class\ }UdpSocket\ \{}
+\DoxyCodeLine{00009\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00010\ \ \ \ \ UdpSocket();}
+\DoxyCodeLine{00011\ \ \ \ \ \string~UdpSocket();}
+\DoxyCodeLine{00012\ }
+\DoxyCodeLine{00013\ \ \ \ \ \textcolor{keywordtype}{bool}\ bind(\textcolor{keyword}{const}\ std::string\&\ ip,\ uint16\_t\ port);}
+\DoxyCodeLine{00014\ \ \ \ \ \textcolor{keywordtype}{bool}\ sendTo(\textcolor{keyword}{const}\ std::vector<uint8\_t>\&\ data,\ \textcolor{keyword}{const}\ sockaddr\_in\&\ dest);}
+\DoxyCodeLine{00015\ \ \ \ \ std::vector<uint8\_t>\ recvFrom(sockaddr\_in\&\ src);}
+\DoxyCodeLine{00016\ }
+\DoxyCodeLine{00017\ \textcolor{keyword}{private}:}
+\DoxyCodeLine{00018\ \ \ \ \ \textcolor{keywordtype}{int}\ \_fd;}
+\DoxyCodeLine{00019\ \};}
+
+\end{DoxyCode}
