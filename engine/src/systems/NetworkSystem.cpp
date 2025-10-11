@@ -7,9 +7,9 @@
 
 #include "../../include/systems/NetworkSystem.hpp"
 
-void NetworkSystem::update(float /*deltaTime*/, std::vector<Entity*>& entities) {
-    for (auto& entity : entities) {
-        auto net = entity->getComponent<NetworkComponent>();
+void NetworkSystem::update(float /*deltaTime*/, Registry& registry) {
+    for (Entity entity : registry.getAliveEntities()) {
+        auto net = registry.getComponent<NetworkComponent>(entity);
         if (net) {
             // Sync entity state over network
         }
