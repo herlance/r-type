@@ -40,6 +40,7 @@
     #include "../include/InputManager.hpp"
     #include "../include/Network.hpp"
     #include "../include/SpriteAnimation.hpp"
+    #include "../include/SnapshotStruct.hpp"
    
 
 class GuiApp {
@@ -60,6 +61,16 @@ private:
     sf::IpAddress serverIp;
     unsigned short serverPort;
     SpriteAnimation tentacleAnim;
+    GameSnapshot currentSnapshot;
+    void injectFakeSnapshot();
+    bool simulateSnapshots = true;
+    void updateFakeSimulation(float dt);
+    bool prevKeySpace = false;
+    bool showPlayers = true;
+    bool showEnemies = true;
+    bool showProjectiles = true;
+    bool showPowerups = false;
+    bool prevKey1 = false, prevKey2 = false, prevKey3 = false, prevKey4 = false;
 };
 
 #endif

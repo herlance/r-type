@@ -11,13 +11,15 @@ add_executable(r-type_client ${CLIENT_SOURCES} ${CLIENT_HEADERS})
 # Include directories for our local headers
 target_include_directories(r-type_client PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
-# Lier contre le paquet SFML agrégé fourni par Conan (sfml::sfml)
-find_package(SFML REQUIRED)
-
-target_link_libraries(r-type_client PRIVATE
-    engine
-    sfml::sfml
-)
+# Prefer Conan-provided SFML target (CMakeDeps). If not present, fall back to find_package.
+if(TARGET sfml-system AND TARGET sfml-window AND TARGET sfml-graphics AND TARGET sfml-network AND TARGET sfml-audio)
+    target_link_libraries(r-type_client PRIVATE engine sfml-system sfml-window sfml-graphics sfml-network sfml-audio)
+elseif(TARGET sfml::sfml)
+    target_link_libraries(r-type_client PRIVATE engine sfml::sfml)
+else()
+    find_package(SFML REQUIRED COMPONENTS system window graphics network audio)
+    target_link_libraries(r-type_client PRIVATE engine sfml::sfml)
+endif()
 
 # For debugging, expose macro
 target_compile_definitions(r-type_client PRIVATE RTYPE_CLIENT=1)
