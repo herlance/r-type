@@ -6,6 +6,7 @@
 */
 
 #include "../../include/systems/WeaponSystem.hpp"
+#include "../../include/components/WeaponComponent.hpp"
 
 void WeaponSystem::update(float deltaTime, Registry& registry) {
     for (Entity entity : registry.getAliveEntities()) {

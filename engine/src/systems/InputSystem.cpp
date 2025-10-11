@@ -7,7 +7,6 @@
 
 #include "../../include/systems/InputSystem.hpp"
 #include "../../include/components/VelocityComponent.hpp"
-#include <iostream>
 
 void InputSystem::update(float, Registry& registry) {
     for (Entity entity : registry.getAliveEntities()) {

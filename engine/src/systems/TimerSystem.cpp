@@ -6,6 +6,7 @@
 */
 
 #include "../../include/systems/TimerSystem.hpp"
+#include "../../include/components/TimerComponent.hpp"
 
 void TimerSystem::update(float deltaTime, Registry& registry) {
     for (Entity entity : registry.getAliveEntities()) {
