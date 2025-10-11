@@ -37,11 +37,6 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
     } else {
         audio.playMusic("bgm", true, 70.f);
     }
-    tentacleAnim.load("ressources/r-typesheet36.png", 256, 256, 9, 0.60f);
-    tentacleAnim.setPosition(400.f, 250.f);
-    tentacleAnim.setScale(1.0f, 1.0f);
-    injectFakeSnapshot();
-
 }
 
 void GuiApp::injectFakeSnapshot()
@@ -127,17 +122,21 @@ void GuiApp::run()
             }
             std::cout << std::endl;
 
-            sf::Packet packet;
-            packet << std::string("INPUT");
-            packet << static_cast<sf::Uint32>(actions.size());
-            for (auto& action : actions) {
-                packet << static_cast<sf::Uint8>(action);
+            // Send each detected action as a raw InputType octet (e.g. 0x03..0x07)
+            // This matches the server expectation of receiving action bytes directly.
+            std::vector<uint8_t> out;
+            out.reserve(actions.size() + 1);
+            // Prefix with MessageType::INPUT so server knows this packet contains inputs
+            out.push_back(static_cast<uint8_t>(0x03));
+            for (auto &a : actions) {
+                out.push_back(static_cast<uint8_t>(a));
             }
-            if (socket.send(packet, serverIp, serverPort) != sf::Socket::Done) {
-        
+            if (!out.empty()) {
+                if (socket.send(out.data(), out.size(), serverIp, serverPort) != sf::Socket::Done) {
+                    // send failed; ignore for now
+                }
             }
         }
-        tentacleAnim.update(dt);
     bool k1 = sf::Keyboard::isKeyPressed(sf::Keyboard::Num1);
     bool k2 = sf::Keyboard::isKeyPressed(sf::Keyboard::Num2);
     bool k3 = sf::Keyboard::isKeyPressed(sf::Keyboard::Num3);
@@ -154,7 +153,6 @@ void GuiApp::run()
     prevKey1 = k1; prevKey2 = k2; prevKey3 = k3; prevKey4 = k4;
         window.clear();
         window.Handle().draw(mapSprite);
-       // tentacleAnim.draw(window.Handle());
 
         if (showPlayers) {
             for (const auto &p : currentSnapshot.players) {
