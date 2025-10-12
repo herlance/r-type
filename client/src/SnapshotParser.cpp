@@ -13,7 +13,7 @@ SnapshotParser::SnapshotParser(const uint8_t* data, size_t size)
 {
 }
 
-GameSnapshot SnapshotParser::parse()
+GameSnapshot SnapshotParser::pars()
 {
     GameSnapshot out{};
     // Convert incoming raw buffer to engine SnapshotMsg then map to client GameSnapshot
