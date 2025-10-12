@@ -261,6 +261,7 @@ void GameState::init() {
     // Ne plus spawner automatiquement des entités au démarrage.
     // La boucle de tick s'activera quand un joueur sera présent.
     std::cout << "[GameState] Game initialized (no auto-spawn)" << std::endl;
+
 }
 
 /**

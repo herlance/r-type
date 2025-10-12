@@ -99,5 +99,6 @@
         "stdfloat": "cpp",
         "syncstream": "cpp",
         "valarray": "cpp"
-    }
+    },
+    "C_Cpp.errorSquiggles": "disabled"
 }
