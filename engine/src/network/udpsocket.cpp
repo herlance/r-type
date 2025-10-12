@@ -19,7 +19,6 @@
  * envoyer et recevoir des messages de manière non bloquante.
  */
 
-#include "UdpSocket.hpp"
 #include <stdexcept>
 #include <iostream>
 #include <cstring>
