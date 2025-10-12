@@ -4,10 +4,18 @@
 ** File description:
 ** Server.hpp
 */
+/**
+ * @file Server.hpp
+ * @brief Définition de la classe Server pour R-Type.
+ *
+ * Cette classe gère le serveur UDP, la réception des messages clients
+ * (HELLO, INPUT, DISCONNECT) et l'envoi des snapshots aux clients.
+ */
 
 #pragma once
 #ifndef SERVER_HPP
 #define SERVER_HPP
+
 #include <iostream>
 #include <cstdlib>
 #include <cstddef>
@@ -16,11 +24,13 @@
 #include <cctype>
 #include <cmath>
 #include <cstdio>
-#include <cstddef>
 #include <cstdarg>
 #include <cstdint>
 #include <functional>
-// Cross-platform socket includes
+
+/**
+ * @brief Includes pour sockets cross-platform
+ */
 #ifdef _WIN32
     #ifndef _WIN32_WINNT
     #  define _WIN32_WINNT 0x0601
@@ -29,41 +39,97 @@
     #  define WIN32_LEAN_AND_MEAN
     #endif
     #include <winsock2.h>
-    // Include mstcpip first to ensure dependent types are visible
-    #include <mstcpip.h>
+    #include <mstcpip.h>  ///< Nécessaire pour certains types de filtres multicast
     #include <ws2tcpip.h>
     #pragma comment(lib, "ws2_32.lib")
-    typedef SOCKET socket_t;
+    typedef SOCKET socket_t; ///< Type pour les sockets Windows
 #else
     #include <sys/socket.h>
     #include <netinet/in.h>
     #include <arpa/inet.h>
     #include <unistd.h>
-    typedef int socket_t;
+    typedef int socket_t; ///< Type pour les sockets Linux/Unix
 #endif
-#include "Protocol.hpp"
-// Accès aux messages réseau sérialisés (Hello/Input/Snapshot)
-#include "serialisation.hpp"
 
+#include "Protocol.hpp"       ///< Définition du protocole réseau
+#include "serialisation.hpp"  ///< Messages sérialisés Hello/Input/Snapshot
+
+/**
+ * @class Server
+ * @brief Serveur UDP pour R-Type
+ *
+ * Le serveur gère :
+ * - Les clients connectés
+ * - La réception de messages HELLO/INPUT/DISCONNECT
+ * - L'envoi de snapshots sérialisés à chaque client
+ * - Les callbacks pour traiter les messages
+ */
 class Server {
-    private:
-        socket_t sock;
-        Protocol protocol;
-        int port;
-        std::function<void(const sockaddr_in&, socklen_t)> _onClientHello;
-        std::function<void(const sockaddr_in&, socklen_t)> _onClientDisconnect;
-        std::function<void(const sockaddr_in&, socklen_t, const InputMsg&)> _onClientInput;
+private:
+    socket_t sock;             ///< Socket UDP
+    Protocol protocol;         ///< Protocole pour gérer les types de messages
+    int port;                  ///< Port sur lequel le serveur écoute
 
-    public:
-        Server(int po);
-        ~Server();
-        void run();
-        void stop();
-        void sendWelcome(sockaddr_in& client_addr, socklen_t addr_len);
-        // Envoie un snapshot sérialisé à un client spécifique (UDP)
-        void sendSnapshot(sockaddr_in& client_addr, socklen_t addr_len, const SnapshotMsg& snapshot);
-        void setOnClientHello(std::function<void(const sockaddr_in&, socklen_t)> callback) { _onClientHello = std::move(callback); }
-        void setOnClientDisconnect(std::function<void(const sockaddr_in&, socklen_t)> callback) { _onClientDisconnect = std::move(callback); }
-        void setOnClientInput(std::function<void(const sockaddr_in&, socklen_t, const InputMsg&)> callback) { _onClientInput = std::move(callback); }
+    // Callbacks pour les événements clients
+    std::function<void(const sockaddr_in&, socklen_t)> _onClientHello;       ///< Callback HELLO
+    std::function<void(const sockaddr_in&, socklen_t)> _onClientDisconnect;  ///< Callback DISCONNECT
+    std::function<void(const sockaddr_in&, socklen_t, const InputMsg&)> _onClientInput; ///< Callback INPUT
+
+public:
+    /**
+     * @brief Constructeur du serveur
+     * @param po Port sur lequel le serveur écoutera
+     */
+    Server(int po);
+
+    /**
+     * @brief Destructeur du serveur
+     */
+    ~Server();
+
+    /**
+     * @brief Démarre la boucle principale du serveur pour recevoir les messages
+     */
+    void run();
+
+    /**
+     * @brief Stoppe le serveur et ferme le socket
+     */
+    void stop();
+
+    /**
+     * @brief Envoie un message de bienvenue à un client spécifique
+     * @param client_addr Adresse du client
+     * @param addr_len Taille de la structure sockaddr_in
+     */
+    void sendWelcome(sockaddr_in& client_addr, socklen_t addr_len);
+
+    /**
+     * @brief Envoie un snapshot sérialisé à un client spécifique (UDP)
+     * @param client_addr Adresse du client
+     * @param addr_len Taille de la structure sockaddr_in
+     * @param snapshot Snapshot du jeu à envoyer
+     */
+    void sendSnapshot(sockaddr_in& client_addr, socklen_t addr_len, const SnapshotMsg& snapshot);
+
+    /**
+     * @brief Définit le callback à appeler lorsqu'un client envoie HELLO
+     * @param callback Fonction à exécuter
+     */
+    void setOnClientHello(std::function<void(const sockaddr_in&, socklen_t)> callback) { _onClientHello = std::move(callback); }
+
+    /**
+     * @brief Définit le callback à appeler lorsqu'un client se déconnecte
+     * @param callback Fonction à exécuter
+     */
+    void setOnClientDisconnect(std::function<void(const sockaddr_in&, socklen_t)> callback) { _onClientDisconnect = std::move(callback); }
+
+    /**
+     * @brief Définit le callback à appeler lorsqu'un client envoie un INPUT
+     * @param callback Fonction à exécuter
+     */
+    void setOnClientInput(std::function<void(const sockaddr_in&, socklen_t, const InputMsg&)> callback) { _onClientInput = std::move(callback); }
 };
+
 #endif /* SERVER_HPP */
+
