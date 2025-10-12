@@ -14,45 +14,73 @@
 #include <cstring>
 
 
+// Sérialise un message HELLO (envoyé par le client au serveur au démarrage)
 std::vector<uint8_t> Serializer::serializeHello(const HelloMsg& msg)
 {
-    std::vector<uint8_t> buffer;
+    std::vector<uint8_t> buffer; // tampon binaire pour contenir les données envoyées
+
+    // Ajoute le type de message (HELLO)
     buffer.push_back(static_cast<uint8_t>(MessageType::HELLO));
+
+    // Ajoute la version du protocole (byte)
     buffer.push_back(msg.version);
+
+    // Ajoute le nom du joueur (chaîne de caractères brute)
     buffer.insert(buffer.end(), msg.playerName.begin(), msg.playerName.end());
+
+    // Termine la chaîne du nom par un caractère nul '\0' pour marquer la fin
     buffer.push_back('\0');
+
+    // Retourne le tampon prêt à être envoyé sur le réseau
     return buffer;
 }
 
+// Désérialise un message HELLO reçu depuis le réseau
 HelloMsg Serializer::deserializeHello(const std::vector<uint8_t>& buf)
 {
     HelloMsg msg;
-    if (buf.size() < 2) throw std::runtime_error("Buffer trop petit pour HelloMsg");
 
+    // Vérifie que le buffer contient au moins 2 octets (type + version)
+    if (buf.size() < 2)
+        throw std::runtime_error("Buffer trop petit pour HelloMsg");
+
+    // Extrait la version depuis le deuxième octet
     msg.version = buf[1];
+
+    // Extrait le nom du joueur à partir du 3e octet jusqu’à l’avant-dernier (avant le '\0')
     msg.playerName = std::string(buf.begin() + 2, buf.end() - 1);
+
     return msg;
 }
 
+// Sérialise un message INPUT (envoyé par le client avec les actions du joueur)
 std::vector<uint8_t> Serializer::serializeInput(const InputMsg& msg)
 {
+    // Construit un vecteur de 5 octets représentant le message complet
     return {
-        static_cast<uint8_t>(MessageType::INPUT),
-        msg.playerId,
-        msg.shoot,
-        static_cast<uint8_t>(msg.dx),
-        static_cast<uint8_t>(msg.dy)
+        static_cast<uint8_t>(MessageType::INPUT), // type de message
+        msg.playerId,  // identifiant du joueur
+        msg.shoot,     // booléen (1 ou 0) indiquant si le joueur tire
+        static_cast<uint8_t>(msg.dx), // direction en X
+        static_cast<uint8_t>(msg.dy)  // direction en Y
     };
 }
 
+// Désérialise un message INPUT reçu
 InputMsg Serializer::deserializeInput(const std::vector<uint8_t>& buf)
 {
-    if (buf.size() < 5) throw std::runtime_error("Buffer trop petit pour InputMsg");
+    // Vérifie que le buffer contient au moins 5 octets (type + 4 champs)
+    if (buf.size() < 5)
+        throw std::runtime_error("Buffer trop petit pour InputMsg");
+
     InputMsg msg;
+
+    // Extraction des champs depuis le buffer
     msg.playerId = buf[1];
     msg.shoot = buf[2];
     msg.dx = static_cast<int8_t>(buf[3]);
     msg.dy = static_cast<int8_t>(buf[4]);
+
     return msg;
 }
 
@@ -60,77 +88,97 @@ InputMsg Serializer::deserializeInput(const std::vector<uint8_t>& buf)
 // __define-ocg__ : serializer mis à jour
 struct varOcg {}; // variable juste pour la consigne
 
-// Sérialisation du snapshot complet
+
+// Sérialisation d’un message SNAPSHOT (envoyé par le serveur pour synchroniser le jeu)
 std::vector<uint8_t> Serializer::serializeSnapshot(const SnapshotMsg& msg)
 {
     std::vector<uint8_t> buffer;
+
+    // Réserve de la place approximative pour éviter les reallocations
     buffer.reserve(1 + msg.entities.size() * sizeof(EntitySnapshot));
 
-    // 1. Nombre d'entités
+    // 1️⃣ Ajoute le nombre total d’entités dans le snapshot
     buffer.push_back(static_cast<uint8_t>(msg.entities.size()));
 
-    // 2. Sérialiser chaque entité
+    // 2️⃣ Sérialise chaque entité une à une
     for (const auto& e : msg.entities) {
-        // id
+        // Sérialise l’identifiant unique de l’entité
         buffer.insert(buffer.end(),
                       reinterpret_cast<const uint8_t*>(&e.id),
                       reinterpret_cast<const uint8_t*>(&e.id) + sizeof(e.id));
-        // type
+
+        // Sérialise le type d’entité (joueur, ennemi, missile, etc.)
         buffer.insert(buffer.end(),
                       reinterpret_cast<const uint8_t*>(&e.type),
                       reinterpret_cast<const uint8_t*>(&e.type) + sizeof(e.type));
-        // x
+
+        // Sérialise la position X
         buffer.insert(buffer.end(),
                       reinterpret_cast<const uint8_t*>(&e.x),
                       reinterpret_cast<const uint8_t*>(&e.x) + sizeof(e.x));
-        // y
+
+        // Sérialise la position Y
         buffer.insert(buffer.end(),
                       reinterpret_cast<const uint8_t*>(&e.y),
                       reinterpret_cast<const uint8_t*>(&e.y) + sizeof(e.y));
-        // health
+
+        // Sérialise les points de vie de l’entité
         buffer.insert(buffer.end(),
                       reinterpret_cast<const uint8_t*>(&e.health),
                       reinterpret_cast<const uint8_t*>(&e.health) + sizeof(e.health));
-        // spriteId
+
+        // Sérialise l’identifiant du sprite (pour l’affichage)
         buffer.insert(buffer.end(),
                       reinterpret_cast<const uint8_t*>(&e.spriteId),
                       reinterpret_cast<const uint8_t*>(&e.spriteId) + sizeof(e.spriteId));
-        // visible
+
+        // Sérialise l’état de visibilité (booléen)
         buffer.push_back(static_cast<uint8_t>(e.visible));
     }
 
+    // Retourne le tampon binaire complet
     return buffer;
 }
 
 
+// Désérialisation d’un message SNAPSHOT reçu du serveur
 SnapshotMsg Serializer::deserializeSnapshot(const std::vector<uint8_t>& buf)
 {
     SnapshotMsg msg;
-    if (buf.empty()) return msg;
 
-    size_t offset = 0;
+    // Si le buffer est vide, on retourne un message vide
+    if (buf.empty())
+        return msg;
 
-    // 1. Lire le nombre d'entités
+    size_t offset = 0; // position de lecture dans le buffer
+
+    // 1️⃣ Lire le nombre d’entités contenues dans le snapshot
     msg.entityCount = buf[offset];
     offset += sizeof(uint8_t);
 
+    // Réserve la mémoire pour stocker toutes les entités
     msg.entities.reserve(msg.entityCount);
 
-    // 2. Lire chaque entité
+    // 2️⃣ Lecture des entités une par une
     for (uint8_t i = 0; i < msg.entityCount; ++i) {
         EntitySnapshot e;
 
+        // Copie chaque champ binaire depuis le buffer vers la structure
         std::memcpy(&e.id, &buf[offset], sizeof(e.id)); offset += sizeof(e.id);
         std::memcpy(&e.type, &buf[offset], sizeof(e.type)); offset += sizeof(e.type);
         std::memcpy(&e.x, &buf[offset], sizeof(e.x)); offset += sizeof(e.x);
         std::memcpy(&e.y, &buf[offset], sizeof(e.y)); offset += sizeof(e.y);
         std::memcpy(&e.health, &buf[offset], sizeof(e.health)); offset += sizeof(e.health);
         std::memcpy(&e.spriteId, &buf[offset], sizeof(e.spriteId)); offset += sizeof(e.spriteId);
+
+        // Lecture du booléen de visibilité
         e.visible = static_cast<bool>(buf[offset]);
         offset += sizeof(uint8_t);
 
+        // Ajoute l’entité reconstruite à la liste du snapshot
         msg.entities.push_back(e);
     }
 
+    // Retourne le message complet reconstruit
     return msg;
 }
