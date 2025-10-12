@@ -6,6 +6,8 @@
 */
 
 #include "../../include/network/Server.hpp"
+#include "../../include/network/NetMessage.hpp"
+
 
 /**
  * @file Server.cpp
