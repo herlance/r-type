@@ -21,7 +21,7 @@
 #include <cstdint>
 #include <vector>
 #include <string>
-#include "Protocol.hpp"
+#include "NetMessage.hpp"
 
 /**
  * @struct HelloMsg

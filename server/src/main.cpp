@@ -15,7 +15,7 @@
 #include "../include/GameState.hpp"
 #include "../include/hub/HubServer.hpp"
 #include "../../engine/include/network/Server.hpp"
-#include "../../engine/include/network/Protocol.hpp"
+#include "../../engine/include/network/NetMessage.hpp"
 #include "../../engine/include/network/serialisation.hpp"
 
 #include <chrono>

@@ -51,7 +51,7 @@
     typedef int socket_t; ///< Type pour les sockets Linux/Unix
 #endif
 
-#include "Protocol.hpp"       ///< Définition du protocole réseau
+#include "NetMessage.hpp"       ///< Définition du protocole réseau
 #include "serialisation.hpp"  ///< Messages sérialisés Hello/Input/Snapshot
 
 /**
