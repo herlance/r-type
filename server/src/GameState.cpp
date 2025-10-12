@@ -60,8 +60,12 @@
 #define PLAYER_SPEED 200.0f
 #define SHOT_COOLDOWN 0.25f
 #define BULLET_SPEED 500.0f
-// GameState constructor
-// Initializes all game state variables and reserves memory for optimal performance
+/**
+ * @brief Construct a GameState and reserve storage for core collections.
+ *
+ * Initializes gameplay counters, ECS engine instance, timing state, and pre-reserves
+ * container capacity to avoid reallocations during realtime updates.
+ */
 GameState::GameState()
     : _engine(std::make_unique<GameEngine>())
     , _engineInitialized(false)
@@ -84,8 +88,12 @@ GameState::GameState()
     setupEngineSystems();
 }
 
-// Set up all required engine systems for the ECS engine.
-// This function initializes the engine with the necessary systems for game logic.
+/**
+ * @brief Register mandatory ECS systems used by the authoritative server.
+ *
+ * Executes once to attach movement, physics, collision, AI, weapon, score, network, and
+ * audio systems required to simulate gameplay on the server side.
+ */
 void GameState::setupEngineSystems()
 {
     if (!_engineInitialized) {
@@ -110,8 +118,12 @@ void GameState::setupEngineSystems()
 
 // ECS temporairement désactivé
 
-// Synchronize player data from ECS entities to legacy Player structs.
-// Updates position and active status for each player.
+/**
+ * @brief Synchronize player ECS entities into the legacy `Player` cache.
+ *
+ * Pulls latest positions and activation flags from the ECS registry so networking and
+ * snapshot generation can reuse the simplified structures while ECS migration continues.
+ */
 void GameState::syncPlayersFromECS()
 {
     if (!_engine) return;
@@ -130,8 +142,12 @@ void GameState::syncPlayersFromECS()
 
 // ECS temporairement désactivé
 
-// Synchronize enemy data from ECS entities to legacy Enemy structs.
-// Updates position, health, and active status for each enemy.
+/**
+ * @brief Synchronize enemy ECS entities into the legacy `Enemy` cache.
+ *
+ * Copies positional data (and health when available) to maintain backward-compatible
+ * structures used by non-ECS systems.
+ */
 void GameState::syncEnemiesFromECS()
 {
     if (!_engine) return;
@@ -157,8 +173,9 @@ void GameState::syncEnemiesFromECS()
 
 // ECS temporairement désactivé
 
-// Synchronize projectile data from ECS entities to legacy Bullet structs.
-// Updates position and active status for each bullet.
+/**
+ * @brief Synchronize projectile ECS entities into the legacy `Bullet` cache.
+ */
 void GameState::syncProjectilesFromECS()
 {
     if (!_engine) return;
@@ -178,23 +195,31 @@ void GameState::syncProjectilesFromECS()
 
 // ECS temporairement désactivé
 
-// Remove entities from internal maps if they are marked for removal or invalid.
-// This keeps entity maps in sync with the ECS engine and prevents memory leaks.
+/**
+ * @brief Prune ECS entity mappings when entries are invalidated.
+ */
 void GameState::pruneEntityMaps()
 {
     // Avec Entity par valeur, on garde les IDs tant qu’on ne décide pas de les tuer dans le Registry
 }
     
 
-// GameState destructor
-// Automatic cleanup is handled by RAII (Resource Acquisition Is Initialization)
+/**
+ * @brief Destroy the GameState instance.
+ *
+ * Relies entirely on RAII; no explicit cleanup required.
+ */
 GameState::~GameState() {
     // No manual cleanup needed - vectors and maps clean up automatically
     // All resources are managed by the standard library containers
 }
 
-// Initialize game state
-// Sets up the initial game world with default values and spawns test entities
+/**
+ * @brief Reset the game state for a fresh session.
+ *
+ * Clears entity caches, resets counters, and prepares ECS systems. No entities are spawned
+ * automatically; gameplay starts after clients connect.
+ */
 void GameState::init() {
     // Log de debug réduit; la logique complète ne démarre que quand un joueur est présent
     std::cout << "[GameState] Initializing game (idle until players connect)..." << std::endl;
@@ -238,8 +263,12 @@ void GameState::init() {
     std::cout << "[GameState] Game initialized (no auto-spawn)" << std::endl;
 }
 
-// Main game update function
-// Called every frame to update all game entities and handle game logic
+/**
+ * @brief Advance simulation by the provided delta time.
+ *
+ * Updates ECS systems, synchronizes legacy caches, and triggers fixed ticks when players are
+ * connected. Early-exits if the server has no active clients.
+ */
 void GameState::update(float deltaTime) {
     if (!hasClients() || !hasActivePlayers()) {
         return;
@@ -263,8 +292,9 @@ void GameState::update(float deltaTime) {
     }
 }
 
-// Fixed tick function for periodic game logic
-// Called at regular intervals (60 times per second) for consistent gameplay
+/**
+ * @brief Execute fixed-rate gameplay hooks (enemy waves, bonuses, events).
+ */
 void GameState::tick() {
     // Ne rien faire tant qu'aucun joueur actif n'est présent
     if (!hasActivePlayers()) {

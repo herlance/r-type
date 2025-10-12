@@ -13,70 +13,153 @@
 
 namespace rtype::hub {
 
+/**
+ * @enum RoomStatus
+ * @brief Lifecycle state for a room managed by the hub.
+ */
 enum class RoomStatus {
-    Waiting,
-    Running,
-    Closing
+    Waiting,  ///< Room is open and awaiting players.
+    Running,  ///< Associated game instance is currently in progress.
+    Closing   ///< Room is shutting down and will be unregistered shortly.
 };
 
-// Holds session metadata for a connected player while they are authenticated on the hub.
+/**
+ * @struct PlayerSession
+ * @brief Session metadata describing an authenticated player on the hub.
+ *
+ * Tracks player identity, display name, assigned room and heartbeat timestamp
+ * so the hub can monitor activity and perform matchmaking responsibilities.
+ */
 struct PlayerSession {
-    std::string playerId;
-    std::string displayName;
-    std::string assignedRoomId;
-    std::chrono::steady_clock::time_point lastSeen;
+    std::string playerId;                                ///< Unique identifier issued to the player.
+    std::string displayName;                             ///< User-facing display name.
+    std::string assignedRoomId;                          ///< Room currently joined (empty if none).
+    std::chrono::steady_clock::time_point lastSeen;      ///< Timestamp of last heartbeat or activity.
 };
 
-// Aggregate describing a game room managed by the hub.
+/**
+ * @struct RoomInfo
+ * @brief Aggregate describing a game room under hub supervision.
+ *
+ * Stores host endpoint, capacity, joined player list and status so
+ * the hub can advertise rooms to clients and coordinate lifecycle events.
+ */
 struct RoomInfo {
-    std::string roomId;
-    std::string host;
-    std::uint16_t port;
-    std::size_t maxPlayers;
-    std::vector<std::string> playerIds;
-    RoomStatus status {RoomStatus::Waiting};
+    std::string roomId;                      ///< Unique identifier for the room.
+    std::string host;                        ///< Host IP or hostname of the game server.
+    std::uint16_t port;                      ///< Port on which the game server listens.
+    std::size_t maxPlayers;                  ///< Maximum number of players allowed to join.
+    std::vector<std::string> playerIds;      ///< Identifiers of players currently assigned.
+    RoomStatus status {RoomStatus::Waiting}; ///< Current lifecycle status of the room.
 };
 
-// HubServer orchestrates matchmaking and room lifecycle without running game logic itself.
+/**
+ * @class HubServer
+ * @brief Central hub service orchestrating matchmaking and room lifecycle.
+ *
+ * Maintains player sessions, advertises available rooms, assigns players to
+ * rooms, and runs a background worker that periodically logs the state of the
+ * hub. It does not host gameplay; it coordinates metadata for authoritative
+ * game servers.
+ */
 class HubServer {
 public:
-    explicit HubServer(std::uint16_t port); // `explicit` avoids implicit conversions from raw port numbers.
+    /**
+     * @brief Construct a HubServer listening on the specified port.
+     *
+     * @param port Port used to expose hub services or monitoring endpoints.
+     */
+    explicit HubServer(std::uint16_t port);
     ~HubServer();
 
-    // Starts the background loop announcing hub activity.
+    /**
+     * @brief Start the hub background worker thread.
+     *
+     * Launches the periodic loop responsible for logging hub state and future
+     * housekeeping tasks.
+     */
     void start();
-    // Stops the hub loop and joins the worker thread.
+
+    /**
+     * @brief Stop the hub worker thread and wait for termination.
+     */
     void stop();
 
-    // Returns a snapshot of all registered rooms.
-    std::vector<RoomInfo> listRooms() const; // [[nodiscard]] warns if the caller ignores the returned data.
-    // Retrieves detailed info about a specific room, if any.
-    std::optional<RoomInfo> findRoom(const std::string& roomId) const; // std::optional conveys "value may be absent" semantics without sentinel values.
+    /**
+     * @brief Obtain a copy of all currently registered rooms.
+     *
+     * @return std::vector<RoomInfo> Collection describing each room snapshot.
+     */
+    std::vector<RoomInfo> listRooms() const;
 
-    // Registers a new room that clients may later join.
+    /**
+     * @brief Retrieve detailed information about a specific room.
+     *
+     * @param roomId Identifier of the room to look up.
+     * @return std::optional<RoomInfo> Populated when the room is tracked, empty otherwise.
+     */
+    std::optional<RoomInfo> findRoom(const std::string& roomId) const;
+
+    /**
+     * @brief Register a new room that clients may later join.
+     *
+     * @param host Hostname or IP address of the game server running the room.
+     * @param port Port on which the game server listens.
+     * @param maxPlayers Maximum capacity for the room.
+     * @return std::string Generated room identifier.
+     */
     std::string createRoom(std::string host, std::uint16_t port, std::size_t maxPlayers);
-    // Adds a player to an existing room if capacity allows.
+
+    /**
+     * @brief Assign a player to an existing room.
+     *
+     * @param playerId Identifier of the player to assign.
+     * @param roomId Identifier of the target room.
+     * @return true Assignment succeeded.
+     * @return false Room does not exist or capacity reached.
+     */
     bool assignPlayerToRoom(const std::string& playerId, const std::string& roomId);
-    // Removes room metadata once the room shuts down.
+
+    /**
+     * @brief Remove a room's metadata from the hub registry.
+     *
+     * @param roomId Identifier of the room to unregister.
+     */
     void unregisterRoom(const std::string& roomId);
 
-    // Inserts or updates information about a connected player.
+    /**
+     * @brief Insert or update a player session in the hub registry.
+     *
+     * @param session Player session data containing identifiers and metadata.
+     */
     void upsertPlayer(PlayerSession session);
-    // Removes a player session and detaches it from any room assignment.
+
+    /**
+     * @brief Remove a player session and detach it from any room assignment.
+     *
+     * @param playerId Identifier of the player to remove.
+     */
     void removePlayer(const std::string& playerId);
 
 private:
-    // Runs periodic background tasks (currently just logging state).
+    /**
+     * @brief Background task executed by the worker thread.
+     *
+     * Handles periodic maintenance such as logging hub state.
+     */
     void runLoop();
-    // Emits a human-readable snapshot of hub metrics.
+
+    /**
+     * @brief Emit a human-readable snapshot of current hub metrics.
+     */
     void logStateSnapshot() const;
 
-    std::uint16_t _port;
-    std::atomic<bool> _running {false}; // std::atomic makes concurrent flag checks/updates race-free.
-    std::thread _worker;
-    mutable std::mutex _stateMutex; // `mutable` so const methods can still lock/unlock this mutex.
-    std::unordered_map<std::string, RoomInfo> _rooms;
-    std::unordered_map<std::string, PlayerSession> _players;
+    std::uint16_t _port;                                       ///< Port used by the hub service.
+    std::atomic<bool> _running {false};                         ///< Flag controlling worker lifecycle.
+    std::thread _worker;                                        ///< Background worker thread.
+    mutable std::mutex _stateMutex;                             ///< Protects access to shared state.
+    std::unordered_map<std::string, RoomInfo> _rooms;           ///< Registry of active rooms.
+    std::unordered_map<std::string, PlayerSession> _players;    ///< Registry of active player sessions.
 };
 
 } // namespace rtype::hub

@@ -10,18 +10,33 @@
 
 #include <cstdint>
 
-// Classe temporaire pour permettre la compilation sans le moteur
+/**
+ * @class Server
+ * @brief Temporary stub for the engine's UDP server while integrating standalone components.
+ *
+ * The definitive implementation resides in the shared engine. This lightweight surrogate keeps
+ * the server codebase building in isolation, enabling progressive integration of gameplay logic
+ * before wiring the actual networking layer.
+ */
 class Server {
     public:
+        /**
+         * @brief Construct the stub server with the desired listening port.
+         *
+         * @param port Port number the real server would bind to.
+         */
         Server(int port) : _port(port) {}
         ~Server() = default;
 
+        /**
+         * @brief Placeholder run loop. No-op in the stub version.
+         */
         void run() {
             // Placeholder pour la compilation
         }
 
     private:
-        int _port;
+        int _port; ///< Cached port value for parity with the real implementation.
 };
 
 

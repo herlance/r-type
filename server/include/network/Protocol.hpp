@@ -9,7 +9,15 @@
 #define D407C983_6B64_4E3E_B512_8544F5770FEB
 
 
-// Classe temporaire pour permettre la compilation sans le moteur
+/**
+ * @class Protocol
+ * @brief Temporary stub allowing compilation while the real engine protocol is unavailable.
+ *
+ * The full network protocol definition lives in the shared engine module. During early
+ * development or when building server components in isolation, this minimal placeholder
+ * keeps translation units compiling without pulling the full dependency tree. Replace
+ * with the concrete implementation once the engine headers are integrated.
+ */
 class Protocol {
     public:
         Protocol() = default;
