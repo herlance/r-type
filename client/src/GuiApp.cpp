@@ -22,8 +22,8 @@
 #include "../../engine/include/systems/MovementSystem.hpp"
 
 GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title,
-               unsigned short port)
-    : window(width, height, title),
+                             unsigned short port)
+        : window(width, height, title),
       running(true),
       serverIp("127.0.0.1"),
       serverPort(port)
@@ -55,7 +55,7 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
         debugText.setFont(debugFont);
         debugText.setCharacterSize(16);
         debugText.setFillColor(sf::Color::White);
-        debugText.setPosition(8.f, 8.f);
+        debugText.setPosition(sf::Vector2f(8.f, 8.f));
     }
 
     if (!audio.loadMusic("bgm", "ressources/sounds/sound.ogg")) {
@@ -102,22 +102,22 @@ void GuiApp::run()
 
             sf::Packet packet;
             packet << std::string("INPUT");
-            packet << static_cast<sf::Uint32>(actions.size());
+            packet << static_cast<uint32_t>(actions.size());
             for (auto& action : actions) {
-                packet << static_cast<sf::Uint8>(action);
+                packet << static_cast<uint8_t>(action);
             }
-            if (socket.send(packet, serverIp, serverPort) != sf::Socket::Done) {
-        
+            if (socket.send(packet, serverIp, serverPort) != sf::Socket::Status::Done) {
+                // ignore send failure for now
             }
         }
         // Non-blocking receive for snapshots
         {
             std::array<char, 4096> recvBuf{};
             std::size_t received = 0;
-            sf::IpAddress sender;
+            std::optional<sf::IpAddress> sender;
             unsigned short senderPort = 0;
             sf::Socket::Status status = socket.receive(recvBuf.data(), recvBuf.size(), received, sender, senderPort);
-            if (status == sf::Socket::Done && received > 0) {
+            if (status == sf::Socket::Status::Done && received > 0) {
                 const uint8_t* dataPtr = reinterpret_cast<const uint8_t*>(recvBuf.data());
                 size_t dataSize = received;
                 // If first byte is MessageType::SNAPSHOT (0x04), skip it
@@ -140,24 +140,24 @@ void GuiApp::run()
         // Draw players
         for (const auto& p : currentSnapshot.players) {
             sf::CircleShape s(12.f);
-            s.setOrigin(12.f, 12.f);
-            s.setPosition(p.x + mapPos.x, p.y + mapPos.y);
+            s.setOrigin(sf::Vector2f(12.f, 12.f));
+            s.setPosition(sf::Vector2f(p.x + mapPos.x, p.y + mapPos.y));
             s.setFillColor(sf::Color::Green);
             window.Handle().draw(s);
         }
         // Draw enemies
         for (const auto& e : currentSnapshot.enemies) {
             sf::RectangleShape r(sf::Vector2f(28.f, 18.f));
-            r.setOrigin(14.f, 9.f);
-            r.setPosition(e.x + mapPos.x, e.y + mapPos.y);
+            r.setOrigin(sf::Vector2f(14.f, 9.f));
+            r.setPosition(sf::Vector2f(e.x + mapPos.x, e.y + mapPos.y));
             r.setFillColor(sf::Color::Red);
             window.Handle().draw(r);
         }
         // Draw projectiles
         for (const auto& pr : currentSnapshot.projectiles) {
             sf::CircleShape c(4.f);
-            c.setOrigin(4.f, 4.f);
-            c.setPosition(pr.x + mapPos.x, pr.y + mapPos.y);
+            c.setOrigin(sf::Vector2f(4.f, 4.f));
+            c.setPosition(sf::Vector2f(pr.x + mapPos.x, pr.y + mapPos.y));
             c.setFillColor(sf::Color::Yellow);
             window.Handle().draw(c);
         }
@@ -170,7 +170,7 @@ void GuiApp::run()
             sh.setPoint(1, sf::Vector2f(size, 0.f));
             sh.setPoint(2, sf::Vector2f(0.f, size));
             sh.setPoint(3, sf::Vector2f(-size, 0.f));
-            sh.setPosition(pu.x + mapPos.x, pu.y + mapPos.y);
+            sh.setPosition(sf::Vector2f(pu.x + mapPos.x, pu.y + mapPos.y));
             sh.setFillColor(sf::Color::Cyan);
             window.Handle().draw(sh);
         }
