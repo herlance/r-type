@@ -109,4 +109,3 @@ private:
     std::map<MessageType, MessageSpec> _messages; ///< Map des types de messages vers leurs spécifications
 };
 
-#endif
