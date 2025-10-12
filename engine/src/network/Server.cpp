@@ -7,7 +7,15 @@
 
 #include "../../include/network/Server.hpp"
 
-// Cross-platform socket initialization
+/**
+ * @file Server.cpp
+ * @brief Implémentation du serveur UDP pour le projet R-Type.
+ *
+ * Ce serveur gère les connexions clients, reçoit leurs messages (HELLO, INPUT, DISCONNECT)
+ * et envoie des réponses ou des snapshots selon le protocole défini.
+ */
+
+// --- Gestion multiplateforme du socket ---
 #ifdef _WIN32
     #ifndef _WIN32_WINNT
     #  define _WIN32_WINNT 0x0601
@@ -16,7 +24,6 @@
     #  define WIN32_LEAN_AND_MEAN
     #endif
     #include <winsock2.h>
-    // Include mstcpip first to ensure dependent types are visible
     #include <mstcpip.h>
     #include <ws2tcpip.h>
     #pragma comment(lib, "ws2_32.lib")
@@ -30,10 +37,17 @@
     #define close_socket close
 #endif
 
+/**
+ * @brief Constructeur du serveur.
+ *
+ * Initialise un socket UDP et le lie au port spécifié.
+ * Configure également un timeout pour éviter que le serveur reste bloqué sur `recvfrom`.
+ *
+ * @param po Port sur lequel le serveur écoute.
+ */
 Server::Server(int po) : port(po)
 {
 #ifdef _WIN32
-    // Initialize Winsock
     WSADATA wsaData;
     if (WSAStartup(MAKEWORD(2, 2), &wsaData) != 0) {
         std::cerr << "WSAStartup failed" << std::endl;
@@ -41,6 +55,7 @@ Server::Server(int po) : port(po)
     }
 #endif
 
+    // Création du socket UDP
     sock = socket(AF_INET, SOCK_DGRAM, 0);
     if (sock == -1) {
 #ifdef _WIN32
@@ -51,11 +66,13 @@ Server::Server(int po) : port(po)
         exit(EXIT_FAILURE);
     }
 
+    // Configuration de l’adresse du serveur
     sockaddr_in server_addr{};
     server_addr.sin_family = AF_INET;
     server_addr.sin_addr.s_addr = INADDR_ANY;
     server_addr.sin_port = htons(static_cast<u_short>(port));
 
+    // Liaison du socket à l’adresse
     if (bind(sock, (struct sockaddr*)&server_addr, sizeof(server_addr)) == -1) {
 #ifdef _WIN32
         std::cerr << "bind failed: " << WSAGetLastError() << std::endl;
@@ -64,15 +81,23 @@ Server::Server(int po) : port(po)
 #endif
         exit(EXIT_FAILURE);
     }
+
+    // Configuration du timeout pour recvfrom()
     struct timeval timeout;
-    timeout.tv_sec = 1; // poll every second to allow responsive shutdown
+    timeout.tv_sec = 1;
     timeout.tv_usec = 0;
     if (setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)) < 0) {
         throw std::runtime_error("Erreur: setsockopt timeout échoué");
     }
+
     std::cout << "Server started on port " << port << std::endl;
 }
 
+/**
+ * @brief Destructeur du serveur.
+ *
+ * Ferme le socket ouvert et libère les ressources réseau.
+ */
 Server::~Server() {
     if (sock != -1) {
         close_socket(sock);
@@ -82,6 +107,11 @@ Server::~Server() {
 #endif
 }
 
+/**
+ * @brief Arrête proprement le serveur.
+ *
+ * Ferme le socket si celui-ci est encore ouvert.
+ */
 void Server::stop() {
     if (sock != -1) {
         close_socket(sock);
@@ -89,36 +119,59 @@ void Server::stop() {
     }
 }
 
+/**
+ * @brief Boucle principale du serveur.
+ *
+ * Écoute en permanence les messages entrants des clients et réagit
+ * selon le type de message reçu (HELLO, INPUT, DISCONNECT...).
+ */
 void Server::run() {
     bool running = true;
     while (running) {
         sockaddr_in client_addr{};
         socklen_t addr_len = sizeof(client_addr);
         char buffer[1024];
+
+        // Réception d’un message UDP
         int bytes_received = recvfrom(sock, buffer, sizeof(buffer), 0,
                                         (struct sockaddr*)&client_addr, &addr_len);
+
+        // Si le délai d’attente est dépassé, on recommence la boucle
         if (bytes_received < 0) {
-            // timeout: continue loop to keep server alive
             continue;
         }
+
         if (bytes_received > 0) {
+            // Récupération du type de message
             MessageType type = static_cast<MessageType>(buffer[0]);
+
             switch(type) {
                 case MessageType::HELLO:
-                    // Répond d'abord par HELLO_ACK pour stabiliser le handshake côté client,
-                    // puis déclenche la logique applicative.
+                    /**
+                     * Répond par un HELLO_ACK pour compléter le handshake,
+                     * puis appelle le callback `_onClientHello` si défini.
+                     */
                     sendWelcome(client_addr, addr_len);
                     if (_onClientHello) {
                         _onClientHello(client_addr, addr_len);
                     }
                     break;
+
                 case MessageType::DISCONNECT:
+                    /**
+                     * Notification de déconnexion du client.
+                     */
                     std::cout << "Client déconnecté" << std::endl;
                     if (_onClientDisconnect) {
                         _onClientDisconnect(client_addr, addr_len);
                     }
                     break;
+
                 case MessageType::INPUT:
+                    /**
+                     * Message d’entrée du joueur (déplacements, tir, etc.).
+                     * On désérialise le message pour obtenir les données de commande.
+                     */
                     if (_onClientInput) {
                         try {
                             std::vector<uint8_t> payload(buffer, buffer + bytes_received);
@@ -129,6 +182,7 @@ void Server::run() {
                         }
                     }
                     break;
+
                 default:
                     std::cout << "Message inconnu reçu" << std::endl;
             }
@@ -136,6 +190,14 @@ void Server::run() {
     }
 }
 
+/**
+ * @brief Envoie une réponse HELLO_ACK à un client.
+ *
+ * Sert à valider la connexion initiale (handshake).
+ *
+ * @param client_addr Adresse du client.
+ * @param addr_len Taille de la structure d’adresse.
+ */
 void Server::sendWelcome(sockaddr_in& client_addr, socklen_t addr_len) {
     char response[1];
     response[0] = static_cast<char>(MessageType::HELLO_ACK);
@@ -143,21 +205,33 @@ void Server::sendWelcome(sockaddr_in& client_addr, socklen_t addr_len) {
     std::cout << "HELLO_ACK envoyé" << std::endl;
 }
 
+/**
+ * @brief Envoie un snapshot complet de l’état du jeu au client.
+ *
+ * Sérialise la structure `SnapshotMsg` en un vecteur d’octets
+ * et l’envoie au client via UDP.
+ *
+ * @param client_addr Adresse du client.
+ * @param addr_len Taille de la structure d’adresse.
+ * @param snapshot Structure contenant l’état du jeu à envoyer.
+ */
 void Server::sendSnapshot(sockaddr_in& client_addr, socklen_t addr_len, const SnapshotMsg& snapshot)
 {
-    // 1. Sérialiser le snapshot
+    // 1. Sérialisation du snapshot
     std::vector<uint8_t> payload = Serializer::serializeSnapshot(snapshot);
-    // 2. Préfixer avec le type de message SNAPSHOT
+
+    // 2. Ajout du type SNAPSHOT en tête du buffer
     if (payload.empty()) {
-        // s'assurer d'avoir au moins l'octet de type
         payload.push_back(static_cast<uint8_t>(MessageType::SNAPSHOT));
     } else {
-        // Le serializer actuel n'ajoute pas le type; on l'insère en tête
         payload.insert(payload.begin(), static_cast<uint8_t>(MessageType::SNAPSHOT));
     }
-    // 3. Envoyer via UDP
+
+    // 3. Envoi via UDP
     ssize_t sent = sendto(sock, reinterpret_cast<const char*>(payload.data()), static_cast<int>(payload.size()), 0,
                           (struct sockaddr*)&client_addr, addr_len);
+
+    // 4. Vérification
     if (sent < 0) {
         std::perror("sendto snapshot failed");
     } else {
@@ -165,4 +239,3 @@ void Server::sendSnapshot(sockaddr_in& client_addr, socklen_t addr_len, const Sn
                   << static_cast<int>(snapshot.entityCount) << ")" << std::endl;
     }
 }
-
