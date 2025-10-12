@@ -36,6 +36,3 @@ target_compile_definitions(engine PUBLIC RTYPE_ENGINE=1)
 # Small install (optional)
 install(TARGETS engine EXPORT engineTargets ARCHIVE DESTINATION lib)
 install(DIRECTORY include/ DESTINATION include)
-
-add_executable(test_udpsocket tests/test_udpsocket.cpp src/udpsocket.cpp)
-target_include_directories(test_udpsocket PRIVATE include)

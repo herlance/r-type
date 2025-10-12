@@ -51,10 +51,10 @@ Entity GameEngine::createPlayer(float x, float y) {
         std::make_shared<TagComponent>("Player"));
     
     _registry.addComponent(player, 
-        std::make_shared<HealthComponent>(100));
+        std::make_shared<HealthComponent>(100, 100));
     
     _registry.addComponent(player, 
-        std::make_shared<WeaponComponent>());
+        std::make_shared<WeaponComponent>(4.0f, 0.0f));
     
     _registry.addComponent(player, 
         std::make_shared<SpriteComponent>("player.png"));
@@ -78,7 +78,7 @@ Entity GameEngine::createEnemy(float x, float y) {
         std::make_shared<TagComponent>("Enemy"));
     
     _registry.addComponent(enemy, 
-        std::make_shared<HealthComponent>(50));
+        std::make_shared<HealthComponent>(50, 50));
     
     _registry.addComponent(enemy, 
         std::make_shared<AIComponent>("basic"));

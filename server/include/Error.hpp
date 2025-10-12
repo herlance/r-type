@@ -10,6 +10,7 @@
 #define _ERROR_HPP_
 #include <exception>
 #include <stdexcept>
+#include <string>
 
 class Error : public std::exception
 {

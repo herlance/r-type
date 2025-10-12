@@ -18,17 +18,23 @@
 #include <unordered_map>
 #include <string>
 
-static constexpr std::uint16_t HUB_DEFAULT_PORT = 4242;
-static constexpr std::uint16_t GAME_DEFAULT_PORT = 12345;
+static constexpr std::uint16_t HUB_DEFAULT_PORT = 4243;
+// static constexpr std::uint16_t GAME_DEFAULT_PORT = 12347;
 
-int main() {
+int main(int ac, char** av) {
     try {
     // Évite que le processus soit tué si la sortie standard est fermée (ex: `| head`)
+    if (ac != 2) {
+        std::cerr << "Usage: " << av[0] << " <server_port>" << std::endl;
+        throw Error("Invalid arguments");
+    } else if (std::atoi(av[1]) == 4242 || std::atoi(av[1]) < 1024 || std::atoi(av[1]) > 65535) {
+        throw Error("Invalid port number");
+    }
     std::signal(SIGPIPE, SIG_IGN);
         rtype::hub::HubServer hub(HUB_DEFAULT_PORT);
         hub.start();
 
-        Server gameServer(GAME_DEFAULT_PORT);
+        Server gameServer(std::atoi(av[1]));
 
         GameState gameState;
         gameState.init();
@@ -61,31 +67,53 @@ int main() {
             endpointMap[endpointKey(addr)] = ClientInfo{assignedClientId, std::to_string(assignedClientId)};
         });
 
-        gameState.setOnClientRemoved([&](const sockaddr_in& addr){
-            // Quand le dernier endpoint est retiré, stopper l'activité de jeu
-            if (!gameState.hasClients()) {
-                // Vider les entités/état pour éviter les logs/logic
-                gameState.init(); // réinitialise sans auto-spawn
-            }
-        });
-
-        gameServer.setOnClientDisconnect([&hub, &gameState, &endpointMap, &endpointKey](const sockaddr_in& addr, socklen_t addrLen) {
-            (void)addrLen;
-            gameState.touchClient(addr);
+        auto cleanupEndpoint = [&](const sockaddr_in& addr) {
             auto key = endpointKey(addr);
             if (auto it = endpointMap.find(key); it != endpointMap.end()) {
-                // Mise à jour du hub (décrémenter le nombre de joueurs)
                 hub.removePlayer(it->second.playerId);
-                // Retirer des destinataires de snapshots
-                gameState.removeClient(addr, addrLen);
-                // Optionnel: retirer le joueur de la logique de jeu
                 gameState.removePlayer(it->second.clientId);
                 endpointMap.erase(it);
                 std::cout << "[Server] Client cleanup done for " << key << std::endl;
             } else {
-                // Fail-safe: retirer au moins l'endpoint des snapshots
-                gameState.removeClient(addr, addrLen);
-                std::cout << "[Server] Client disconnect (unknown mapping) for " << key << std::endl;
+                std::cout << "[Server] Client cleanup (unknown mapping) for " << key << std::endl;
+            }
+
+            if (!gameState.hasClients()) {
+                gameState.init();
+            }
+        };
+
+        gameState.setOnClientRemoved([&](const sockaddr_in& addr){
+            cleanupEndpoint(addr);
+        });
+
+        gameServer.setOnClientDisconnect([&](const sockaddr_in& addr, socklen_t addrLen) {
+            (void)addrLen;
+            gameState.touchClient(addr);
+            gameState.removeClient(addr, addrLen);
+        });
+
+        gameServer.setOnClientInput([&](const sockaddr_in& addr, socklen_t addrLen, const InputMsg& msg) {
+            (void)addrLen;
+            gameState.touchClient(addr);
+            auto key = endpointKey(addr);
+            if (auto it = endpointMap.find(key); it != endpointMap.end()) {
+                int clientId = it->second.clientId;
+
+                if (msg.dx < 0)
+                    gameState.processInput(clientId, InputType::LEFT);
+                else if (msg.dx > 0)
+                    gameState.processInput(clientId, InputType::RIGHT);
+
+                if (msg.dy < 0)
+                    gameState.processInput(clientId, InputType::UP);
+                else if (msg.dy > 0)
+                    gameState.processInput(clientId, InputType::DOWN);
+
+                if (msg.shoot)
+                    gameState.processInput(clientId, InputType::SHOOT);
+            } else {
+                std::cout << "[Server] INPUT reçu pour endpoint inconnu " << key << std::endl;
             }
         });
 
@@ -108,6 +136,11 @@ int main() {
             accum += dt;
             // Update logique à 60 FPS
             while (accum >= tickDt) {
+                // Ne pas avancer la logique si aucun client connecté
+                if (!gameState.hasClients()) {
+                    accum -= tickDt;
+                    continue;
+                }
                 gameState.update(tickDt);
                 accum -= tickDt;
                 if ((++snapshotCounter % snapshotIntervalTicks) == 0) {
