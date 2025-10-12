@@ -1,0 +1,30 @@
+\doxysection{Reliable\+Channel.\+hpp}
+\hypertarget{ReliableChannel_8hpp_source}{}\label{ReliableChannel_8hpp_source}\index{include/network/ReliableChannel.hpp@{include/network/ReliableChannel.hpp}}
+
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{preprocessor}{\#pragma\ once}}
+\DoxyCodeLine{00002\ \textcolor{preprocessor}{\#include\ <queue>}}
+\DoxyCodeLine{00003\ \textcolor{preprocessor}{\#include\ <cstdint>}}
+\DoxyCodeLine{00004\ \textcolor{preprocessor}{\#include\ <vector>}}
+\DoxyCodeLine{00005\ \textcolor{preprocessor}{\#include\ <netinet/in.h>}}
+\DoxyCodeLine{00006\ \textcolor{preprocessor}{\#include\ "{}udpsocket.hpp"{}}}
+\DoxyCodeLine{00007\ }
+\DoxyCodeLine{00008\ \textcolor{keyword}{struct\ }\mbox{\hyperlink{structPendingPacket}{PendingPacket}}\ \{}
+\DoxyCodeLine{00009\ \ \ \ \ uint16\_t\ seqId;}
+\DoxyCodeLine{00010\ \ \ \ \ std::vector<uint8\_t>\ data;}
+\DoxyCodeLine{00011\ \ \ \ \ sockaddr\_in\ dest;}
+\DoxyCodeLine{00012\ \ \ \ \ uint64\_t\ timestamp;}
+\DoxyCodeLine{00013\ \};}
+\DoxyCodeLine{00014\ }
+\DoxyCodeLine{00015\ \textcolor{keyword}{class\ }\mbox{\hyperlink{classReliableChannel}{ReliableChannel}}\ \{}
+\DoxyCodeLine{00016\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00017\ \ \ \ \ \textcolor{keywordtype}{void}\ sendReliable(\mbox{\hyperlink{classUdpSocket}{UdpSocket}}\&\ sock,\ \textcolor{keyword}{const}\ std::vector<uint8\_t>\&\ data,\ \textcolor{keyword}{const}\ sockaddr\_in\&\ dest);}
+\DoxyCodeLine{00018\ \ \ \ \ \textcolor{keywordtype}{void}\ handleAck(uint16\_t\ seqId);}
+\DoxyCodeLine{00019\ \ \ \ \ \textcolor{keywordtype}{void}\ retransmitExpired(\mbox{\hyperlink{classUdpSocket}{UdpSocket}}\&\ sock);}
+\DoxyCodeLine{00020\ }
+\DoxyCodeLine{00021\ \textcolor{keyword}{private}:}
+\DoxyCodeLine{00022\ \ \ \ \ std::queue<PendingPacket>\ \_pending;}
+\DoxyCodeLine{00023\ \ \ \ \ uint16\_t\ \_nextSeq\ \{0\};}
+\DoxyCodeLine{00024\ \};}
+
+\end{DoxyCode}
