@@ -6,6 +6,8 @@
 */
 
 #include "../../include/network/serialisation.hpp"
+#include "../../include/network/NetMessage.hpp"
+
  // ou l’endroit où EntitySnapshot est défini
 #include <stdexcept>
 #include <vector>
