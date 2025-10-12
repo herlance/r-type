@@ -1,89 +1,85 @@
-
 /*
 ** EPITECH PROJECT, 2025
 ** G-CPP-500-COT-5-1-rtype-4
 ** File description:
-** SnapshotParser.hpp
+** SnapshotParser.cpp
 */
 
-#include "SnapshotParser.hpp"
+#include "../include/SnapshotParser.hpp"
+#include "../../engine/include/network/serialisation.hpp"
 
 SnapshotParser::SnapshotParser(const uint8_t* data, size_t size)
-    : buffer(data), buffer_size(size), offset(0) {}
-
-template<typename T>
-T SnapshotParser::read() 
+    : buffer(data), buffer_size(size), offset(0)
 {
-    if (offset + sizeof(T) > buffer_size) {
-        throw std::runtime_error("Buffer overflow");
-    }
-    T value;
-    std::memcpy(&value, buffer + offset, sizeof(T));
-    offset += sizeof(T);
-    return value;
 }
 
-template<typename T>
-std::vector<T> SnapshotParser::readVector()
+GameSnapshot SnapshotParser::parse()
 {
-    uint32_t count = read<uint32_t>();
-    std::vector<T> result;
-    result.reserve(count);
+    GameSnapshot out{};
+    // Convert incoming raw buffer to engine SnapshotMsg then map to client GameSnapshot
+    std::vector<uint8_t> buf(buffer, buffer + buffer_size);
+    SnapshotMsg msg = Serializer::deserializeSnapshot(buf);
 
-    for (uint32_t i = 0; i < count; i++) {
-        result.push_back(read<T>());
-    }
-    return result;
-}
+    out.tick = 0;
+    out.timestamp = 0;
+    out.scroll_position = 0.f;
+    out.current_wave = 0;
 
-GameSnapshot SnapshotParser::parse() 
-{
-    GameSnapshot snapshot;
-
-    snapshot.tick = read<uint32_t>();
-    snapshot.timestamp = read<uint64_t>();
-    snapshot.scroll_position = read<float>();
-    snapshot.current_wave = read<uint32_t>();
-
-    snapshot.players = readVector<PlayerSnapshot>();
-    snapshot.enemies = readVector<EnemySnapshot>();
-    snapshot.projectiles = readVector<ProjectileSnapshot>();
-    snapshot.powerups = readVector<PowerUpSnapshot>();
-
-    return snapshot;
-}
-
-void onReceiveSnapshot(const uint8_t* data, size_t size) 
-{
-    try {
-        SnapshotParser parser(data, size);
-        GameSnapshot snapshot = parser.parse();
-
-        std::cout << "Tick: " << snapshot.tick << std::endl;
-        std::cout << "Players: " << snapshot.players.size() << std::endl;
-
-        for (const auto& player : snapshot.players) {
-            std::cout << "  Player " << player.id
-                      << " at (" << player.x << ", " << player.y << ")"
-                      << " HP: " << player.health << std::endl;
+    for (const auto& e : msg.entities) {
+        switch (e.type) {
+            case 0: { // player
+                PlayerSnapshot p{};
+                p.id = static_cast<uint32_t>(e.id);
+                p.x = e.x;
+                p.y = e.y;
+                p.health = static_cast<float>(e.health);
+                p.score = 0;
+                out.players.push_back(p);
+            } break;
+            case 1: { // enemy
+                EnemySnapshot en{};
+                en.id = static_cast<uint32_t>(e.id);
+                en.type = static_cast<uint8_t>(e.spriteId);
+                en.x = e.x;
+                en.y = e.y;
+                en.health = static_cast<float>(e.health);
+                out.enemies.push_back(en);
+            } break;
+            case 2: { // projectile
+                ProjectileSnapshot pr{};
+                pr.id = static_cast<uint32_t>(e.id);
+                pr.x = e.x;
+                pr.y = e.y;
+                pr.vx = 0.f;
+                pr.vy = 0.f;
+                pr.owner_id = 0;
+                out.projectiles.push_back(pr);
+            } break;
+            case 3: { // powerup
+                PowerUpSnapshot pu{};
+                pu.id = static_cast<uint32_t>(e.id);
+                pu.type = static_cast<uint8_t>(e.spriteId);
+                pu.x = e.x;
+                pu.y = e.y;
+                out.powerups.push_back(pu);
+            } break;
+            default: {
+                EnemySnapshot en{};
+                en.id = static_cast<uint32_t>(e.id);
+                en.type = static_cast<uint8_t>(e.spriteId);
+                en.x = e.x;
+                en.y = e.y;
+                en.health = static_cast<float>(e.health);
+                out.enemies.push_back(en);
+            } break;
         }
-
-        for (const auto& enemy : snapshot.enemies) {
-            std::cout << "  Enemy " << enemy.id
-                      << " at (" << enemy.x << ", " << enemy.y << ")" << std::endl;
-        }
-
-    } catch (const std::exception& e) {
-        std::cerr << "Error parsing snapshot: " << e.what() << std::endl;
     }
+
+    return out;
 }
 
-// Instanciation explicite des templates
-template uint32_t SnapshotParser::read<uint32_t>();
-template uint64_t SnapshotParser::read<uint64_t>();
-template float SnapshotParser::read<float>();
-
-template std::vector<PlayerSnapshot> SnapshotParser::readVector<PlayerSnapshot>();
-template std::vector<EnemySnapshot> SnapshotParser::readVector<EnemySnapshot>();
-template std::vector<ProjectileSnapshot> SnapshotParser::readVector<ProjectileSnapshot>();
-template std::vector<PowerUpSnapshot> SnapshotParser::readVector<PowerUpSnapshot>();
+void onReceiveSnapshot(const uint8_t* data, size_t size)
+{
+    SnapshotParser parser(data, size);
+    (void)parser.parse();
+}
