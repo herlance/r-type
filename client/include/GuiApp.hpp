@@ -61,15 +61,9 @@ private:
     sf::IpAddress serverIp;
     unsigned short serverPort;
     GameSnapshot currentSnapshot;
-    void injectFakeSnapshot();
-    bool simulateSnapshots = true;
-    void updateFakeSimulation(float dt);
-    bool prevKeySpace = false;
-    bool showPlayers = true;
-    bool showEnemies = true;
-    bool showProjectiles = true;
-    bool showPowerups = false;
-    bool prevKey1 = false, prevKey2 = false, prevKey3 = false, prevKey4 = false;
+    sf::Font debugFont;
+    sf::Text debugText;
+    // (debug toggles removed - not used in current build)
 };
 
 #endif

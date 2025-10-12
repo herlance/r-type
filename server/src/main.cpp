@@ -41,12 +41,13 @@ int main() {
             return std::string(inet_ntoa(a.sin_addr)) + ":" + std::to_string(ntohs(a.sin_port));
         };
 
-        gameServer.setOnClientHello([&hub, &gameState, &gameServer, &endpointMap, &endpointKey](const sockaddr_in& addr, socklen_t addrLen) {
+    gameServer.setOnClientHello([&hub, &gameState, &endpointMap, &endpointKey](const sockaddr_in& addr, socklen_t addrLen) {
             (void)addrLen;
             std::cout << "[Server] New client from " << inet_ntoa(addr.sin_addr) << ":" << ntohs(addr.sin_port) << std::endl;
             static int fakeClientId = 1;
             int assignedClientId = fakeClientId++;
             gameState.createPlayer(assignedClientId);
+
 
             rtype::hub::PlayerSession session;
             session.playerId = std::to_string(assignedClientId);
