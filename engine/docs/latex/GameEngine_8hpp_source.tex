@@ -1,0 +1,60 @@
+\doxysection{Game\+Engine.\+hpp}
+\hypertarget{GameEngine_8hpp_source}{}\label{GameEngine_8hpp_source}\index{include/GameEngine.hpp@{include/GameEngine.hpp}}
+
+\begin{DoxyCode}{0}
+\DoxyCodeLine{00001\ \textcolor{comment}{/*}}
+\DoxyCodeLine{00002\ \textcolor{comment}{**\ EPITECH\ PROJECT,\ 2025}}
+\DoxyCodeLine{00003\ \textcolor{comment}{**\ G-\/CPP-\/500-\/COT-\/5-\/1-\/rtype-\/4\ [WSL\ :\ FedoraLinux-\/42]}}
+\DoxyCodeLine{00004\ \textcolor{comment}{**\ File\ description:}}
+\DoxyCodeLine{00005\ \textcolor{comment}{**\ GameEngine.hpp}}
+\DoxyCodeLine{00006\ \textcolor{comment}{*/}}
+\DoxyCodeLine{00007\ \textcolor{preprocessor}{\#pragma\ once}}
+\DoxyCodeLine{00008\ \textcolor{preprocessor}{\#include\ "{}\mbox{\hyperlink{Registry_8hpp}{engine/Registry.hpp}}"{}}}
+\DoxyCodeLine{00009\ \textcolor{preprocessor}{\#include\ "{}engine/Entity.hpp"{}}}
+\DoxyCodeLine{00010\ \textcolor{preprocessor}{\#include\ <memory>}}
+\DoxyCodeLine{00011\ }
+\DoxyCodeLine{00012\ \textcolor{comment}{//\ Forward\ declarations\ des\ composants}}
+\DoxyCodeLine{00013\ \textcolor{keyword}{class\ }\mbox{\hyperlink{classPositionComponent}{PositionComponent}};}
+\DoxyCodeLine{00014\ \textcolor{keyword}{class\ }\mbox{\hyperlink{classVelocityComponent}{VelocityComponent}};}
+\DoxyCodeLine{00015\ \textcolor{keyword}{class\ }\mbox{\hyperlink{structTagComponent}{TagComponent}};}
+\DoxyCodeLine{00016\ \textcolor{keyword}{class\ }\mbox{\hyperlink{structHealthComponent}{HealthComponent}};}
+\DoxyCodeLine{00017\ \textcolor{keyword}{class\ }\mbox{\hyperlink{structWeaponComponent}{WeaponComponent}};}
+\DoxyCodeLine{00018\ \textcolor{keyword}{class\ }\mbox{\hyperlink{structSpriteComponent}{SpriteComponent}};}
+\DoxyCodeLine{00019\ \textcolor{keyword}{class\ }\mbox{\hyperlink{structCollisionComponent}{CollisionComponent}};}
+\DoxyCodeLine{00020\ \textcolor{keyword}{class\ }\mbox{\hyperlink{structDamageComponent}{DamageComponent}};}
+\DoxyCodeLine{00021\ \textcolor{keyword}{class\ }\mbox{\hyperlink{structAIComponent}{AIComponent}};}
+\DoxyCodeLine{00022\ }
+\DoxyCodeLine{00023\ \textcolor{keyword}{class\ }GameEngine\ \{}
+\DoxyCodeLine{00024\ \textcolor{keyword}{public}:}
+\DoxyCodeLine{00025\ \ \ \ \ GameEngine();}
+\DoxyCodeLine{00026\ \ \ \ \ \string~GameEngine()\ =\ \textcolor{keywordflow}{default};}
+\DoxyCodeLine{00027\ \ \ \ \ }
+\DoxyCodeLine{00028\ \ \ \ \ \textcolor{comment}{//\ ===\ Factory\ d'entités\ (logique\ métier\ R-\/TYPE)\ ===}}
+\DoxyCodeLine{00029\ \ \ \ \ \mbox{\hyperlink{classEntity}{Entity}}\ createPlayer(\textcolor{keywordtype}{float}\ x,\ \textcolor{keywordtype}{float}\ y);}
+\DoxyCodeLine{00030\ \ \ \ \ \mbox{\hyperlink{classEntity}{Entity}}\ createEnemy(\textcolor{keywordtype}{float}\ x,\ \textcolor{keywordtype}{float}\ y);}
+\DoxyCodeLine{00031\ \ \ \ \ \mbox{\hyperlink{classEntity}{Entity}}\ createMissile(\textcolor{keywordtype}{float}\ x,\ \textcolor{keywordtype}{float}\ y,\ \textcolor{keywordtype}{float}\ vx,\ \textcolor{keywordtype}{float}\ vy);}
+\DoxyCodeLine{00032\ \ \ \ \ \mbox{\hyperlink{classEntity}{Entity}}\ createPowerUp(\textcolor{keywordtype}{float}\ x,\ \textcolor{keywordtype}{float}\ y);}
+\DoxyCodeLine{00033\ \ \ \ \ }
+\DoxyCodeLine{00034\ \ \ \ \ \textcolor{comment}{//\ ===\ Gestion\ des\ systèmes\ ===}}
+\DoxyCodeLine{00035\ \ \ \ \ \textcolor{keywordtype}{void}\ addSystem(std::shared\_ptr<System>\ system);}
+\DoxyCodeLine{00036\ \ \ \ \ }
+\DoxyCodeLine{00037\ \ \ \ \ \textcolor{comment}{//\ ===\ Game\ Loop\ ===}}
+\DoxyCodeLine{00038\ \ \ \ \ \textcolor{keywordtype}{void}\ update(\textcolor{keywordtype}{float}\ deltaTime);}
+\DoxyCodeLine{00039\ \ \ \ \ \textcolor{keywordtype}{void}\ render();}
+\DoxyCodeLine{00040\ \ \ \ \ \textcolor{keywordtype}{void}\ cleanup();}
+\DoxyCodeLine{00041\ \ \ \ \ }
+\DoxyCodeLine{00042\ \ \ \ \ \textcolor{comment}{//\ ===\ Accès\ au\ Registry\ ===}}
+\DoxyCodeLine{00043\ \ \ \ \ \mbox{\hyperlink{classRegistry}{Registry}}\&\ getRegistry();}
+\DoxyCodeLine{00044\ \ \ \ \ \textcolor{keyword}{const}\ \mbox{\hyperlink{classRegistry}{Registry}}\&\ getRegistry()\ \textcolor{keyword}{const};}
+\DoxyCodeLine{00045\ \ \ \ \ }
+\DoxyCodeLine{00046\ \ \ \ \ \textcolor{comment}{//\ ===\ Utilitaires\ ===}}
+\DoxyCodeLine{00047\ \ \ \ \ \textcolor{keywordtype}{void}\ clear();}
+\DoxyCodeLine{00048\ \ \ \ \ \textcolor{keywordtype}{size\_t}\ getEntityCount()\ \textcolor{keyword}{const};}
+\DoxyCodeLine{00049\ }
+\DoxyCodeLine{00050\ \textcolor{keyword}{private}:}
+\DoxyCodeLine{00051\ \ \ \ \ \mbox{\hyperlink{classRegistry}{Registry}}\ \_registry;}
+\DoxyCodeLine{00052\ \ \ \ \ }
+\DoxyCodeLine{00053\ \ \ \ \ \textcolor{keywordtype}{void}\ registerAllComponents();}
+\DoxyCodeLine{00054\ \};}
+
+\end{DoxyCode}

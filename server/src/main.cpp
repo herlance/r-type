@@ -2,7 +2,14 @@
 ** EPITECH PROJECT, 2025
 ** G-CPP-500-COT-5-1-rtype-4
 ** File description:
-** main.cpp
+** main.cpp - R-Type Server Entry Point and Main Game Loop
+**
+** This file contains the main server application that orchestrates:
+** - Hub server for matchmaking and player management
+** - Game server for UDP network communication
+** - Game state management and logic processing
+** - Client connection/disconnection handling
+** - Real-time game loop with fixed timestep updates
 */
 #include "../include/Error.hpp"
 #include "../include/GameState.hpp"
@@ -31,9 +38,11 @@ int main(int ac, char** av) {
         throw Error("Invalid port number");
     }
     std::signal(SIGPIPE, SIG_IGN);
+        // Start the hub that tracks rooms and players
         rtype::hub::HubServer hub(HUB_DEFAULT_PORT);
         hub.start();
 
+        // Create the UDP game server
         Server gameServer(std::atoi(av[1]));
 
         GameState gameState;
@@ -125,7 +134,7 @@ int main(int ac, char** av) {
         const int snapshotIntervalTicks = 3; // ~20 Hz
 
         std::thread netThread([&]() {
-            // Garde la réception UDP dans son thread comme avant
+            // Run the UDP loop in its own thread
             gameServer.run();
         });
 
@@ -141,10 +150,12 @@ int main(int ac, char** av) {
                     accum -= tickDt;
                     continue;
                 }
+                // Advance the game simulation
                 gameState.update(tickDt);
                 accum -= tickDt;
                 if ((++snapshotCounter % snapshotIntervalTicks) == 0) {
                     if (gameState.hasClients()) {
+                        // Send the latest snapshot
                         gameState.broadcastSnapshot();
                     }
                 }

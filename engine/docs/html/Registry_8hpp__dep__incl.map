@@ -1,0 +1,29 @@
+<map id="include/engine/Registry.hpp" name="include/engine/Registry.hpp">
+<area shape="rect" id="Node000001" title="Core registry for the Entity Component System (ECS) architecture." alt="" coords="1472,5,1668,35"/>
+<area shape="rect" id="Node000002" href="$GameEngine_8hpp_source.html" title=" " alt="" coords="5,92,183,122"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="1456,27,810,46,454,63,306,74,194,86,148,95,147,89,194,80,306,69,453,58,809,41,1456,21"/>
+<area shape="rect" id="Node000003" href="$AISystem_8hpp_source.html" title=" " alt="" coords="206,92,419,122"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="1456,25,1262,29,1007,39,720,57,432,86,378,94,377,89,431,80,720,52,1007,34,1262,24,1456,20"/>
+<area shape="rect" id="Node000004" href="$CleanupSystem_8hpp_source.html" title=" " alt="" coords="443,92,692,122"/>
+<area shape="poly" id="edge3_Node000001_Node000004" title=" " alt="" coords="1457,29,1119,48,911,64,704,86,643,95,643,89,703,80,911,59,1118,43,1456,23"/>
+<area shape="rect" id="Node000005" href="$CollisionSystem_8hpp_source.html" title=" " alt="" coords="716,83,891,132"/>
+<area shape="poly" id="edge4_Node000001_Node000005" title=" " alt="" coords="1456,30,1202,49,1053,65,904,86,892,88,891,82,903,80,1052,60,1202,44,1456,25"/>
+<area shape="rect" id="Node000006" href="$DamageSystem_8hpp_source.html" title=" " alt="" coords="916,92,1166,122"/>
+<area shape="poly" id="edge5_Node000001_Node000006" title=" " alt="" coords="1464,41,1178,86,1125,95,1124,89,1178,80,1463,35"/>
+<area shape="rect" id="Node000007" href="$HealthSystem_8hpp_source.html" title=" " alt="" coords="1190,92,1430,122"/>
+<area shape="poly" id="edge6_Node000001_Node000007" title=" " alt="" coords="1513,43,1354,94,1352,89,1511,38"/>
+<area shape="rect" id="Node000008" href="$InputSystem_8hpp_source.html" title=" " alt="" coords="1454,92,1686,122"/>
+<area shape="poly" id="edge7_Node000001_Node000008" title=" " alt="" coords="1573,51,1573,92,1567,92,1567,51"/>
+<area shape="rect" id="Node000009" href="$NetworkSystem_8hpp_source.html" title=" " alt="" coords="1710,92,1963,122"/>
+<area shape="poly" id="edge8_Node000001_Node000009" title=" " alt="" coords="1630,38,1793,89,1792,94,1628,43"/>
+<area shape="rect" id="Node000010" href="$PhysicsSystem_8hpp_source.html" title=" " alt="" coords="1988,92,2230,122"/>
+<area shape="poly" id="edge9_Node000001_Node000010" title=" " alt="" coords="1682,35,1976,80,2029,89,2028,95,1975,86,1681,40"/>
+<area shape="rect" id="Node000011" href="$ScoreSystem_8hpp_source.html" title=" " alt="" coords="2254,92,2486,122"/>
+<area shape="poly" id="edge10_Node000001_Node000011" title=" " alt="" coords="1684,26,1940,47,2242,80,2298,89,2297,95,2242,86,1940,52,1684,32"/>
+<area shape="rect" id="Node000012" href="$SoundSystem_8hpp_source.html" title=" " alt="" coords="2510,92,2747,122"/>
+<area shape="poly" id="edge11_Node000001_Node000012" title=" " alt="" coords="1684,22,2047,41,2272,57,2498,80,2557,89,2556,95,2498,86,2272,63,2047,46,1683,28"/>
+<area shape="rect" id="Node000013" href="$TimerSystem_8hpp_source.html" title=" " alt="" coords="2772,92,3006,122"/>
+<area shape="poly" id="edge12_Node000001_Node000013" title=" " alt="" coords="1684,20,1886,24,2153,35,2455,52,2760,80,2819,89,2818,95,2759,86,2455,58,2153,40,1886,30,1683,25"/>
+<area shape="rect" id="Node000014" href="$WeaponSystem_8hpp_source.html" title=" " alt="" coords="3029,92,3279,122"/>
+<area shape="poly" id="edge13_Node000001_Node000014" title=" " alt="" coords="1684,19,1926,22,2257,30,2635,49,2829,63,3018,80,3081,89,3080,94,3018,86,2828,68,2635,54,2257,36,1926,27,1684,24"/>
+</map>

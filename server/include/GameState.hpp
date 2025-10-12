@@ -43,166 +43,348 @@
 // Forward déjà couverts par les includes ci-dessus
 class Server; // forward declaration du serveur UDP
 
-// Input types enumeration
-// Defines all possible player inputs for game controls
+/** 
+ * @enum InputType
+ * @brief Enumeration of all possible player input actions
+ * 
+ * Defines the complete set of player controls for the R-Type game.
+ * Each input type corresponds to a specific player action and has
+ * a unique hexadecimal value for network protocol compatibility.
+ * 
+ * The values are designed to match the network protocol specification
+ * and ensure consistent input handling between client and server.
+ */
 enum class InputType {
-    LEFT = 0x03,    // Move player left
-    RIGHT = 0x04,   // Move player right
-    SHOOT = 0x05,   // Fire bullet
-    UP = 0x06,      // Move player up
-    DOWN = 0x07     // Move player down
+    LEFT = 0x03,    ///< Move player ship left on the screen
+    RIGHT = 0x04,   ///< Move player ship right on the screen  
+    SHOOT = 0x05,   ///< Fire a projectile/bullet
+    UP = 0x06,      ///< Move player ship up on the screen
+    DOWN = 0x07     ///< Move player ship down on the screen
 };
 
-// Simple structure for a player entity
-// Contains all player-related data: position, health, score, and network info
+/**
+ * @struct Player
+ * @brief Represents a player entity in the R-Type game
+ * 
+ * Contains all essential player data including position, health, scoring,
+ * and network synchronization information. Each player corresponds to
+ * a connected network client.
+ */
 struct Player {
-    int id;                                         // Unique player identifier
-    int clientId;                                   // Network client identifier
-    float x, y;                                     // Player position on screen
-    int lives;                                      // Number of lives remaining
-    int score;                                      // Current player score
-    std::chrono::steady_clock::time_point lastShot; // Timestamp of last shot fired
-    bool active;                                    // Whether player is active in game
+    int id;                                         ///< Unique player identifier (game-wide)
+    int clientId;                                   ///< Network client identifier for communication
+    float x, y;                                     ///< Player position coordinates on screen
+    int lives;                                      ///< Number of lives remaining (game over at 0)
+    int score;                                      ///< Current accumulated score points
+    std::chrono::steady_clock::time_point lastShot; ///< Timestamp of last shot (for cooldown)
+    bool active;                                    ///< Whether player is active in current game
 };
 
-// Simple structure for an enemy entity
-// Contains enemy movement, health, and state information
+/**
+ * @struct Enemy
+ * @brief Represents an enemy entity controlled by the game logic
+ * 
+ * Holds all mutable attributes required to update and render enemies,
+ * including position, movement speed, health, and active state flags.
+ */
 struct Enemy {
-    int id;         // Unique enemy identifier
-    float x, y;     // Enemy position on screen
-    float speed;    // Movement speed (pixels per second)
-    int health;     // Current health points
-    bool active;    // Whether enemy is active in game
+    int id;         ///< Unique enemy identifier (assigned sequentially)
+    float x, y;     ///< Current enemy position in world coordinates
+    float speed;    ///< Horizontal movement speed in pixels per second
+    int health;     ///< Remaining health points before destruction
+    bool active;    ///< Indicates whether the enemy is alive/active
 };
 
-// Simple structure for a bullet/projectile
-// Contains bullet physics, damage, and lifetime information
+/**
+ * @struct Bullet
+ * @brief Represents a projectile fired by players or enemies
+ * 
+ * Contains the minimal data required to update projectile movement,
+ * lifetime, and damage resolution when colliding with other entities.
+ */
 struct Bullet {
-    int id;         // Unique bullet identifier
-    float x, y;     // Bullet position on screen
-    float speed;    // Movement speed (pixels per second)
-    int damage;     // Damage dealt to enemies
-    float lifetime; // Time remaining before bullet expires
-    bool active;    // Whether bullet is active in game
+    int id;         ///< Unique projectile identifier
+    float x, y;     ///< Current projectile position
+    float speed;    ///< Travel speed in pixels per second (positive to the right)
+    int damage;     ///< Damage value applied on collision
+    float lifetime; ///< Remaining lifetime (seconds) before auto-despawn
+    bool active;    ///< Whether the projectile is currently active/visible
 };
 
-// Simple structure for a bonus/power-up
-// Contains bonus type and position information
+/**
+ * @struct Bonus
+ * @brief Represents a collectible power-up or bonus item
+ * 
+ * Tracks the bonus type and position so it can be rendered and
+ * collected by players to trigger gameplay effects.
+ */
 struct Bonus {
-    int id;         // Unique bonus identifier
-    float x, y;     // Bonus position on screen
-    int type;       // Bonus type: 0 = extra life, 1 = weapon upgrade
-    bool active;    // Whether bonus is active in game
+    int id;         ///< Unique identifier for the bonus object
+    float x, y;     ///< Spawn position of the bonus
+    int type;       ///< Bonus type (0 = extra life, 1 = weapon upgrade)
+    bool active;    ///< Indicates whether the bonus is currently available
 };
 
-// Structure for collision detection
-// Represents a collision between two entities with overlap information
+/**
+ * @struct CollisionPair
+ * @brief Describes a collision event between two entities
+ * 
+ * Stores the identifiers of the colliding entities along with
+ * overlap distances along each axis for collision resolution.
+ */
 struct CollisionPair {
-    int entityA, entityB;    // IDs of the two colliding entities
-    float overlapX, overlapY; // Overlap distance between entities
+    int entityA, entityB;    ///< Identifiers of the colliding entities
+    float overlapX, overlapY; ///< Overlap distances along X/Y axes
 };
 
 // Reuse the network serialization snapshot structure to avoid duplicate definitions
 #include "../../engine/include/network/serialisation.hpp"
 
-// Structure for complete game state snapshot
-// Contains all game data to be sent to clients for synchronization
+/**
+ * @struct GameSnapshot
+ * @brief Complete snapshot of the current game state for networking
+ * 
+ * Aggregates all data sent to clients during synchronization frames,
+ * including entities, score tracking, lives, and global game status.
+ */
 struct GameSnapshot {
-    std::vector<EntitySnapshot> entities;           // All active entities in game
-    std::unordered_map<int, int> playerScores;      // Player scores by client ID
-    std::unordered_map<int, int> playerLives;       // Player lives by client ID
-    int gameState;                                  // Game state: 0=running, 1=game_over, 2=victory
-    float gameTime;                                 // Total elapsed game time
+    std::vector<EntitySnapshot> entities;           ///< Serialized ECS/entity data for rendering
+    std::unordered_map<int, int> playerScores;      ///< Score per client ID for UI updates
+    std::unordered_map<int, int> playerLives;       ///< Lives per client ID to display HUD info
+    int gameState;                                  ///< Global state (0=running,1=game over,2=victory)
+    float gameTime;                                 ///< Accumulated simulation time in seconds
 };
 
-// Main GameState class - manages all game logic
-// This class implements a simple, direct approach to game state management
-// without complex ECS architecture, focusing on core game mechanics
+/**
+ * @class GameState
+ * @brief Central game logic manager for the R-Type server
+ * 
+ * Coordinates all gameplay systems including entity management, scoring,
+ * collision handling, and network snapshot generation. Designed to run on
+ * the authoritative server to ensure consistent multiplayer state.
+ */
 class GameState {
 public:
-    // Constructor - initializes game state with default values
+    /**
+     * @brief Construct a new GameState instance
+     * 
+     * Initializes internal containers and prepares the game state manager.
+     */
     GameState();
 
-    // Destructor - cleans up resources (automatic cleanup)
+    /**
+     * @brief Destroy the GameState object
+     * 
+     * Performs automatic cleanup of owned resources.
+     */
     ~GameState();
 
-    // Initialization and main game loop
-    // Sets up initial game state and spawns test entities
+    /**
+     * @brief Initialize game state to a clean default configuration
+     * 
+     * Clears existing entities, resets counters, and prepares ECS bindings.
+     * Should be called before running the main server loop or after all players
+     * disconnect to reset the game session.
+     */
     void init();
 
-    // Main update function called every frame
-    // Updates all entities, handles collisions, and manages game state
+    /**
+     * @brief Advance game simulation by a delta time step
+     * 
+     * Updates ECS, synchronizes entity representations, and runs periodic ticks
+     * when active players are present.
+     * 
+     * @param deltaTime Time (seconds) elapsed since last update
+     */
     void update(float deltaTime);
 
-    // Fixed tick function called at regular intervals (60 times per second)
-    // Used for periodic game logic like spawning entities
+    /**
+     * @brief Execute fixed timestep logic (e.g., spawning, difficulty scaling)
+     *
+     * Called internally at a fixed rate to perform deterministic game logic.
+     */
     void tick();
 
-    // Player management functions
-    // Creates a new player entity for a network client
+    /**
+     * @brief Create and register a new player for a network client
+     * 
+     * @param clientId Identifier associated with the network client
+     * @return int Game-specific player ID
+     */
     int createPlayer(int clientId);
 
-    // Removes a player from the game
+    /**
+     * @brief Remove a player and associated entities from the game
+     *
+     * Cleans up the player's ECS entity, score, and lives tracking. Safe to call
+     * multiple times; no-op if the player is already removed.
+     *
+     * @param clientId Network client identifier linked to the player
+     */
     void removePlayer(int clientId);
 
-    // Gets a player by client ID (returns nullptr if not found)
+    /**
+     * @brief Retrieve player object by client identifier
+     *
+     * @param clientId Network client identifier to search for
+     * @return Player* Pointer to player data, or nullptr if not found
+     */
     Player* getPlayer(int clientId);
 
-    // Getters for accessing player collections
+    /**
+     * @brief Access the immutable list of players
+     *
+     * @return const std::vector<Player>& Reference to internal player list
+     */
     const std::vector<Player>& getPlayers() const { return players; }
 
-    // Input processing
-    // Handles player input from network clients
+    /**
+     * @brief Process input command from a specific player
+     *
+     * Applies movement or firing commands based on the input type while enforcing
+     * cooldowns and screen bounds.
+     *
+     * @param clientId Network client identifier issuing the command
+     * @param input Parsed input message
+     */
     void processInput(int clientId, InputType input);
 
-    // Game logic functions
-    // Spawns new enemies at specified position
+    /**
+     * @brief Spawn a new enemy at the desired position
+     *
+     * @param x Horizontal spawn coordinate
+     * @param y Vertical spawn coordinate
+     */
     void spawnEnemy(float x, float y);
 
-    // Spawns new bullets with specified parameters
+    /**
+     * @brief Spawn a projectile with given parameters
+     *
+     * @param x Starting X coordinate
+     * @param y Starting Y coordinate
+     * @param speed Horizontal velocity (pixels/sec)
+     * @param damage Damage applied on impact
+     */
     void spawnBullet(float x, float y, float speed, int damage);
 
-    // Spawns new bonuses at specified position
+    /**
+     * @brief Spawn a collectible bonus item
+     *
+     * @param x Spawn coordinate X
+     * @param y Spawn coordinate Y
+     * @param type Bonus type identifier
+     */
     void spawnBonus(float x, float y, int type);
 
-    // (ECS) Les collisions sont gérées par les systèmes ECS (Collision/Health/etc.)
+    // Collisions are handled by dedicated ECS systems (Collision/Health/etc.)
 
-    // Score and lives management
-    // Adds points to a player's score
+    /**
+     * @brief Award score points to a player
+     *
+     * @param clientId Target player identifier
+     * @param points Amount of points to add
+     */
     void addScore(int clientId, int points);
 
-    // Gets current score for a player
+    /**
+     * @brief Retrieve current score for a player
+     *
+     * @param clientId Target player identifier
+     * @return int Score value, 0 if player not tracked
+     */
     int getScore(int clientId) const;
 
-    // Decreases a player's life count
+    /**
+     * @brief Reduce player's remaining lives and handle game-over state
+     *
+     * @param clientId Target player identifier
+     */
     void decreaseLife(int clientId);
 
-    // Gets current number of lives for a player
+    /**
+     * @brief Query lives remaining for a player
+     *
+     * @param clientId Target player identifier
+     * @return int Number of lives left (0 if player not tracked)
+     */
     int getLives(int clientId) const;
 
+    /**
+     * @brief Build a full snapshot representing current game state
+     *
+     * @return GameSnapshot Serializable snapshot data for network transmission
+     */
     GameSnapshot buildSnapshot() const;
 
-    // Game state queries
+    /**
+     * @brief Check if the game has reached a game-over condition
+     *
+     * @return true if game state == 1 (game over)
+     * @return false otherwise
+     */
     bool isGameOver() const;
 
-    // Checks if game is won (all enemies defeated)
+    /**
+     * @brief Check if the victory condition has been met
+     *
+     * @return true if game state == 2 (victory)
+     * @return false otherwise
+     */
     bool isVictory() const;
 
-    void applyBonus(int playerId, int bonusType);    // Applies bonus effect to player
+    /**
+     * @brief Apply a bonus effect to a player
+     *
+     * @param playerId Player to receive the bonus
+     * @param bonusType Type of bonus collected
+     */
+    void applyBonus(int playerId, int bonusType);
 
-    // Réseau: configuration et enregistrement des clients
-    void setNetworkServer(Server* server);           // Injecte le serveur réseau pour les envois
-    void registerClient(const sockaddr_in& addr, socklen_t addrLen); // Mémorise un client pour diffusion
+    /**
+     * @brief Inject the UDP server used for snapshot transmissions
+     *
+     * @param server Non-owning pointer to the network server instance
+     */
+    void setNetworkServer(Server* server);
+
+    /**
+     * @brief Register a client endpoint to receive periodic snapshots
+     *
+     * @param addr Client socket address
+     * @param addrLen Length of socket address structure
+     */
+    void registerClient(const sockaddr_in& addr, socklen_t addrLen);
+
+    /**
+     * @brief Remove all registered snapshot recipients
+     */
     void clearClients();
-    // Retire un client spécifique (par endpoint) de la liste d'abonnés aux snapshots
+
+    /**
+     * @brief Remove a specific client endpoint from the broadcast list
+     *
+     * @param addr Client socket address
+     * @param addrLen Length of socket address structure
+     */
     void removeClient(const sockaddr_in& addr, socklen_t addrLen);
-    // Diffuse immédiatement un snapshot aux clients enregistrés
+
+    /**
+     * @brief Broadcast a snapshot immediately to all registered clients
+     */
     void broadcastSnapshot();
 
-    // Indique s'il y a des clients enregistrés pour recevoir des snapshots
+    /**
+     * @brief Determine if at least one snapshot client is registered
+     *
+     * @return true When `_clients` vector is non-empty
+     */
     bool hasClients() const { return !_clients.empty(); }
 
-    // Indique s'il y a au moins un joueur actif
+    /**
+     * @brief Determine if there is at least one active player
+     *
+     * @return true If any player in `players` has `active == true`
+     */
     bool hasActivePlayers() const {
         for (const auto& p : players) {
             if (p.active) return true;
@@ -211,57 +393,102 @@ public:
     }
 
 private:
-    // Network synchronization
+    /**
+     * @brief Send serialized snapshots to all registered clients
+     */
     void sendSnapshotToClients();
 
-    // ECS helpers
+    /**
+     * @brief Initialize ECS systems and ensure engine readiness
+     */
     void setupEngineSystems();
+
+    /**
+     * @brief Synchronize player data from ECS back to legacy structures
+     */
     void syncPlayersFromECS();
+
+    /**
+     * @brief Synchronize enemy data from ECS back to legacy structures
+     */
     void syncEnemiesFromECS();
+
+    /**
+     * @brief Synchronize projectile data from ECS back to legacy structures
+     */
     void syncProjectilesFromECS();
+
+    /**
+     * @brief Remove stale entity mappings when ECS entities are destroyed
+     */
     void pruneEntityMaps();
 
-    // ECS engine and mappings
-    std::unique_ptr<GameEngine> _engine;
-    bool _engineInitialized {false};
-    std::unordered_map<int, Entity> _playerEntities;
-    std::unordered_map<int, Entity> _enemyEntities;
-    std::unordered_map<int, Entity> _projectileEntities;
-    std::unordered_map<int, Entity> _bonusEntities;
+    /** @name ECS engine and entity mappings */
+    ///@{
+    std::unique_ptr<GameEngine> _engine;                ///< Owning ECS game engine instance
+    bool _engineInitialized {false};                    ///< Tracks ECS initialization state
+    std::unordered_map<int, Entity> _playerEntities;    ///< Mapping from player IDs to ECS entities
+    std::unordered_map<int, Entity> _enemyEntities;     ///< Mapping from enemy IDs to ECS entities
+    std::unordered_map<int, Entity> _projectileEntities;///< Mapping from bullet IDs to ECS entities
+    std::unordered_map<int, Entity> _bonusEntities;     ///< Mapping from bonus IDs to ECS entities
+    ///@}
 
-    // Legacy data structures (maintained during ECS migration)
-    std::vector<Player> players;
-    std::vector<Enemy> enemies;
-    std::vector<Bullet> bullets;
-    std::vector<Bonus> bonuses;
+    /** @name Legacy collections maintained during ECS migration */
+    ///@{
+    std::vector<Player> players;    ///< Legacy player storage (pending ECS migration)
+    std::vector<Enemy> enemies;     ///< Legacy enemy storage
+    std::vector<Bullet> bullets;    ///< Legacy projectile storage
+    std::vector<Bonus> bonuses;     ///< Legacy bonus storage
+    ///@}
 
-    std::unordered_map<int, int> _scores;
-    std::unordered_map<int, int> _lives;
+    std::unordered_map<int, int> _scores; ///< Score per player ID
+    std::unordered_map<int, int> _lives;  ///< Lives per player ID
 
-    int nextPlayerId;
-    int nextEnemyId;
-    int nextBulletId;
-    int nextBonusId;
+    int nextPlayerId; ///< Next unique player identifier to assign
+    int nextEnemyId;  ///< Next unique enemy identifier to assign
+    int nextBulletId; ///< Next unique bullet identifier to assign
+    int nextBonusId;  ///< Next unique bonus identifier to assign
 
-    float gameTime;
-    float _uptime;
-    std::chrono::steady_clock::time_point lastTick;
-    int gameState;
+    float gameTime;   ///< Accumulated game time in seconds
+    float _uptime;    ///< Server uptime tracking (seconds)
+    std::chrono::steady_clock::time_point lastTick; ///< Timestamp of last fixed tick
+    int gameState;    ///< Current global game state flag
 
-    // Réseau
+    /** @name Networking state */
+    ///@{
     struct ClientEndpoint {
-        sockaddr_in addr;
-        socklen_t addrLen;
-        std::chrono::steady_clock::time_point lastSeen;
+        sockaddr_in addr;                               ///< Client socket address
+        socklen_t addrLen;                              ///< Size of socket address
+        std::chrono::steady_clock::time_point lastSeen; ///< Last activity timestamp
     };
-    std::vector<ClientEndpoint> _clients;
-    Server* _netServer {nullptr}; // non-owning
-    // Callback déclenché lorsqu'un client est retiré (prune ou disconnect)
-    std::function<void(const sockaddr_in&)> _onClientRemoved;
+    std::vector<ClientEndpoint> _clients; ///< Registered snapshot recipients
+    Server* _netServer {nullptr};          ///< Non-owning pointer to UDP server
+    std::function<void(const sockaddr_in&)> _onClientRemoved; ///< Callback on endpoint removal
+
+    /**
+     * @brief Remove endpoints that have been inactive beyond the timeout
+     *
+     * @param maxIdleSeconds Inactivity threshold before pruning
+     */
     void pruneInactiveClients(float maxIdleSeconds = 5.0f);
+    ///@}
 public:
-    // Marque un client comme actif récemment (mise à jour lastSeen)
+    /**
+     * @brief Mark a client endpoint as recently active
+     *
+     * Updates the `lastSeen` timestamp used by the inactivity pruning logic.
+     *
+     * @param addr Client socket address to refresh
+     */
     void touchClient(const sockaddr_in& addr);
-    // Permet à l'appelant d'être notifié lorsqu'un client est retiré
+
+    /**
+     * @brief Register a callback invoked when a client endpoint is removed
+     *
+     * The callback receives the socket address of the removed client and can
+     * be used to trigger cleanup (e.g., removing associated players).
+     *
+     * @param cb Callable executed upon client removal
+     */
     void setOnClientRemoved(std::function<void(const sockaddr_in&)> cb) { _onClientRemoved = std::move(cb); }
 };

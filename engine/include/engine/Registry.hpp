@@ -1,3 +1,10 @@
+/**
+ * @file Registry.hpp
+ * @brief Core registry for the Entity Component System (ECS) architecture
+ * @author R-Type Team
+ * @version 1.0
+ */
+
 #pragma once
 #include "Entity.hpp"
 #include "System.hpp"
@@ -9,20 +16,68 @@
 #include <any>
 #include <functional>
 
+/**
+ * @class Registry
+ * @brief Central registry managing entities, components and systems in the ECS architecture
+ * 
+ * The Registry is the heart of the ECS system. It manages:
+ * - Entity creation and destruction
+ * - Component registration and management
+ * - System registration and updates
+ * 
+ * @par Example usage:
+ * @code
+ * Registry registry;
+ * registry.registerComponent<PositionComponent>();
+ * Entity entity = registry.spawnEntity();
+ * registry.addComponent(entity, std::make_shared<PositionComponent>(10, 20));
+ * @endcode
+ */
 class Registry {
 public:
+    /**
+     * @brief Construct a new Registry object
+     */
     Registry();
+    
+    /**
+     * @brief Destroy the Registry object
+     */
     ~Registry() = default;
     
     // === Gestion des entités ===
+    
+    /**
+     * @brief Create a new entity
+     * @return Entity The newly created entity identifier
+     */
     Entity spawnEntity();
+    
+    /**
+     * @brief Destroy an entity and remove all its components
+     * @param entity The entity to destroy
+     */
     void killEntity(Entity entity);
+    
+    /**
+     * @brief Get all alive entities
+     * @return const std::vector<Entity>& Reference to the vector of alive entities
+     */
     const std::vector<Entity>& getAliveEntities() const;
+    
+    /**
+     * @brief Get the total number of entities
+     * @return size_t The entity count
+     */
     size_t getEntityCount() const;
     
     // === Gestion des composants ===
     
-    // Enregistrer un type de composant (template dans .hpp)
+    /**
+     * @brief Register a component type with the registry
+     * @tparam T The component type to register
+     * @note Must be called before using components of type T
+     */
     template <typename T>
     void registerComponent() {
         std::type_index typeIndex(typeid(T));

@@ -9,10 +9,12 @@
 namespace rtype::hub {
 
 namespace {
-// Generates simple incremental identifiers for new rooms.
+/**
+ * @brief Generate unique room identifiers in a thread-safe manner.
+ */
 std::string generateRoomId()
 {
-    static std::atomic_uint counter {1}; // `std::atomic_uint` guarantees thread-safe increment across threads.
+    static std::atomic_uint counter {1};
     return "ROOM-" + std::to_string(counter.fetch_add(1));
 }
 } // namespace
@@ -20,7 +22,7 @@ std::string generateRoomId()
 HubServer::HubServer(std::uint16_t port)
     : _port(port)
 {
-    // All heavy initialisation is deferred until start().
+    // Heavy initialisation work is deferred until start() is invoked.
 }
 
 HubServer::~HubServer()
@@ -47,7 +49,7 @@ void HubServer::stop()
     }
     _running = false;
     if (_worker.joinable()) {
-        // Ensure the background thread terminates before returning.
+        // Wait for the background thread to terminate cleanly.
         _worker.join();
     }
     std::cout << "[Hub] Hub server stopped" << std::endl;
@@ -67,7 +69,6 @@ std::vector<RoomInfo> HubServer::listRooms() const
 
 std::optional<RoomInfo> HubServer::findRoom(const std::string& roomId) const
 {
-    // Look up a single room; returns std::nullopt if not found.
     std::scoped_lock lock(_stateMutex);
     auto it = _rooms.find(roomId);
     if (it == _rooms.end()) {
@@ -78,7 +79,6 @@ std::optional<RoomInfo> HubServer::findRoom(const std::string& roomId) const
 
 std::string HubServer::createRoom(std::string host, std::uint16_t port, std::size_t maxPlayers)
 {
-    // Register a new room entry so that clients can be redirected to it.
     std::scoped_lock lock(_stateMutex);
     RoomInfo room;
     room.roomId = generateRoomId();
@@ -94,7 +94,6 @@ std::string HubServer::createRoom(std::string host, std::uint16_t port, std::siz
 
 bool HubServer::assignPlayerToRoom(const std::string& playerId, const std::string& roomId)
 {
-    // Attach a player session to a room if capacity allows.
     std::scoped_lock lock(_stateMutex);
     auto roomIt = _rooms.find(roomId);
     if (roomIt == _rooms.end()) {
@@ -118,7 +117,6 @@ bool HubServer::assignPlayerToRoom(const std::string& playerId, const std::strin
 
 void HubServer::unregisterRoom(const std::string& roomId)
 {
-    // Remove room metadata and detach any players that referenced it.
     std::scoped_lock lock(_stateMutex);
     _rooms.erase(roomId);
     for (auto& [_, player] : _players) {
@@ -131,7 +129,6 @@ void HubServer::unregisterRoom(const std::string& roomId)
 
 void HubServer::upsertPlayer(PlayerSession session)
 {
-    // Insert or refresh a player session, updating their last activity time.
     std::scoped_lock lock(_stateMutex);
     session.lastSeen = std::chrono::steady_clock::now();
     _players[session.playerId] = std::move(session);
@@ -139,7 +136,6 @@ void HubServer::upsertPlayer(PlayerSession session)
 
 void HubServer::removePlayer(const std::string& playerId)
 {
-    // Completely remove a player session and update any room roster that includes them.
     std::scoped_lock lock(_stateMutex);
     if (auto it = _players.find(playerId); it != _players.end()) {
         if (!it->second.assignedRoomId.empty()) {
