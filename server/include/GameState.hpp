@@ -302,9 +302,9 @@ public:
     void addScoreToActivePlayer(int points);
 
     /**
-     * @brief Decrease life for all active players
+     * @brief Synchronize legacy lives with ECS HealthComponent values
      */
-    void decreaseLifeForActivePlayer();
+    void syncPlayerLivesWithHealthComponent();
 
     /**
      * @brief Reduce player's remaining lives and handle game-over state
