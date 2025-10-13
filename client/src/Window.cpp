@@ -10,7 +10,9 @@
 #include <iostream>
 
 Window::Window(unsigned int width, unsigned int height, const std::string& title)
-    : window(sf::VideoMode(sf::Vector2u(width, height)), title){}
+    : window(sf::VideoMode(width, height), title)
+{
+}
 
 Window::~Window(){}
 
@@ -21,18 +23,17 @@ bool Window::isOpen() const
 
 void Window::pollEvents()
 {
-    // SFML 3 uses optional<Event> for pollEvent
-    while (true) {
-        auto opt = window.pollEvent();
-        if (!opt.has_value()) break;
-        const sf::Event &event = *opt;
-        if (std::holds_alternative<sf::WindowEvent>(event.m_event)) {
-            const sf::WindowEvent &we = std::get<sf::WindowEvent>(event.m_event);
-            if (we.type == sf::WindowEventType::Closed) window.close();
+    sf::Event event;
+    while (window.pollEvent(event))
+    {
+        if (event.type == sf::Event::Closed) {
+            window.close();
         }
-        if (std::holds_alternative<sf::KeyEvent>(event.m_event)) {
-            const sf::KeyEvent &ke = std::get<sf::KeyEvent>(event.m_event);
-            if (ke.code == sf::Keyboard::Key::Escape) window.close();
+        
+        if (event.type == sf::Event::KeyPressed) {
+            if (event.key.code == sf::Keyboard::Escape) {
+                window.close();
+            }
         }
     }
 }
