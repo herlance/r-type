@@ -32,13 +32,12 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
     unsigned short localPort = socket.getLocalPort();
     std::cout << "Client UDP bound to local port: " << localPort << std::endl;
     socket.setBlocking(false);
-    // Send a HELLO from this UDP socket so server will send snapshots to this port
     {
-        uint8_t hello = static_cast<uint8_t>(0x01); // MessageType::HELLO
+        uint8_t hello = static_cast<uint8_t>(0x01);
         if (socket.send(&hello, sizeof(hello), serverIp, serverPort) != sf::Socket::Done) {
             std::cerr << "Warning: failed to send HELLO from GuiApp socket" << std::endl;
         } else {
-            std::cout << "HELLO envoyé depuis GuiApp (port " << localPort << ")" << std::endl;
+            std::cout << "HELLO " << localPort << std::endl;
         }
     }
     
@@ -57,22 +56,19 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
         debugText.setFillColor(sf::Color::White);
         debugText.setPosition(8.f, 8.f);
     }
-
-    // if (!audio.loadMusic("bgm", "ressources/sounds/sound.ogg")) {
-    //     std::cerr << "Erreur: impossible de charger ressources/sounds/sound.ogg" << std::endl;
-    // } else {
-    //     // audio.playMusic("bgm", true, 70.f);
-    // }
+    if (!audio.loadMusic("bgm", "ressources/sounds/sound.ogg")) {
+        std::cerr << "Erreur: impossible de charger ressources/sounds/sound.ogg" << std::endl;
+    } else {
+        audio.playMusic("bgm", true, 70.f);
+    }
 }
 
 GuiApp::~GuiApp()
 {
-    // Ensure run loop stops and audio is cleaned up
     running = false;
     try {
         audio.stopAllMusic();
     } catch (...) {
-        // best-effort cleanup
     }
 }
 
