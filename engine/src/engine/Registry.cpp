@@ -8,7 +8,7 @@
 #include "../../include/engine/Registry.hpp"
 #include <algorithm>
 
-Registry::Registry() : _nextEntityId(0) {
+Registry::Registry() : _nextEntityId(0), _missileFactory(nullptr) {
 }
 
 // === Gestion des entités ===
@@ -66,6 +66,16 @@ void Registry::updateSystems(float deltaTime) {
     }
 }
 
+void Registry::setMissileFactory(MissileFactory factory)
+{
+    _missileFactory = std::move(factory);
+}
+
+Registry::MissileFactory Registry::getMissileFactory() const
+{
+    return _missileFactory;
+}
+
 // === Utilitaires ===
 
 void Registry::clear() {
@@ -74,4 +84,5 @@ void Registry::clear() {
     _systems.clear();
     _eraseFunctions.clear();
     _nextEntityId = 0;
+    _missileFactory = nullptr;
 }

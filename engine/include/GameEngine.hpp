@@ -12,13 +12,13 @@
 // Forward declarations des composants
 class PositionComponent;
 class VelocityComponent;
-class TagComponent;
-class HealthComponent;
-class WeaponComponent;
-class SpriteComponent;
-class CollisionComponent;
-class DamageComponent;
-class AIComponent;
+struct TagComponent;
+struct HealthComponent;
+struct WeaponComponent;
+struct SpriteComponent;
+struct CollisionComponent;
+struct DamageComponent;
+struct AIComponent;
 
 class GameEngine {
 public:

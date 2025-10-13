@@ -28,7 +28,6 @@ public:
 
     void stopAllSounds();
     void stopAllMusic();
-    void setMasterVolume(float volumePercent);
     void setMute(bool mute);
 
     void update(); // nettoyage des sons terminés
@@ -38,7 +37,6 @@ private:
     std::vector<sf::Sound> activeSounds;
     std::unordered_map<std::string, std::unique_ptr<sf::Music>> musics;
 
-    float masterVolume;
     bool muted;
 };
 

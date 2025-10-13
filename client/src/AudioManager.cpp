@@ -8,7 +8,7 @@
 #include "../include/AudioManager.hpp"
 #include <iostream>
 
-AudioManager::AudioManager() : masterVolume(100.0f), muted(false) 
+AudioManager::AudioManager() : muted(false)
 {}
 
 AudioManager::~AudioManager() = default;
@@ -32,7 +32,7 @@ bool AudioManager::loadMusic(const std::string& id, const std::string& filepath)
         return false;
     }
     m->setLoop(true);
-    m->setVolume(masterVolume);
+
     musics[id] = std::move(m);
     return true;
 }
@@ -46,7 +46,7 @@ void AudioManager::playSound(const std::string& id, float volumePercent)
     }
     sf::Sound s;
     s.setBuffer(*it->second);
-    float vol = muted ? 0.f : (volumePercent * masterVolume / 100.f);
+    float vol = muted ? 0.f : volumePercent;
     s.setVolume(vol);
     s.play();
     activeSounds.push_back(std::move(s));
@@ -61,7 +61,7 @@ void AudioManager::playMusic(const std::string& id, bool loop, float volumePerce
     }
     auto &m = it->second;
     m->setLoop(loop);
-    float vol = muted ? 0.f : (volumePercent * masterVolume / 100.f);
+    float vol = muted ? 0.f : volumePercent;
     m->setVolume(vol);
     m->play();
 }
@@ -83,25 +83,19 @@ void AudioManager::stopAllMusic()
     for (auto &p : musics) p.second->stop();
 }
 
-void AudioManager::setMasterVolume(float volumePercent)
-{
-    masterVolume = volumePercent;
-    for (auto &p : musics) {
-        p.second->setVolume(masterVolume);
-    }
-}
-
 void AudioManager::setMute(bool mute) 
 {
     muted = mute;
+
     for (auto &p : musics) {
-        p.second->setVolume(mute ? 0.f : masterVolume);
+        if (p.second->getStatus() == sf::Music::Playing) {
+            p.second->setVolume(mute ? 0.f : p.second->getVolume());
+        }
     }
 }
 
 void AudioManager::update() 
 {
-    // Cleanup finished sounds
     activeSounds.erase(std::remove_if(activeSounds.begin(), activeSounds.end(), [](const sf::Sound &s){
         return s.getStatus() == sf::Sound::Stopped;
     }), activeSounds.end());

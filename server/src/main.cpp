@@ -24,6 +24,7 @@
 #include <csignal>
 #include <unordered_map>
 #include <string>
+#include <algorithm>
 
 static constexpr std::uint16_t HUB_DEFAULT_PORT = 4243;
 // static constexpr std::uint16_t GAME_DEFAULT_PORT = 12347;
@@ -50,18 +51,48 @@ int main(int ac, char** av) {
         gameState.setNetworkServer(&gameServer);
 
         // Association endpoint -> player info pour nettoyage correct à la déconnexion
-        struct ClientInfo { int clientId; std::string playerId; };
+        struct ClientInfo {
+            int clientId;
+            std::string playerId;
+            sockaddr_in addr;
+        };
         std::unordered_map<std::string, ClientInfo> endpointMap;
         auto endpointKey = [](const sockaddr_in& a) {
             return std::string(inet_ntoa(a.sin_addr)) + ":" + std::to_string(ntohs(a.sin_port));
         };
 
-        gameServer.setOnClientHello([&hub, &gameState, &gameServer, &endpointMap, &endpointKey](const sockaddr_in& addr, socklen_t addrLen) {
+    gameServer.setOnClientHello([&hub, &gameState, &endpointMap, &endpointKey](const sockaddr_in& addr, socklen_t addrLen) {
             (void)addrLen;
+            const auto key = endpointKey(addr);
+            if (endpointMap.find(key) != endpointMap.end()) {
+                std::cout << "[Server] HELLO ignored for already-registered client "
+                          << inet_ntoa(addr.sin_addr) << ":" << ntohs(addr.sin_port) << std::endl;
+                gameState.touchClient(addr);
+                gameState.registerClient(addr, addrLen);
+                return;
+            }
+
+            auto existingIt = std::find_if(endpointMap.begin(), endpointMap.end(), [&](const auto& entry) {
+                return entry.second.addr.sin_addr.s_addr == addr.sin_addr.s_addr;
+            });
+            if (existingIt != endpointMap.end()) {
+                std::cout << "[Server] HELLO port update for client " << existingIt->second.clientId
+                          << " (" << inet_ntoa(addr.sin_addr) << ":" << ntohs(existingIt->second.addr.sin_port)
+                          << " -> " << ntohs(addr.sin_port) << ")" << std::endl;
+                ClientInfo info = existingIt->second;
+                endpointMap.erase(existingIt);
+                info.addr = addr;
+                endpointMap[key] = info;
+                gameState.registerClient(addr, addrLen);
+                gameState.touchClient(addr);
+                return;
+            }
+
             std::cout << "[Server] New client from " << inet_ntoa(addr.sin_addr) << ":" << ntohs(addr.sin_port) << std::endl;
             static int fakeClientId = 1;
             int assignedClientId = fakeClientId++;
             gameState.createPlayer(assignedClientId);
+
 
             rtype::hub::PlayerSession session;
             session.playerId = std::to_string(assignedClientId);
@@ -73,7 +104,8 @@ int main(int ac, char** av) {
             gameState.touchClient(addr);
 
             // Mémoriser le mapping pour la déconnexion
-            endpointMap[endpointKey(addr)] = ClientInfo{assignedClientId, std::to_string(assignedClientId)};
+            ClientInfo info{assignedClientId, std::to_string(assignedClientId), addr};
+            endpointMap[key] = info;
         });
 
         auto cleanupEndpoint = [&](const sockaddr_in& addr) {

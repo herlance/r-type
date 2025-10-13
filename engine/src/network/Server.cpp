@@ -176,6 +176,7 @@ void Server::run() {
                      */
                     if (_onClientInput) {
                         try {
+                            std::cout << "INPUT reçu" << std::endl;
                             std::vector<uint8_t> payload(buffer, buffer + bytes_received);
                             InputMsg msg = Serializer::deserializeInput(payload);
                             _onClientInput(client_addr, addr_len, msg);
