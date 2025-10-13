@@ -197,7 +197,22 @@ void GuiApp::run()
             c.setPosition(pr.x + mapPos.x, pr.y + mapPos.y);
             window.Handle().draw(c);
         }
-
+        // Draw powerups
+        // for (const auto& pu : currentSnapshot.powerups) {
+        //     sf::ConvexShape sh;
+        //     sh.setPointCount(4);
+        //     float size = 8.f;
+        //     sh.setPoint(0, sf::Vector2f(0.f, -size));
+        //     sh.setPoint(1, sf::Vector2f(size, 0.f));
+        //     sh.setPoint(2, sf::Vector2f(0.f, size));
+        //     sh.setPoint(3, sf::Vector2f(-size, 0.f));
+        //     sh.setPosition(pu.x + mapPos.x, pu.y + mapPos.y);
+        //     sh.setFillColor(sf::Color::Cyan);
+            // printf("Powerup %d at (%.2f, %.2f)\n", pu.id, pu.x, pu.y);
+           // window.Handle().draw(sh);
+        //}
+        
+        // Afficher le score et les vies
         window.Handle().draw(scoreText);
         window.Handle().draw(livesText);
         }
