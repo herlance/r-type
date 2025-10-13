@@ -35,6 +35,8 @@
  */
 class Registry {
 public:
+    using MissileFactory = std::function<void(float, float, float, float, int)>;
+
     /**
      * @brief Construct a new Registry object
      */
@@ -149,7 +151,11 @@ public:
     void addSystem(std::shared_ptr<System> system);
     void removeSystem(std::shared_ptr<System> system);
     void updateSystems(float deltaTime);
-    
+
+    // === Spawning helpers ===
+    void setMissileFactory(MissileFactory factory);
+    MissileFactory getMissileFactory() const;
+
     // === Utilitaires ===
     void clear();
 
@@ -163,7 +169,9 @@ private:
     // Fonctions pour supprimer des composants
     std::unordered_map<std::type_index, 
                        std::function<void(Registry&, Entity)>> _eraseFunctions;
-    
+
     // Liste des systèmes
     std::vector<std::shared_ptr<System>> _systems;
+
+    MissileFactory _missileFactory;
 };  

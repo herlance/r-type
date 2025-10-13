@@ -34,6 +34,7 @@
 #include "../../engine/include/components/HealthComponent.hpp"
 #include "../../engine/include/components/TagComponent.hpp"
 #include "../../engine/include/components/DamageComponent.hpp"
+#include "../../engine/include/components/WeaponComponent.hpp"
 
 // Systèmes ECS
 #include "../../engine/include/systems/InputSystem.hpp"
@@ -98,7 +99,6 @@ void GameState::setupEngineSystems()
 {
     if (!_engineInitialized) {
         // Enregistrer les systèmes principaux côté serveur
-        _engine->addSystem(std::make_shared<InputSystem>());
         _engine->addSystem(std::make_shared<MovementSystem>());
         _engine->addSystem(std::make_shared<PhysicsSystem>());
         _engine->addSystem(std::make_shared<CollisionSystem>());
@@ -137,6 +137,7 @@ void GameState::syncPlayersFromECS()
             it->active = true;
         }
     }
+    printf("Sync Player position x = %f, y = %f\n", players[0].x, players[0].y);
 }
 
 
@@ -257,7 +258,21 @@ void GameState::init() {
     nextEnemyId = 1;                    // Reset enemy ID counter
     nextBulletId = 1;                   // Reset bullet ID counter
     nextBonusId = 1;                    // Reset bonus ID counter
-
+    _engine->getRegistry().setMissileFactory(
+        [this](float x, float y, float vx, float vy, int dmg) {
+            // Création ECS directe pour que Movement/Physics déplacent correctement le projectile
+            if (_engine) {
+                Entity ecsProjectile = _engine->createMissile(x, y, vx != 0.f ? vx : 500.f, vy);
+                int id = nextBulletId++;
+                _projectileEntities.insert_or_assign(id, ecsProjectile);
+                // Maintenir le cache legacy pour le snapshot actuel
+                Bullet b{}; b.id = id; b.x = x; b.y = y; b.speed = vx != 0.f ? vx : 500.f; b.damage = dmg; b.lifetime = 5.0f; b.active = true;
+                bullets.push_back(b);
+            } else {
+                // Fallback legacy si moteur indisponible
+                spawnBullet(x, y, vx != 0.f ? vx : 500.f, dmg);
+            }
+        });
     // Ne plus spawner automatiquement des entités au démarrage.
     // La boucle de tick s'activera quand un joueur sera présent.
     std::cout << "[GameState] Game initialized (no auto-spawn)" << std::endl;
@@ -470,14 +485,14 @@ void GameState::processInput(int clientId, InputType input) {
     float timeSinceLastShot = std::chrono::duration<float>(now - player->lastShot).count();
 
     // Process input based on type
+
     switch (input) {
         case InputType::LEFT:
-            // Move player left with fixed frame-rate independent speed
+        // Move player left with fixed frame-rate independent speed
             player->x -= PLAYER_SPEED * 0.016f; // 0.016f ≈ 1/60 for 60 FPS
             break;
 
         case InputType::RIGHT:
-            // Move player right with fixed frame-rate independent speed
             player->x += PLAYER_SPEED * 0.016f;
             break;
 
@@ -487,15 +502,29 @@ void GameState::processInput(int clientId, InputType input) {
             break;
 
         case InputType::DOWN:
-            // Move player down with fixed frame-rate independent speed
+                // Move player down with fixed frame-rate independent speed
             player->y += PLAYER_SPEED * 0.016f;
             break;
 
         case InputType::SHOOT:
             // Check if enough time has passed since last shot (cooldown)
             if (timeSinceLastShot >= SHOT_COOLDOWN) {
-                // Create new bullet at player's position
-                spawnBullet(player->x + 50, player->y + 20, BULLET_SPEED, 1);
+                if (_engine) {
+                    auto entityIt = _playerEntities.find(player->id);
+                    if (entityIt != _playerEntities.end()) {
+                        auto& reg = _engine->getRegistry();
+                        if (auto weapon = reg.getComponent<WeaponComponent>(entityIt->second)) {
+                            weapon->projectileSpeed = BULLET_SPEED;
+                            weapon->spawnOffsetX = 50.f;
+                            weapon->spawnOffsetY = 20.f;
+                            weapon->projectileDamage = 1;
+                            weapon->trigger = true;
+                        }
+                    }
+                } else {
+                    // Fallback legacy path if ECS is unavailable
+                    spawnBullet(player->x + 50, player->y + 20, BULLET_SPEED, 1);
+                }
 
                 // Update last shot timestamp
                 player->lastShot = now;
@@ -518,6 +547,17 @@ void GameState::processInput(int clientId, InputType input) {
     // Vertical boundary checking
     if (player->y < 0) player->y = 0;                           // Top boundary
     if (player->y > SCREEN_HEIGHT - 32) player->y = SCREEN_HEIGHT - 32; // Bottom boundary
+
+    if (_engine) {
+        auto entityIt = _playerEntities.find(player->id);
+        if (entityIt != _playerEntities.end()) {
+            auto& reg = _engine->getRegistry();
+            if (auto pos = reg.getComponent<PositionComponent>(entityIt->second)) {
+                pos->setX(player->x);
+                pos->setY(player->y);
+            }
+        }
+    }
 }
 
 // Spawn a new enemy at specified position
@@ -529,7 +569,7 @@ void GameState::spawnEnemy(float x, float y) {
     enemy.id = nextEnemyId++;           // Assign unique ID
     enemy.x = x;                        // Set spawn position X
     enemy.y = y;                        // Set spawn position Y
-    enemy.speed = 50.0f;                // Set movement speed (leftward)
+    enemy.speed = 20.0f;                // Set movement speed (leftward)
     enemy.health = 1;                   // Set initial health
     enemy.active = true;                // Mark as active
 
@@ -704,6 +744,7 @@ GameSnapshot GameState::buildSnapshot() const {
             snapshot.entities.push_back(entitySnap);
             snapshot.playerScores[player.clientId] = player.score;
             snapshot.playerLives[player.clientId] = player.lives;
+            printf("Player %d at (%.2f, %.2f)...............................................................................\n", player.id, player.x, player.y);
         }
 
         for (const auto& enemy : enemies) {
