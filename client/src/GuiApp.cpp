@@ -197,7 +197,7 @@ void GuiApp::run()
             c.setPosition(pr.x + mapPos.x, pr.y + mapPos.y);
             window.Handle().draw(c);
         }
-        
+
         window.Handle().draw(scoreText);
         window.Handle().draw(livesText);
         }
