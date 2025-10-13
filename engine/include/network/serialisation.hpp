@@ -46,6 +46,7 @@ struct EntitySnapshot {
 
 struct SnapshotMsg {
     uint8_t entityCount {0};
+    int gameState {0};  // 0=running, 1=game over, 2=victory
     std::vector<EntitySnapshot> entities;
     std::unordered_map<int, int> playerScores;
     std::unordered_map<int, int> playerLives;

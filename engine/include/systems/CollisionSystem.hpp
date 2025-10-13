@@ -13,11 +13,14 @@
 class CollisionSystem : public System {
 public:
     using EnemyKilledCallback = std::function<void(Entity enemy)>;
+    using PlayerHitCallback = std::function<void(Entity player)>;
     
     void update(float deltaTime, Registry& registry) override;
     void setEnemyKilledCallback(EnemyKilledCallback callback) { _onEnemyKilled = callback; }
+    void setPlayerHitCallback(PlayerHitCallback callback) { _onPlayerHit = callback; }
 
 private:
     EnemyKilledCallback _onEnemyKilled;
+    PlayerHitCallback _onPlayerHit;
     void applyDamageWithCallback(Registry& registry, Entity attacker, Entity target);
 };

@@ -24,6 +24,7 @@ GameSnapshot SnapshotParser::parse()
     out.timestamp = 0;
     out.scroll_position = 0.f;
     out.current_wave = 0;
+    out.gameState = msg.gameState;
 
     for (const auto& e : msg.entities) {
         switch (e.type) {

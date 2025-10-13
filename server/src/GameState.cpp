@@ -110,6 +110,10 @@ void GameState::setupEngineSystems()
             // Augmenter le score du joueur de 10 points
             this->addScoreToActivePlayer(10);
         });
+        collisionSystem->setPlayerHitCallback([this](Entity /*player*/) {
+            // Le joueur perd une vie quand il touche un ennemi
+            this->decreaseLifeForActivePlayer();
+        });
         _engine->addSystem(collisionSystem);
         
         _engine->addSystem(std::make_shared<HealthSystem>());
@@ -710,7 +714,17 @@ void GameState::addScoreToActivePlayer(int points) {
     for (const auto& player : players) {
         if (player.active) {
             addScore(player.clientId, points);
-            std::cout << "[        GameState] Enemy killed! +10 points for player " << player.clientId << std::endl;
+            std::cout << "[GameState] Enemy killed! +10 points for player " << player.clientId << std::endl;
+        }
+    }
+}
+
+void GameState::decreaseLifeForActivePlayer() {
+    // Diminuer une vie à tous les joueurs actifs
+    for (const auto& player : players) {
+        if (player.active) {
+            decreaseLife(player.clientId);
+            std::cout << "[GameState] Player " << player.clientId << " hit by enemy! Life decreased" << std::endl;
         }
     }
 }
@@ -881,6 +895,7 @@ void GameState::sendSnapshotToClients() {
     SnapshotMsg netSnap;
     netSnap.entities = snapshot.entities;
     netSnap.entityCount = static_cast<uint8_t>(std::min<std::size_t>(netSnap.entities.size(), 255));
+    netSnap.gameState = snapshot.gameState;
     netSnap.playerScores = snapshot.playerScores;
     netSnap.playerLives = snapshot.playerLives;
 

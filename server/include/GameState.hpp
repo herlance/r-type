@@ -302,6 +302,11 @@ public:
     void addScoreToActivePlayer(int points);
 
     /**
+     * @brief Decrease life for all active players
+     */
+    void decreaseLifeForActivePlayer();
+
+    /**
      * @brief Reduce player's remaining lives and handle game-over state
      *
      * @param clientId Target player identifier

@@ -71,7 +71,13 @@ std::vector<uint8_t> Serializer::serializeSnapshot(const SnapshotMsg& msg)
     // 1. Nombre d'entités (utiliser entityCount, pas entities.size() !)
     buffer.push_back(msg.entityCount);
 
-    // 2. Sérialiser seulement les entités limitées par entityCount
+    // 2. Game state (4 bytes)
+    buffer.push_back((msg.gameState >> 24) & 0xFF);
+    buffer.push_back((msg.gameState >> 16) & 0xFF);
+    buffer.push_back((msg.gameState >> 8) & 0xFF);
+    buffer.push_back(msg.gameState & 0xFF);
+
+    // 3. Sérialiser seulement les entités limitées par entityCount
     size_t entitiesToSerialize = std::min<size_t>(msg.entityCount, msg.entities.size());
     
     // Debug: vérifier cohérence
@@ -154,9 +160,15 @@ SnapshotMsg Serializer::deserializeSnapshot(const std::vector<uint8_t>& buf)
     msg.entityCount = buf[offset];
     offset += sizeof(uint8_t);
 
+    // 2. Lire game state (4 bytes)
+    if (offset + 4 <= buf.size()) {
+        msg.gameState = (buf[offset] << 24) | (buf[offset+1] << 16) | (buf[offset+2] << 8) | buf[offset+3];
+        offset += 4;
+    }
+
     msg.entities.reserve(msg.entityCount);
 
-    // 2. Lire chaque entité
+    // 3. Lire chaque entité
     for (uint8_t i = 0; i < msg.entityCount; ++i) {
         EntitySnapshot e;
 

@@ -142,6 +142,13 @@ void GuiApp::run()
                 try {
                     SnapshotParser parser(dataPtr, dataSize);
                     currentSnapshot = parser.parse();
+                    
+                    // Vérifier l'état du jeu - fermer la fenêtre si Game Over
+                    if (currentSnapshot.gameState == 1) {
+                        std::cout << "GAME OVER! Fermeture de la fenêtre..." << std::endl;
+                        window.Handle().close();
+                        running = false;
+                    }
                 } catch (const std::exception& e) {
                     std::cerr << "Snapshot parse error: " << e.what() << std::endl;
                 }
