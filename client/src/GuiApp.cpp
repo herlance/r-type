@@ -35,7 +35,7 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
     {
         uint8_t hello = static_cast<uint8_t>(0x01);
         if (socket.send(&hello, sizeof(hello), serverIp, serverPort) != sf::Socket::Done) {
-            std::cerr << "Warning: failed to send HELLO from GuiApp socket" << std::endl;
+            std::cerr << "failed to send HELLO from GuiApp socket" << std::endl;
         } else {
             std::cout << "HELLO " << localPort << std::endl;
         }
@@ -43,13 +43,13 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
     
     mapPos = {0.f, 0.f};
     if (!mapTexture.loadFromFile("ressources/map.png")) {
-        std::cerr << "Erreur: impossible de charger ressources/map.png" << std::endl;
+        std::cerr << "cannot load ressources/map.png" << std::endl;
     }
     mapSprite.setTexture(mapTexture);
     
     // Debug font/text
     if (!debugFont.loadFromFile("ressources/font.ttf")) {
-        std::cerr << "Warning: cannot load debug font ressources/font.ttf" << std::endl;
+        std::cerr << "cannot load debug font ressources/font.ttf" << std::endl;
     } else {
         debugText.setFont(debugFont);
         debugText.setCharacterSize(16);
@@ -57,7 +57,7 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
         debugText.setPosition(8.f, 8.f);
     }
     if (!audio.loadMusic("bgm", "ressources/sounds/sound.ogg")) {
-        std::cerr << "Erreur: impossible de charger ressources/sounds/sound.ogg" << std::endl;
+        std::cerr << "cannot load ressources/sounds/sound.ogg" << std::endl;
     } else {
         audio.playMusic("bgm", true, 70.f);
     }
@@ -84,19 +84,6 @@ void GuiApp::run()
     {
     auto actions = input.poll();
         if (!actions.empty()) {
-            std::cout << "Detected actions:";
-            for (auto& a : actions) {
-                switch (a) {
-                    case InputType::LEFT: std::cout << " LEFT"; break;
-                    case InputType::RIGHT: std::cout << " RIGHT"; break;
-                    case InputType::UP: std::cout << " UP"; break;
-                    case InputType::DOWN: std::cout << " DOWN"; break;
-                    case InputType::SHOOT: std::cout << " SHOOT"; break;
-                }
-            }
-            std::cout << std::endl;
-
-            int8_t dx = 0;
             int8_t dy = 0;
             uint8_t shoot = 0;
             for (auto& action : actions) {
