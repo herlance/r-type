@@ -200,15 +200,6 @@ void GuiApp::run()
         window.clear();
         window.Handle().draw(mapSprite);
 
-        // Afficher score et vies (pour le joueur local / premier joueur reçu)
-        if (!currentSnapshot.players.empty()) {
-            const auto& p0 = currentSnapshot.players.front();
-            std::ostringstream info;
-            info << "Score: " << p0.score << "  Lives: " << p0.lives;
-            debugText.setString(info.str());
-            window.Handle().draw(debugText);
-        }
-
         // Draw players avec sprite
         for (const auto& p : currentSnapshot.players) {
 <<<<<<< HEAD
@@ -253,42 +244,7 @@ void GuiApp::run()
             c.setPosition(pr.x + mapPos.x, pr.y + mapPos.y);
             window.Handle().draw(c);
         }
-        // Draw powerups
-        // for (const auto& pu : currentSnapshot.powerups) {
-        //     sf::ConvexShape sh;
-        //     sh.setPointCount(4);
-        //     float size = 8.f;
-        //     sh.setPoint(0, sf::Vector2f(0.f, -size));
-        //     sh.setPoint(1, sf::Vector2f(size, 0.f));
-        //     sh.setPoint(2, sf::Vector2f(0.f, size));
-        //     sh.setPoint(3, sf::Vector2f(-size, 0.f));
-        //     sh.setPosition(pu.x + mapPos.x, pu.y + mapPos.y);
-        //     sh.setFillColor(sf::Color::Cyan);
-=======
-            sf::CircleShape c(4.f);
-            c.setOrigin(sf::Vector2f(4.f, 4.f));
-            c.setPosition(sf::Vector2f(pr.x + mapPos.x, pr.y + mapPos.y));
-            c.setFillColor(sf::Color::Yellow);
-            // printf("Projectile %d at (%.2f, %.2f)\n", pr.id, pr.x, pr.y);
-            window.Handle().draw(c);
-        }
-        // Draw powerups
-        for (const auto& pu : currentSnapshot.powerups) {
-            sf::ConvexShape sh;
-            sh.setPointCount(4);
-            float size = 8.f;
-            sh.setPoint(0, sf::Vector2f(0.f, -size));
-            sh.setPoint(1, sf::Vector2f(size, 0.f));
-            sh.setPoint(2, sf::Vector2f(0.f, size));
-            sh.setPoint(3, sf::Vector2f(-size, 0.f));
-            sh.setPosition(sf::Vector2f(pu.x + mapPos.x, pu.y + mapPos.y));
-            sh.setFillColor(sf::Color::Cyan);
->>>>>>> 6a8baa3f1ee75d64b587afb7b652497449ed9c6b
-            // printf("Powerup %d at (%.2f, %.2f)\n", pu.id, pu.x, pu.y);
-           // window.Handle().draw(sh);
-        //}
         
-        // Afficher le score et les vies
         window.Handle().draw(scoreText);
         window.Handle().draw(livesText);
         }
