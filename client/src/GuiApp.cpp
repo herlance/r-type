@@ -84,8 +84,10 @@ void GuiApp::run()
     {
     auto actions = input.poll();
         if (!actions.empty()) {
+            int8_t dx = 0;
             int8_t dy = 0;
             uint8_t shoot = 0;
+
             for (auto& action : actions) {
                 switch (action) {
                     case InputType::LEFT: dx = -1; break;
@@ -95,7 +97,7 @@ void GuiApp::run()
                     case InputType::SHOOT: shoot = 2; break;
                 }
             }
-
+            
             InputMsg msg{};
             msg.playerId = 0;
             msg.shoot = shoot;
