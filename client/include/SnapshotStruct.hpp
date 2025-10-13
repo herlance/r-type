@@ -13,6 +13,7 @@
     #include <cstring>
     #include <stdexcept>
     #include <iostream>
+    #include <unordered_map>
 
 // Structures des entités (ce que tu vas recevoir)
 struct PlayerSnapshot {
@@ -52,6 +53,8 @@ struct GameSnapshot {
     std::vector<EnemySnapshot> enemies;
     std::vector<ProjectileSnapshot> projectiles;
     std::vector<PowerUpSnapshot> powerups;
+    std::unordered_map<int, int> playerScores;  // clientId -> score
+    std::unordered_map<int, int> playerLives;   // clientId -> lives
 };
 
 #endif

@@ -49,6 +49,7 @@ public:
     void run();
 
 private:
+    void updateScoreAndLivesDisplay();
     Window window;
     AudioManager audio;
     InputManager input;
@@ -67,6 +68,8 @@ private:
     GameSnapshot currentSnapshot;
     sf::Font debugFont;
     sf::Text debugText;
+    sf::Text scoreText;
+    sf::Text livesText;
     // (debug toggles removed - not used in current build)
 };
 

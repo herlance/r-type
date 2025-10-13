@@ -77,6 +77,10 @@ GameSnapshot SnapshotParser::parse()
         }
     }
 
+    // Extraire les scores et vies des joueurs
+    out.playerScores = msg.playerScores;
+    out.playerLives = msg.playerLives;
+
     return out;
 }
 

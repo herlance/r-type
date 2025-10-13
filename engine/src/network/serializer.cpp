@@ -97,7 +97,6 @@ struct varOcg {}; // variable juste pour la consigne
 std::vector<uint8_t> Serializer::serializeSnapshot(const SnapshotMsg& msg)
 {
     std::vector<uint8_t> buffer;
-<<<<<<< HEAD
     buffer.reserve(1 + msg.entityCount * sizeof(EntitySnapshot));
 
     // 1. Nombre d'entités (utiliser entityCount, pas entities.size() !)
@@ -122,18 +121,6 @@ std::vector<uint8_t> Serializer::serializeSnapshot(const SnapshotMsg& msg)
     for (size_t i = 0; i < entitiesToSerialize; ++i) {
         const auto& e = msg.entities[i];
         // id
-=======
-
-    // Réserve de la place approximative pour éviter les reallocations
-    buffer.reserve(1 + msg.entities.size() * sizeof(EntitySnapshot));
-
-    // 1️⃣ Ajoute le nombre total d’entités dans le snapshot
-    buffer.push_back(static_cast<uint8_t>(msg.entities.size()));
-
-    // 2️⃣ Sérialise chaque entité une à une
-    for (const auto& e : msg.entities) {
-        // Sérialise l’identifiant unique de l’entité
->>>>>>> dc040fbf30ff95b1ddc83eba11f1b03fb6857d41
         buffer.insert(buffer.end(),
                       reinterpret_cast<const uint8_t*>(&e.id),
                       reinterpret_cast<const uint8_t*>(&e.id) + sizeof(e.id));
@@ -167,7 +154,6 @@ std::vector<uint8_t> Serializer::serializeSnapshot(const SnapshotMsg& msg)
         buffer.push_back(static_cast<uint8_t>(e.visible));
     }
 
-<<<<<<< HEAD
     // 3. Sérialiser les scores des joueurs
     uint8_t scoreCount = static_cast<uint8_t>(msg.playerScores.size());
     buffer.push_back(scoreCount);
@@ -196,9 +182,6 @@ std::vector<uint8_t> Serializer::serializeSnapshot(const SnapshotMsg& msg)
                       reinterpret_cast<const uint8_t*>(&lives) + sizeof(lives));
     }
 
-=======
-    // Retourne le tampon binaire complet
->>>>>>> dc040fbf30ff95b1ddc83eba11f1b03fb6857d41
     return buffer;
 }
 
@@ -218,7 +201,6 @@ SnapshotMsg Serializer::deserializeSnapshot(const std::vector<uint8_t>& buf)
     msg.entityCount = buf[offset];
     offset += sizeof(uint8_t);
 
-<<<<<<< HEAD
     // 2. Lire game state (4 bytes)
     if (offset + 4 <= buf.size()) {
         msg.gameState = (buf[offset] << 24) | (buf[offset+1] << 16) | (buf[offset+2] << 8) | buf[offset+3];
@@ -228,12 +210,6 @@ SnapshotMsg Serializer::deserializeSnapshot(const std::vector<uint8_t>& buf)
     msg.entities.reserve(msg.entityCount);
 
     // 3. Lire chaque entité
-=======
-    // Réserve la mémoire pour stocker toutes les entités
-    msg.entities.reserve(msg.entityCount);
-
-    // 2️⃣ Lecture des entités une par une
->>>>>>> dc040fbf30ff95b1ddc83eba11f1b03fb6857d41
     for (uint8_t i = 0; i < msg.entityCount; ++i) {
         EntitySnapshot e;
 
@@ -253,7 +229,6 @@ SnapshotMsg Serializer::deserializeSnapshot(const std::vector<uint8_t>& buf)
         msg.entities.push_back(e);
     }
 
-<<<<<<< HEAD
     // 3. Lire les scores des joueurs (si il reste des données)
     if (offset < buf.size()) {
         uint8_t scoreCount = buf[offset];
@@ -280,8 +255,5 @@ SnapshotMsg Serializer::deserializeSnapshot(const std::vector<uint8_t>& buf)
         }
     }
 
-=======
-    // Retourne le message complet reconstruit
->>>>>>> dc040fbf30ff95b1ddc83eba11f1b03fb6857d41
     return msg;
 }
