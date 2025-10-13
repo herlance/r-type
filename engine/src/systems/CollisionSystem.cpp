@@ -23,34 +23,6 @@ bool isProjectile(const std::string& tag)
     return tag == "missile" || tag == "player_projectile" || tag == "enemy_projectile";
 }
 
-// Apply damage using registry to access components
-void applyDamage(Registry& registry, Entity attacker, Entity target)
-{
-    auto damage = registry.getComponent<DamageComponent>(attacker);
-    auto attackerTag = registry.getComponent<TagComponent>(attacker);
-    auto targetHealth = registry.getComponent<HealthComponent>(target);
-    auto targetTag = registry.getComponent<TagComponent>(target);
-
-    if (!damage || !targetHealth)
-        return;
-
-    const std::string attackerLabel = attackerTag ? attackerTag->tag : std::string();
-    const std::string targetLabel = targetTag ? targetTag->tag : std::string();
-
-    if (!attackerLabel.empty() && attackerLabel == targetLabel)
-        return;
-
-    targetHealth->health = std::max(0, targetHealth->health - damage->damage);
-    std::cout << "[CollisionSystem] Damage: " << attackerLabel << " -> " << targetLabel 
-              << " (damage=" << damage->damage << ", remaining health=" << targetHealth->health << ")" << std::endl;
-
-    if (isProjectile(attackerLabel)) {
-        std::cout << "[CollisionSystem] Killing projectile entity " << static_cast<int>(attacker) 
-                  << " (tag=" << attackerLabel << ")" << std::endl;
-        registry.killEntity(attacker);
-    }
-}
-
 } // namespace
 
 void CollisionSystem::update(float /*deltaTime*/, Registry& registry)
@@ -89,8 +61,45 @@ void CollisionSystem::update(float /*deltaTime*/, Registry& registry)
             otherCol->isColliding = true;
             otherCol->collidingWith.insert(static_cast<size_t>(other));
 
-            applyDamage(registry, entity, other);
-            applyDamage(registry, other, entity);
+            applyDamageWithCallback(registry, entity, other);
+            applyDamageWithCallback(registry, other, entity);
+        }
+    }
+}
+
+void CollisionSystem::applyDamageWithCallback(Registry& registry, Entity attacker, Entity target)
+{
+    auto damage = registry.getComponent<DamageComponent>(attacker);
+    auto attackerTag = registry.getComponent<TagComponent>(attacker);
+    auto targetHealth = registry.getComponent<HealthComponent>(target);
+    auto targetTag = registry.getComponent<TagComponent>(target);
+
+    if (!damage || !targetHealth)
+        return;
+
+    const std::string attackerLabel = attackerTag ? attackerTag->tag : std::string();
+    const std::string targetLabel = targetTag ? targetTag->tag : std::string();
+
+    if (!attackerLabel.empty() && attackerLabel == targetLabel)
+        return;
+
+    targetHealth->health = std::max(0, targetHealth->health - damage->damage);
+    std::cout << "[CollisionSystem] Damage: " << attackerLabel << " -> " << targetLabel 
+              << " (damage=" << damage->damage << ", remaining health=" << targetHealth->health << ")" << std::endl;
+
+    if (isProjectile(attackerLabel)) {
+        std::cout << "[CollisionSystem] Killing projectile entity " << static_cast<int>(attacker) 
+                  << " (tag=" << attackerLabel << ")" << std::endl;
+        registry.killEntity(attacker);
+        if (targetLabel == "Enemy") {
+            std::cout << "[CollisionSystem] Killing enemy entity " << static_cast<int>(target)
+                      << " (tag=" << targetLabel << ") suite à collision avec projectile" << std::endl;
+            registry.killEntity(target);
+            
+            // Appeler le callback si un ennemi est tué
+            if (_onEnemyKilled) {
+                _onEnemyKilled(target);
+            }
         }
     }
 }
