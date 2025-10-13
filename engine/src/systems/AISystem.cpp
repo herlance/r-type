@@ -15,10 +15,12 @@ void AISystem::update(float /*deltaTime*/, Registry& registry) {
     for (Entity entity : registry.getAliveEntities()) {
         auto ai = registry.getComponent<AIComponent>(entity);
         auto vel = registry.getComponent<VelocityComponent>(entity);
-        if (ai && vel) {
-            if (ai->behavior == "patrol") {
-                vel->setVx(-50.0f);
-            }
-        }
+        if (!ai || !vel)
+            continue;
+        // Pas de comportement par défaut agressif; laisser Movement/Physics utiliser la vélocité courante.
+        // Exemple optionnel:
+        // if (ai->behavior == "patrol" && vel->getVx() == 0.f) {
+        //     vel->setVx(-50.0f);
+        // }
     }
 }

@@ -5,7 +5,6 @@
 ** GuiApp.cpp
 */
 #include "../include/GuiApp.hpp"
-#include <SFML/Network/Packet.hpp>
 #include <cstdint>
 #include <iostream>
 #include <thread>
@@ -14,6 +13,7 @@
 #include "../include/MapManager.hpp"
 #include "../include/InputManager.hpp"
 #include "../include/SnapshotParser.hpp"
+#include "../../engine/include/network/serialisation.hpp"
 
 // Intégration ECS (moteur maison)
 //#include "../../engine/include/engine/Engine.hpp"
@@ -47,7 +47,7 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
         std::cerr << "Erreur: impossible de charger ressources/map.png" << std::endl;
     }
     mapSprite.setTexture(mapTexture);
-
+    
     // Debug font/text
     if (!debugFont.loadFromFile("ressources/font.ttf")) {
         std::cerr << "Warning: cannot load debug font ressources/font.ttf" << std::endl;
@@ -58,11 +58,11 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
         debugText.setPosition(sf::Vector2f(8.f, 8.f));
     }
 
-    if (!audio.loadMusic("bgm", "ressources/sounds/sound.ogg")) {
-        std::cerr << "Erreur: impossible de charger ressources/sounds/sound.ogg" << std::endl;
-    } else {
-        audio.playMusic("bgm", true, 70.f);
-    }
+    // if (!audio.loadMusic("bgm", "ressources/sounds/sound.ogg")) {
+    //     std::cerr << "Erreur: impossible de charger ressources/sounds/sound.ogg" << std::endl;
+    // } else {
+    //     // audio.playMusic("bgm", true, 70.f);
+    // }
 }
 
 GuiApp::~GuiApp()
@@ -100,6 +100,7 @@ void GuiApp::run()
             }
             std::cout << std::endl;
 
+<<<<<<< HEAD
             sf::Packet packet;
             packet << std::string("INPUT");
             packet << static_cast<uint32_t>(actions.size());
@@ -108,6 +109,30 @@ void GuiApp::run()
             }
             if (socket.send(packet, serverIp, serverPort) != sf::Socket::Status::Done) {
                 // ignore send failure for now
+=======
+            int8_t dx = 0;
+            int8_t dy = 0;
+            uint8_t shoot = 0;
+            for (auto& action : actions) {
+                switch (action) {
+                    case InputType::LEFT: dx = -1; break;
+                    case InputType::RIGHT: dx = 1; break;
+                    case InputType::UP: dy = -1; break;
+                    case InputType::DOWN: dy = 1; break;
+                    case InputType::SHOOT: shoot = 2; break;
+                }
+            }
+
+            InputMsg msg{};
+            msg.playerId = 0;
+            msg.shoot = shoot;
+            msg.dx = dx;
+            msg.dy = dy;
+
+            auto payload = Serializer::serializeInput(msg);
+            if (socket.send(payload.data(), payload.size(), serverIp, serverPort) != sf::Socket::Done) {
+                std::cerr << "Erreur: impossible d'envoyer INPUT" << std::endl;
+>>>>>>> 6b25c8afbd3cfe14dad9e00c13649355eed4789f
             }
         }
         // Non-blocking receive for snapshots
@@ -143,6 +168,7 @@ void GuiApp::run()
             s.setOrigin(sf::Vector2f(12.f, 12.f));
             s.setPosition(sf::Vector2f(p.x + mapPos.x, p.y + mapPos.y));
             s.setFillColor(sf::Color::Green);
+            // printf("Player %d at (%.2f, %.2f)\n", p.id, p.x, p.y);
             window.Handle().draw(s);
         }
         // Draw enemies
@@ -151,6 +177,7 @@ void GuiApp::run()
             r.setOrigin(sf::Vector2f(14.f, 9.f));
             r.setPosition(sf::Vector2f(e.x + mapPos.x, e.y + mapPos.y));
             r.setFillColor(sf::Color::Red);
+            // printf("Enemy %d at (%.2f, %.2f)\n", e.id, e.x, e.y);
             window.Handle().draw(r);
         }
         // Draw projectiles
@@ -159,6 +186,7 @@ void GuiApp::run()
             c.setOrigin(sf::Vector2f(4.f, 4.f));
             c.setPosition(sf::Vector2f(pr.x + mapPos.x, pr.y + mapPos.y));
             c.setFillColor(sf::Color::Yellow);
+            // printf("Projectile %d at (%.2f, %.2f)\n", pr.id, pr.x, pr.y);
             window.Handle().draw(c);
         }
         // Draw powerups
@@ -172,6 +200,7 @@ void GuiApp::run()
             sh.setPoint(3, sf::Vector2f(-size, 0.f));
             sh.setPosition(sf::Vector2f(pu.x + mapPos.x, pu.y + mapPos.y));
             sh.setFillColor(sf::Color::Cyan);
+            // printf("Powerup %d at (%.2f, %.2f)\n", pu.id, pu.x, pu.y);
             window.Handle().draw(sh);
         }
         }

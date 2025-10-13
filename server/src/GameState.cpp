@@ -34,6 +34,7 @@
 #include "../../engine/include/components/HealthComponent.hpp"
 #include "../../engine/include/components/TagComponent.hpp"
 #include "../../engine/include/components/DamageComponent.hpp"
+#include "../../engine/include/components/WeaponComponent.hpp"
 
 // Systèmes ECS
 #include "../../engine/include/systems/InputSystem.hpp"
@@ -98,7 +99,6 @@ void GameState::setupEngineSystems()
 {
     if (!_engineInitialized) {
         // Enregistrer les systèmes principaux côté serveur
-        _engine->addSystem(std::make_shared<InputSystem>());
         _engine->addSystem(std::make_shared<MovementSystem>());
         _engine->addSystem(std::make_shared<PhysicsSystem>());
         _engine->addSystem(std::make_shared<CollisionSystem>());
@@ -137,6 +137,7 @@ void GameState::syncPlayersFromECS()
             it->active = true;
         }
     }
+    printf("Sync Player position x = %f, y = %f\n", players[0].x, players[0].y);
 }
 
 
@@ -188,6 +189,12 @@ void GameState::syncProjectilesFromECS()
             it->x = pos->getX();
             it->y = pos->getY();
             it->active = true;
+        }
+    }
+    // Marquer inactifs les projectiles legacy qui n'ont plus d'entité ECS mappée
+    for (auto& b : bullets) {
+        if (_projectileEntities.find(b.id) == _projectileEntities.end()) {
+            b.active = false;
         }
     }
 }
@@ -257,7 +264,41 @@ void GameState::init() {
     nextEnemyId = 1;                    // Reset enemy ID counter
     nextBulletId = 1;                   // Reset bullet ID counter
     nextBonusId = 1;                    // Reset bonus ID counter
-
+    _engine->getRegistry().setMissileFactory(
+        [this](float x, float y, float vx, float vy, int dmg) {
+            // Limite plus stricte pour éviter le blocage: max 20 bullets actives 
+            if (bullets.size() >= 20) {
+                // Supprimer les plus anciens bullets inactifs
+                bullets.erase(std::remove_if(bullets.begin(), bullets.end(), 
+                    [](const Bullet& b) { return !b.active; }), bullets.end());
+                
+                // Si encore trop, supprimer les plus anciens (même actifs)
+                if (bullets.size() >= 20) {
+                    // Nettoyer aussi les mappings ECS et tuer les entités
+                    for (auto it = bullets.begin(); it != bullets.begin() + 10; ++it) {
+                        if (auto entityIt = _projectileEntities.find(it->id); entityIt != _projectileEntities.end()) {
+                            _engine->getRegistry().killEntity(entityIt->second);
+                            _projectileEntities.erase(entityIt);
+                        }
+                    }
+                    bullets.erase(bullets.begin(), bullets.begin() + 10);
+                }
+            }
+            
+            // Création ECS directe pour que Movement/Physics déplacent correctement le projectile
+            if (_engine) {
+                Entity ecsProjectile = _engine->createMissile(x, y, vx != 0.f ? vx : 500.f, vy);
+                int id = nextBulletId++;
+                _projectileEntities.insert_or_assign(id, ecsProjectile);
+                // Maintenir le cache legacy pour le snapshot actuel
+                Bullet b{}; b.id = id; b.x = x; b.y = y; b.speed = vx != 0.f ? vx : 500.f; b.damage = dmg; b.lifetime = 5.0f; b.active = true;
+                bullets.push_back(b);
+                std::cout << "[GameState] Missile created via factory (ID: " << id << ", total bullets: " << bullets.size() << ", vx=" << vx << ")" << std::endl;
+            } else {
+                // Fallback legacy si moteur indisponible
+                spawnBullet(x, y, vx != 0.f ? vx : 500.f, dmg);
+            }
+        });
     // Ne plus spawner automatiquement des entités au démarrage.
     // La boucle de tick s'activera quand un joueur sera présent.
     std::cout << "[GameState] Game initialized (no auto-spawn)" << std::endl;
@@ -408,7 +449,8 @@ int GameState::createPlayer(int clientId) {
     // Créer l'entité ECS joueur et la mémoriser
     if (_engine) {
         Entity ecsPlayer = _engine->createPlayer(player.x, player.y);
-        _playerEntities.insert_or_assign(player.id, ecsPlayer);
+        _playerEntities.insert_or_assign(clientId, ecsPlayer);  // Use clientId as key, not player.id
+        std::cout << "[GameState] ECS Player entity " << static_cast<int>(ecsPlayer) << " mapped to clientId " << clientId << std::endl;
     }
 
     // Initialize score and lives tracking for this client
@@ -465,15 +507,11 @@ void GameState::processInput(int clientId, InputType input) {
     // Validate player exists and is active
     if (!player || !player->active) return;
 
-    // Calculate time since last shot for cooldown enforcement
-    auto now = std::chrono::steady_clock::now();
-    float timeSinceLastShot = std::chrono::duration<float>(now - player->lastShot).count();
-
     // Process input based on type
     switch (input) {
         case InputType::LEFT:
             // Move player left with fixed frame-rate independent speed
-            player->x -= PLAYER_SPEED * 0.016f; // 0.016f ≈ 1/60 for 60 FPS
+            player->x -= PLAYER_SPEED * 0.016f;
             break;
 
         case InputType::RIGHT:
@@ -492,20 +530,26 @@ void GameState::processInput(int clientId, InputType input) {
             break;
 
         case InputType::SHOOT:
-            // Check if enough time has passed since last shot (cooldown)
-            if (timeSinceLastShot >= SHOT_COOLDOWN) {
-                // Create new bullet at player's position
-                spawnBullet(player->x + 50, player->y + 20, BULLET_SPEED, 1);
-
-                // Update last shot timestamp
-                player->lastShot = now;
-
-                // Log shooting action for debugging
-                std::cout << "[GameState] Player " << clientId << " fired!" << std::endl;
+            // Laisse le WeaponSystem gérer le cooldown via WeaponComponent::trigger
+            if (_engine) {
+                // Trouver l'entité ECS du joueur directement avec clientId
+                auto itMap = _playerEntities.find(clientId);
+                if (itMap != _playerEntities.end()) {
+                    auto weapon = _engine->getRegistry().getComponent<WeaponComponent>(itMap->second);
+                    if (weapon) {
+                        weapon->trigger = true;
+                        std::cout << "[GameState] Player " << clientId << " trigger shoot (cooldown=" << weapon->cooldown << ", entity=" << static_cast<int>(itMap->second) << ")" << std::endl;
+                    } else {
+                        std::cout << "[GameState] Player " << clientId << " shoot failed: no WeaponComponent found for entity " << static_cast<int>(itMap->second) << std::endl;
+                    }
+                } else {
+                    std::cout << "[GameState] Player " << clientId << " shoot failed: player entity not found in ECS mapping" << std::endl;
+                }
+            } else {
+                std::cout << "[GameState] Player " << clientId << " shoot failed: no engine available" << std::endl;
             }
             break;
     }
-
     // Keep player within screen boundaries
     // Define screen dimensions (should match client viewport)
     const float SCREEN_WIDTH = 1920;
@@ -518,6 +562,17 @@ void GameState::processInput(int clientId, InputType input) {
     // Vertical boundary checking
     if (player->y < 0) player->y = 0;                           // Top boundary
     if (player->y > SCREEN_HEIGHT - 32) player->y = SCREEN_HEIGHT - 32; // Bottom boundary
+
+    if (_engine) {
+        auto entityIt = _playerEntities.find(player->id);
+        if (entityIt != _playerEntities.end()) {
+            auto& reg = _engine->getRegistry();
+            if (auto pos = reg.getComponent<PositionComponent>(entityIt->second)) {
+                pos->setX(player->x);
+                pos->setY(player->y);
+            }
+        }
+    }
 }
 
 // Spawn a new enemy at specified position
@@ -529,7 +584,7 @@ void GameState::spawnEnemy(float x, float y) {
     enemy.id = nextEnemyId++;           // Assign unique ID
     enemy.x = x;                        // Set spawn position X
     enemy.y = y;                        // Set spawn position Y
-    enemy.speed = 50.0f;                // Set movement speed (leftward)
+    enemy.speed = 20.0f;                // Set movement speed (leftward)
     enemy.health = 1;                   // Set initial health
     enemy.active = true;                // Mark as active
 
@@ -554,6 +609,19 @@ void GameState::spawnEnemy(float x, float y) {
 // Creates bullet with custom speed and damage values
 void GameState::spawnBullet(float x, float y, float speed, int damage) {
     if (!hasActivePlayers()) return;
+    
+    // Limite pour éviter le blocage des tirs: max 150 bullets actives
+    if (bullets.size() >= 150) {
+        // Supprimer les plus anciens bullets inactifs
+        bullets.erase(std::remove_if(bullets.begin(), bullets.end(), 
+            [](const Bullet& b) { return !b.active; }), bullets.end());
+        
+        // Si encore trop, supprimer les plus anciens
+        if (bullets.size() >= 150) {
+            bullets.erase(bullets.begin(), bullets.begin() + 50);
+        }
+    }
+    
     // Create new bullet instance
     Bullet bullet;
     bullet.id = nextBulletId++;         // Assign unique ID
@@ -704,6 +772,7 @@ GameSnapshot GameState::buildSnapshot() const {
             snapshot.entities.push_back(entitySnap);
             snapshot.playerScores[player.clientId] = player.score;
             snapshot.playerLives[player.clientId] = player.lives;
+            printf("Player %d at (%.2f, %.2f)...............................................................................\n", player.id, player.x, player.y);
         }
 
         for (const auto& enemy : enemies) {
@@ -765,6 +834,28 @@ void GameState::sendSnapshotToClients() {
 
     // Construire le snapshot logique, convertir en message réseau, et diffuser
     GameSnapshot snapshot = buildSnapshot();
+    // Trim des anciennes entités si la liste devient trop grande (éviter blocage tirs)
+    if (snapshot.entities.size() > 200) {
+        // Prioriser les joueurs et ennemis, limiter les projectiles
+        std::vector<EntitySnapshot> prioritized;
+        std::vector<EntitySnapshot> projectiles;
+        
+        for (const auto& e : snapshot.entities) {
+            if (e.type == 2) { // projectile
+                projectiles.push_back(e);
+            } else {
+                prioritized.push_back(e);
+            }
+        }
+        
+        // Garder max 100 projectiles (les plus récents)
+        if (projectiles.size() > 100) {
+            projectiles.erase(projectiles.begin(), projectiles.begin() + (projectiles.size() - 100));
+        }
+        
+        prioritized.insert(prioritized.end(), projectiles.begin(), projectiles.end());
+        snapshot.entities = prioritized;
+    }
     SnapshotMsg netSnap;
     netSnap.entities = snapshot.entities;
     netSnap.entityCount = static_cast<uint8_t>(std::min<std::size_t>(netSnap.entities.size(), 255));

@@ -6,8 +6,10 @@
 */
 
 #include "../../include/network/serialisation.hpp"
- // ou l’endroit où EntitySnapshot est défini
+ // ou l'endroit où EntitySnapshot est défini
 #include <stdexcept>
+#include <iostream>
+#include <algorithm>
 #include <vector>
 #include <iostream>
 #include <cstdint>
@@ -64,13 +66,23 @@ struct varOcg {}; // variable juste pour la consigne
 std::vector<uint8_t> Serializer::serializeSnapshot(const SnapshotMsg& msg)
 {
     std::vector<uint8_t> buffer;
-    buffer.reserve(1 + msg.entities.size() * sizeof(EntitySnapshot));
+    buffer.reserve(1 + msg.entityCount * sizeof(EntitySnapshot));
 
-    // 1. Nombre d'entités
-    buffer.push_back(static_cast<uint8_t>(msg.entities.size()));
+    // 1. Nombre d'entités (utiliser entityCount, pas entities.size() !)
+    buffer.push_back(msg.entityCount);
 
-    // 2. Sérialiser chaque entité
-    for (const auto& e : msg.entities) {
+    // 2. Sérialiser seulement les entités limitées par entityCount
+    size_t entitiesToSerialize = std::min<size_t>(msg.entityCount, msg.entities.size());
+    
+    // Debug: vérifier cohérence
+    if (msg.entities.size() > msg.entityCount) {
+        std::cout << "[Serializer] WARNING: entities.size()=" << msg.entities.size() 
+                  << " > entityCount=" << static_cast<int>(msg.entityCount) 
+                  << ", serializing only " << entitiesToSerialize << std::endl;
+    }
+    
+    for (size_t i = 0; i < entitiesToSerialize; ++i) {
+        const auto& e = msg.entities[i];
         // id
         buffer.insert(buffer.end(),
                       reinterpret_cast<const uint8_t*>(&e.id),

@@ -13,6 +13,7 @@
 #include "../../include/components/CollisionComponent.hpp"
 #include <algorithm>
 #include <cmath>
+#include <iostream>
 #include <string>
 
 namespace {
@@ -40,9 +41,14 @@ void applyDamage(Registry& registry, Entity attacker, Entity target)
         return;
 
     targetHealth->health = std::max(0, targetHealth->health - damage->damage);
+    std::cout << "[CollisionSystem] Damage: " << attackerLabel << " -> " << targetLabel 
+              << " (damage=" << damage->damage << ", remaining health=" << targetHealth->health << ")" << std::endl;
 
-    if (isProjectile(attackerLabel))
+    if (isProjectile(attackerLabel)) {
+        std::cout << "[CollisionSystem] Killing projectile entity " << static_cast<int>(attacker) 
+                  << " (tag=" << attackerLabel << ")" << std::endl;
         registry.killEntity(attacker);
+    }
 }
 
 } // namespace
