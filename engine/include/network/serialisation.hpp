@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <vector>
 #include <string>
+#include <unordered_map>
 #include "Protocol.hpp"
 
 struct HelloMsg {
@@ -46,6 +47,8 @@ struct EntitySnapshot {
 struct SnapshotMsg {
     uint8_t entityCount {0};
     std::vector<EntitySnapshot> entities;
+    std::unordered_map<int, int> playerScores;
+    std::unordered_map<int, int> playerLives;
 };
 
 class Serializer {

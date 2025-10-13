@@ -295,6 +295,13 @@ public:
     int getScore(int clientId) const;
 
     /**
+     * @brief Add score to all active players
+     *
+     * @param points Points to add to active players
+     */
+    void addScoreToActivePlayer(int points);
+
+    /**
      * @brief Reduce player's remaining lives and handle game-over state
      *
      * @param clientId Target player identifier

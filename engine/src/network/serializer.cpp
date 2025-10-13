@@ -111,6 +111,34 @@ std::vector<uint8_t> Serializer::serializeSnapshot(const SnapshotMsg& msg)
         buffer.push_back(static_cast<uint8_t>(e.visible));
     }
 
+    // 3. Sérialiser les scores des joueurs
+    uint8_t scoreCount = static_cast<uint8_t>(msg.playerScores.size());
+    buffer.push_back(scoreCount);
+    for (const auto& [clientId, score] : msg.playerScores) {
+        // clientId
+        buffer.insert(buffer.end(),
+                      reinterpret_cast<const uint8_t*>(&clientId),
+                      reinterpret_cast<const uint8_t*>(&clientId) + sizeof(clientId));
+        // score
+        buffer.insert(buffer.end(),
+                      reinterpret_cast<const uint8_t*>(&score),
+                      reinterpret_cast<const uint8_t*>(&score) + sizeof(score));
+    }
+
+    // 4. Sérialiser les vies des joueurs
+    uint8_t livesCount = static_cast<uint8_t>(msg.playerLives.size());
+    buffer.push_back(livesCount);
+    for (const auto& [clientId, lives] : msg.playerLives) {
+        // clientId
+        buffer.insert(buffer.end(),
+                      reinterpret_cast<const uint8_t*>(&clientId),
+                      reinterpret_cast<const uint8_t*>(&clientId) + sizeof(clientId));
+        // lives
+        buffer.insert(buffer.end(),
+                      reinterpret_cast<const uint8_t*>(&lives),
+                      reinterpret_cast<const uint8_t*>(&lives) + sizeof(lives));
+    }
+
     return buffer;
 }
 
@@ -142,6 +170,32 @@ SnapshotMsg Serializer::deserializeSnapshot(const std::vector<uint8_t>& buf)
         offset += sizeof(uint8_t);
 
         msg.entities.push_back(e);
+    }
+
+    // 3. Lire les scores des joueurs (si il reste des données)
+    if (offset < buf.size()) {
+        uint8_t scoreCount = buf[offset];
+        offset += sizeof(uint8_t);
+        
+        for (uint8_t i = 0; i < scoreCount && offset + sizeof(int) * 2 <= buf.size(); ++i) {
+            int clientId, score;
+            std::memcpy(&clientId, &buf[offset], sizeof(clientId)); offset += sizeof(clientId);
+            std::memcpy(&score, &buf[offset], sizeof(score)); offset += sizeof(score);
+            msg.playerScores[clientId] = score;
+        }
+    }
+
+    // 4. Lire les vies des joueurs (si il reste des données)
+    if (offset < buf.size()) {
+        uint8_t livesCount = buf[offset];
+        offset += sizeof(uint8_t);
+        
+        for (uint8_t i = 0; i < livesCount && offset + sizeof(int) * 2 <= buf.size(); ++i) {
+            int clientId, lives;
+            std::memcpy(&clientId, &buf[offset], sizeof(clientId)); offset += sizeof(clientId);
+            std::memcpy(&lives, &buf[offset], sizeof(lives)); offset += sizeof(lives);
+            msg.playerLives[clientId] = lives;
+        }
     }
 
     return msg;

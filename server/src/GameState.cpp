@@ -35,6 +35,8 @@
 #include "../../engine/include/components/TagComponent.hpp"
 #include "../../engine/include/components/DamageComponent.hpp"
 #include "../../engine/include/components/WeaponComponent.hpp"
+#include "../../engine/include/components/PositionComponent.hpp"
+#include "../../engine/include/components/HealthComponent.hpp"
 
 // Systèmes ECS
 #include "../../engine/include/systems/InputSystem.hpp"
@@ -101,7 +103,15 @@ void GameState::setupEngineSystems()
         // Enregistrer les systèmes principaux côté serveur
         _engine->addSystem(std::make_shared<MovementSystem>());
         _engine->addSystem(std::make_shared<PhysicsSystem>());
-        _engine->addSystem(std::make_shared<CollisionSystem>());
+        
+        // Configurer le CollisionSystem avec callback pour le score
+        auto collisionSystem = std::make_shared<CollisionSystem>();
+        collisionSystem->setEnemyKilledCallback([this](Entity /*enemy*/) {
+            // Augmenter le score du joueur de 10 points
+            this->addScoreToActivePlayer(10);
+        });
+        _engine->addSystem(collisionSystem);
+        
         _engine->addSystem(std::make_shared<HealthSystem>());
         _engine->addSystem(std::make_shared<WeaponSystem>());
         _engine->addSystem(std::make_shared<TimerSystem>());
@@ -694,6 +704,17 @@ int GameState::getScore(int clientId) const {
     return (it != _scores.end()) ? it->second : 0;
 }
 
+// Add score to all active players
+void GameState::addScoreToActivePlayer(int points) {
+    // Ajouter les points à tous les joueurs actifs
+    for (const auto& player : players) {
+        if (player.active) {
+            addScore(player.clientId, points);
+            std::cout << "[        GameState] Enemy killed! +10 points for player " << player.clientId << std::endl;
+        }
+    }
+}
+
 // Decrease a player's life count
 // Handles game over condition when lives reach zero
 void GameState::decreaseLife(int clientId) {
@@ -754,10 +775,53 @@ GameSnapshot GameState::buildSnapshot() const {
     snapshot.gameTime = _uptime;
     snapshot.gameState = gameState;
 
-    if (false) {
-        // TODO: Réactiver la sérialisation ECS lorsque Entity exposera un identifiant stable.
+    // Use ECS directly instead of legacy collections to ensure sync
+    if (_engine) {
+        // Build snapshot from ECS entities (synchronized with CollisionSystem kills)
+        for (Entity entity : _engine->getRegistry().getAliveEntities()) {
+            auto pos = _engine->getRegistry().getComponent<PositionComponent>(entity);
+            auto tag = _engine->getRegistry().getComponent<TagComponent>(entity);
+            auto health = _engine->getRegistry().getComponent<HealthComponent>(entity);
+            
+            if (!pos || !tag) continue;
+
+            EntitySnapshot entitySnap{};
+            entitySnap.id = static_cast<int>(entity);
+            entitySnap.x = pos->getX();
+            entitySnap.y = pos->getY();
+            entitySnap.health = health ? health->health : 1;
+            entitySnap.visible = true;
+
+            // Map ECS tags to legacy types
+            if (tag->tag == "Player") {
+                entitySnap.type = 0;
+                entitySnap.spriteId = 1;
+                printf("Player %d at (%.2f, %.2f)...............................................................................\n", static_cast<int>(entity), pos->getX(), pos->getY());
+            } else if (tag->tag == "Enemy") {
+                entitySnap.type = 1;
+                entitySnap.spriteId = 2;
+            } else if (tag->tag == "player_projectile" || tag->tag == "missile") {
+                entitySnap.type = 2;
+                entitySnap.spriteId = 3;
+            } else {
+                continue; // Skip unknown entities
+            }
+
+            snapshot.entities.push_back(entitySnap);
+        }
+        
+        // Always include all active player scores and lives in snapshot
+        for (const auto& player : players) {
+            if (player.active) {
+                // Use _scores and _lives tracking instead of player struct values
+                snapshot.playerScores[player.clientId] = getScore(player.clientId);
+                snapshot.playerLives[player.clientId] = getLives(player.clientId);
+                printf("[Score] Player %d (clientId=%d) score: %d, lives: %d\n", 
+                       player.id, player.clientId, getScore(player.clientId), getLives(player.clientId));
+            }
+        }
     } else {
-        // Fallback legacy snapshot building
+        // Fallback legacy snapshot building (should not be used now)
         for (const auto& player : players) {
             if (!player.active)
                 continue;
@@ -772,49 +836,7 @@ GameSnapshot GameState::buildSnapshot() const {
             snapshot.entities.push_back(entitySnap);
             snapshot.playerScores[player.clientId] = player.score;
             snapshot.playerLives[player.clientId] = player.lives;
-            printf("Player %d at (%.2f, %.2f)...............................................................................\n", player.id, player.x, player.y);
-        }
-
-        for (const auto& enemy : enemies) {
-            if (!enemy.active)
-                continue;
-            EntitySnapshot entitySnap{};
-            entitySnap.id = enemy.id;
-            entitySnap.type = 1;
-            entitySnap.x = enemy.x;
-            entitySnap.y = enemy.y;
-            entitySnap.health = enemy.health;
-            entitySnap.spriteId = 2;
-            entitySnap.visible = enemy.active;
-            snapshot.entities.push_back(entitySnap);
-        }
-
-        for (const auto& bullet : bullets) {
-            if (!bullet.active)
-                continue;
-            EntitySnapshot entitySnap{};
-            entitySnap.id = bullet.id;
-            entitySnap.type = 2;
-            entitySnap.x = bullet.x;
-            entitySnap.y = bullet.y;
-            entitySnap.health = 1;
-            entitySnap.spriteId = 3;
-            entitySnap.visible = bullet.active;
-            snapshot.entities.push_back(entitySnap);
-        }
-
-        for (const auto& bonus : bonuses) {
-            if (!bonus.active)
-                continue;
-            EntitySnapshot entitySnap{};
-            entitySnap.id = bonus.id;
-            entitySnap.type = 3;
-            entitySnap.x = bonus.x;
-            entitySnap.y = bonus.y;
-            entitySnap.health = 1;
-            entitySnap.spriteId = 4 + bonus.type;
-            entitySnap.visible = bonus.active;
-            snapshot.entities.push_back(entitySnap);
+            printf("[Score] Player score: %d\n", player.score);
         }
     }
 
@@ -859,6 +881,8 @@ void GameState::sendSnapshotToClients() {
     SnapshotMsg netSnap;
     netSnap.entities = snapshot.entities;
     netSnap.entityCount = static_cast<uint8_t>(std::min<std::size_t>(netSnap.entities.size(), 255));
+    netSnap.playerScores = snapshot.playerScores;
+    netSnap.playerLives = snapshot.playerLives;
 
     for (const auto& c : _clients) {
         // Envoi unicast à chaque client enregistré
