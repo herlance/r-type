@@ -56,6 +56,17 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
         debugText.setFillColor(sf::Color::White);
         debugText.setPosition(8.f, 8.f);
     }
+    // Chargement des textures pour les sprites
+    if (!playerTexture.loadFromFile("ressources/player.png")) {
+        std::cerr << "cannot load ressources/player.png" << std::endl;
+    }
+    if (!enemyTexture.loadFromFile("ressources/ennemi.png")) {
+        std::cerr << "cannot load ressources/ennemi.png" << std::endl;
+    }
+    if (!missileTexture.loadFromFile("ressources/missile.png")) {
+        std::cerr << "cannot load ressources/missile.png" << std::endl;
+    }
+
     if (!audio.loadMusic("bgm", "ressources/sounds/sound.ogg")) {
         std::cerr << "cannot load ressources/sounds/sound.ogg" << std::endl;
     } else {
@@ -143,47 +154,47 @@ void GuiApp::run()
         window.clear();
         window.Handle().draw(mapSprite);
 
-        // Draw players
+        // Draw players avec sprite
         for (const auto& p : currentSnapshot.players) {
-            sf::CircleShape s(12.f);
-            s.setOrigin(12.f, 12.f);
+            sf::Sprite s;
+            s.setTexture(playerTexture);
+            s.setOrigin(playerTexture.getSize().x / 2.f, playerTexture.getSize().y / 2.f);
+            s.setScale(0.5f, 0.5f);
             s.setPosition(p.x + mapPos.x, p.y + mapPos.y);
-            s.setFillColor(sf::Color::Green);
-            // printf("Player %d at (%.2f, %.2f)\n", p.id, p.x, p.y);
             window.Handle().draw(s);
         }
-        // Draw enemies
+        // Draw enemies avec sprite
         for (const auto& e : currentSnapshot.enemies) {
-            sf::RectangleShape r(sf::Vector2f(28.f, 18.f));
-            r.setOrigin(14.f, 9.f);
+            sf::Sprite r;
+            r.setTexture(enemyTexture);
+            r.setOrigin(enemyTexture.getSize().x / 2.f, enemyTexture.getSize().y / 2.f);
+            r.setScale(0.5f, 0.5f);
             r.setPosition(e.x + mapPos.x, e.y + mapPos.y);
-            r.setFillColor(sf::Color::Red);
-            // printf("Enemy %d at (%.2f, %.2f)\n", e.id, e.x, e.y);
             window.Handle().draw(r);
         }
-        // Draw projectiles
+        // Draw projectiles avec sprite
         for (const auto& pr : currentSnapshot.projectiles) {
-            sf::CircleShape c(4.f);
-            c.setOrigin(4.f, 4.f);
+            sf::Sprite c;
+            c.setTexture(missileTexture);
+            c.setOrigin(missileTexture.getSize().x / 2.f, missileTexture.getSize().y / 2.f);
+            c.setScale(0.5f, 0.5f);
             c.setPosition(pr.x + mapPos.x, pr.y + mapPos.y);
-            c.setFillColor(sf::Color::Yellow);
-            // printf("Projectile %d at (%.2f, %.2f)\n", pr.id, pr.x, pr.y);
             window.Handle().draw(c);
         }
         // Draw powerups
-        for (const auto& pu : currentSnapshot.powerups) {
-            sf::ConvexShape sh;
-            sh.setPointCount(4);
-            float size = 8.f;
-            sh.setPoint(0, sf::Vector2f(0.f, -size));
-            sh.setPoint(1, sf::Vector2f(size, 0.f));
-            sh.setPoint(2, sf::Vector2f(0.f, size));
-            sh.setPoint(3, sf::Vector2f(-size, 0.f));
-            sh.setPosition(pu.x + mapPos.x, pu.y + mapPos.y);
-            sh.setFillColor(sf::Color::Cyan);
+        // for (const auto& pu : currentSnapshot.powerups) {
+        //     sf::ConvexShape sh;
+        //     sh.setPointCount(4);
+        //     float size = 8.f;
+        //     sh.setPoint(0, sf::Vector2f(0.f, -size));
+        //     sh.setPoint(1, sf::Vector2f(size, 0.f));
+        //     sh.setPoint(2, sf::Vector2f(0.f, size));
+        //     sh.setPoint(3, sf::Vector2f(-size, 0.f));
+        //     sh.setPosition(pu.x + mapPos.x, pu.y + mapPos.y);
+        //     sh.setFillColor(sf::Color::Cyan);
             // printf("Powerup %d at (%.2f, %.2f)\n", pu.id, pu.x, pu.y);
-            window.Handle().draw(sh);
-        }
+           // window.Handle().draw(sh);
+        //}
         }
         window.display();
         std::this_thread::sleep_for(std::chrono::milliseconds(8));

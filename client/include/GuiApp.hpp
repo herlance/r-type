@@ -54,6 +54,10 @@ private:
     InputManager input;
     sf::Texture mapTexture;
     sf::Sprite mapSprite;
+    // Textures pour les entités
+    sf::Texture playerTexture;
+    sf::Texture enemyTexture;
+    sf::Texture missileTexture;
     sf::Vector2f mapPos;
     float mapSpeed = 25.f;
     bool running;
