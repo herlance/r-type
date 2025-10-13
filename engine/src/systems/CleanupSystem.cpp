@@ -10,6 +10,7 @@
 #include "../../include/components/HealthComponent.hpp"
 #include "../../include/components/PositionComponent.hpp"
 #include "../../include/components/CollisionComponent.hpp"
+#include <iostream>
 
 void CleanupSystem::update(float /*deltaTime*/, Registry& registry)
 {
@@ -32,11 +33,20 @@ void CleanupSystem::update(float /*deltaTime*/, Registry& registry)
             shouldRemove = true;
         }
 
-        // Out of bounds (rough heuristic)
+        // Out of bounds (plus agressif pour projectiles)
         if (!shouldRemove) {
             if (auto pos = registry.getComponent<PositionComponent>(entity)) {
-                if (pos->getX() < -200.f || pos->getX() > 3000.f || pos->getY() < -200.f || pos->getY() > 3000.f)
-                    shouldRemove = true;
+                if (auto tag = registry.getComponent<TagComponent>(entity)) {
+                    if (tag->tag == "player_projectile" || tag->tag == "missile") {
+                        // Projectiles: fenêtre plus étroite, nettoyage plus rapide
+                        if (pos->getX() < -100.f || pos->getX() > 2000.f || pos->getY() < -100.f || pos->getY() > 1200.f)
+                            shouldRemove = true;
+                    }
+                } else {
+                    // Autres entités: fenêtre généreuse
+                    if (pos->getX() < -200.f || pos->getX() > 3000.f || pos->getY() < -200.f || pos->getY() > 3000.f)
+                        shouldRemove = true;
+                }
             }
         }
 
@@ -50,6 +60,9 @@ void CleanupSystem::update(float /*deltaTime*/, Registry& registry)
 
         // If decided, ask registry to kill the entity
         if (shouldRemove) {
+            auto tag = registry.getComponent<TagComponent>(entity);
+            std::cout << "[CleanupSystem] Killing entity " << static_cast<int>(entity) 
+                      << " (tag=" << (tag ? tag->tag : "none") << ")" << std::endl;
             registry.killEntity(entity);
         }
     }

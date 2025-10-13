@@ -8,6 +8,7 @@
 #include "../../include/systems/WeaponSystem.hpp"
 #include "../../include/components/WeaponComponent.hpp"
 #include "../../include/components/PositionComponent.hpp"
+#include <iostream>
 
 void WeaponSystem::update(float deltaTime, Registry& registry) {
     Registry::MissileFactory factory = registry.getMissileFactory();
@@ -22,6 +23,10 @@ void WeaponSystem::update(float deltaTime, Registry& registry) {
         if (weapon->cooldown < 0.0f)
             weapon->cooldown = 0.0f;
 
+        if (weapon->trigger) {
+            std::cout << "[WeaponSystem] Entity " << static_cast<int>(entity) << " trigger=true, cooldown=" << weapon->cooldown << std::endl;
+        }
+
         if (!weapon->trigger || weapon->cooldown > 0.0f)
             continue;
 
@@ -30,14 +35,18 @@ void WeaponSystem::update(float deltaTime, Registry& registry) {
             continue;
 
         if (factory) {
+            std::cout << "[WeaponSystem] Firing missile for entity " << static_cast<int>(entity) << std::endl;
             factory(position->getX() + weapon->spawnOffsetX,
                     position->getY() + weapon->spawnOffsetY,
                     weapon->projectileSpeed,
                     0.0f,
                     weapon->projectileDamage);
+        } else {
+            std::cout << "[WeaponSystem] Warning: No missile factory available!" << std::endl;
         }
 
         weapon->cooldown = weapon->fireRate > 0.0f ? 1.0f / weapon->fireRate : 0.0f;
         weapon->trigger = false;
+        std::cout << "[WeaponSystem] Cooldown reset to " << weapon->cooldown << " (fireRate=" << weapon->fireRate << ")" << std::endl;
     }
 }
