@@ -11,8 +11,23 @@
 #include <string>    ///< Pour std::string utilisé pour les adresses IP
 #include <vector>    ///< Pour std::vector utilisé pour les buffers de données
 #include <stdexcept> ///< Pour lancer des exceptions en cas d'erreur
-#include <arpa/inet.h> ///< Pour les fonctions de conversion IP et les structures sockaddr_in
-#include <unistd.h>    ///< Pour close() sur Linux/Unix
+
+#ifdef _WIN32
+    #ifndef WIN32_LEAN_AND_MEAN
+        #define WIN32_LEAN_AND_MEAN
+    #endif
+    #ifndef NOMINMAX
+        #define NOMINMAX
+    #endif
+    #include <winsock2.h>
+    #include <ws2tcpip.h>
+    using socket_handle = SOCKET;
+    using ssize_t = long; ///< Windows ne fournit pas ssize_t par défaut
+#else
+    #include <arpa/inet.h> ///< Pour les fonctions de conversion IP et les structures sockaddr_in
+    #include <unistd.h>    ///< Pour close() sur Linux/Unix
+    using socket_handle = int;
+#endif
 
 /**
  * @class UdpSocket
@@ -75,7 +90,7 @@ public:
     void closeSocket();
 
 private:
-    int sockfd;       ///< Descripteur du socket UDP
-    bool isbounded;   ///< Indique si le socket a été bindé sur un port
+    socket_handle sockfd; ///< Descripteur du socket UDP
+    bool isbounded;       ///< Indique si le socket a été bindé sur un port
 };
 

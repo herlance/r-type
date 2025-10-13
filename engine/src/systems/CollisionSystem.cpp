@@ -107,20 +107,10 @@ void CollisionSystem::applyDamageWithCallback(Registry& registry, Entity attacke
         std::cout << "[CollisionSystem] Player-Enemy collision: killing enemy " << static_cast<int>(attacker) 
                   << ", player health=" << targetHealth->health << std::endl;
         registry.killEntity(attacker);
-        
-        // Appeler un callback pour notifier la perte de vie du joueur
-        if (_onPlayerHit) {
-            _onPlayerHit(target);
-        }
     } else if (attackerLabel == "Player" && targetLabel == "Enemy") {
         // Collision Player -> Enemy: l'ennemi disparaît, le joueur perd de la vie
         std::cout << "[CollisionSystem] Player-Enemy collision: killing enemy " << static_cast<int>(target) 
                   << ", player health=" << attackerHealth->health << std::endl;
         registry.killEntity(target);
-        
-        // Appeler un callback pour notifier la perte de vie du joueur
-        if (_onPlayerHit) {
-            _onPlayerHit(attacker);
-        }
     }
 }
