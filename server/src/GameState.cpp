@@ -116,7 +116,14 @@ void GameState::setupEngineSystems()
         });
         _engine->addSystem(collisionSystem);
         
-        _engine->addSystem(std::make_shared<HealthSystem>());
+        // Configurer le HealthSystem avec callback pour la mort du joueur
+        auto healthSystem = std::make_shared<HealthSystem>();
+        healthSystem->setPlayerDeathCallback([this](Entity /*player*/) {
+            // Le joueur perd une vie quand il meurt
+            this->decreaseLifeForActivePlayer();
+        });
+        _engine->addSystem(healthSystem);
+        
         _engine->addSystem(std::make_shared<WeaponSystem>());
         _engine->addSystem(std::make_shared<TimerSystem>());
         _engine->addSystem(std::make_shared<ScoreSystem>());
@@ -338,9 +345,6 @@ void GameState::update(float deltaTime) {
     syncEnemiesFromECS();
     syncProjectilesFromECS();
     pruneEntityMaps();
-    
-    // Synchroniser les vies legacy avec les HealthComponent ECS
-    syncPlayerLivesWithHealthComponent();
 
     // Fixed tick system for consistent game logic timing
     // Ensures game logic runs at consistent intervals regardless of frame rate
@@ -722,39 +726,12 @@ void GameState::addScoreToActivePlayer(int points) {
     }
 }
 
-void GameState::syncPlayerLivesWithHealthComponent() {
-    // Synchroniser _lives avec le HealthComponent de chaque joueur ECS
-    if (!_engine) return;
-    
-    for (Entity entity : _engine->getRegistry().getAliveEntities()) {
-        auto tag = _engine->getRegistry().getComponent<TagComponent>(entity);
-        auto health = _engine->getRegistry().getComponent<HealthComponent>(entity);
-        
-        if (!tag || !health || tag->tag != "Player") continue;
-        
-        // Trouver le clientId correspondant à cette entité
-        int clientId = -1;
-        for (const auto& pair : _playerEntities) {
-            if (pair.second == entity) {
-                clientId = pair.first;
-                break;
-            }
-        }
-        
-        if (clientId != -1) {
-            // Synchroniser les vies avec le HealthComponent
-            int newLives = std::max(0, health->health);
-            if (_lives[clientId] != newLives) {
-                std::cout << "[GameState] Syncing player " << clientId << " lives: " 
-                          << _lives[clientId] << " -> " << newLives << " (health=" << health->health << ")" << std::endl;
-                _lives[clientId] = newLives;
-                
-                // Vérifier game over
-                if (_lives[clientId] <= 0) {
-                    std::cout << "[GameState] Client " << clientId << " GAME OVER!" << std::endl;
-                    gameState = 1;  // Set game state to game over
-                }
-            }
+void GameState::decreaseLifeForActivePlayer() {
+    // Diminuer une vie à tous les joueurs actifs
+    for (const auto& player : players) {
+        if (player.active) {
+            decreaseLife(player.clientId);
+            std::cout << "[GameState] Player " << player.clientId << " died! Life decreased" << std::endl;
         }
     }
 }

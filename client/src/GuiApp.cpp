@@ -55,6 +55,19 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
         debugText.setCharacterSize(16);
         debugText.setFillColor(sf::Color::White);
         debugText.setPosition(8.f, 8.f);
+        
+        // Initialiser les textes de score et vies
+        scoreText.setFont(debugFont);
+        scoreText.setCharacterSize(20);
+        scoreText.setFillColor(sf::Color::Yellow);
+        scoreText.setPosition(10.f, 40.f);
+        scoreText.setString("Score: 0");
+        
+        livesText.setFont(debugFont);
+        livesText.setCharacterSize(20);
+        livesText.setFillColor(sf::Color::Red);
+        livesText.setPosition(10.f, 70.f);
+        livesText.setString("Lives: 3");
     }
     // Chargement des textures pour les sprites
     if (!playerTexture.loadFromFile("ressources/player.png")) {
@@ -70,7 +83,7 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
     if (!audio.loadMusic("bgm", "ressources/sounds/sound.ogg")) {
         std::cerr << "cannot load ressources/sounds/sound.ogg" << std::endl;
     } else {
-        audio.playMusic("bgm", true, 70.f);
+       // audio.playMusic("bgm", true, 70.f);
     }
 }
 
@@ -139,6 +152,9 @@ void GuiApp::run()
                     SnapshotParser parser(dataPtr, dataSize);
                     currentSnapshot = parser.parse();
                     
+                    // Mettre à jour l'affichage du score et des vies
+                    updateScoreAndLivesDisplay();
+                    
                     // Vérifier l'état du jeu - fermer la fenêtre si Game Over
                     if (currentSnapshot.gameState == 1) {
                         std::cout << "GAME OVER! Fermeture de la fenêtre..." << std::endl;
@@ -204,11 +220,30 @@ void GuiApp::run()
             // printf("Powerup %d at (%.2f, %.2f)\n", pu.id, pu.x, pu.y);
            // window.Handle().draw(sh);
         //}
+        
+        // Afficher le score et les vies
+        window.Handle().draw(scoreText);
+        window.Handle().draw(livesText);
         }
         window.display();
         std::this_thread::sleep_for(std::chrono::milliseconds(8));
     }
     audio.stopAllMusic();
+}
+
+void GuiApp::updateScoreAndLivesDisplay() {
+    // Mettre à jour l'affichage du score et des vies avec les données du snapshot
+    if (!currentSnapshot.playerScores.empty()) {
+        // Prendre le score du premier joueur (clientId = 1 généralement)
+        auto scoreIt = currentSnapshot.playerScores.begin();
+        scoreText.setString("Score: " + std::to_string(scoreIt->second));
+    }
+    
+    if (!currentSnapshot.playerLives.empty()) {
+        // Prendre les vies du premier joueur
+        auto livesIt = currentSnapshot.playerLives.begin();
+        livesText.setString("Lives: " + std::to_string(livesIt->second));
+    }
 }
 
 
