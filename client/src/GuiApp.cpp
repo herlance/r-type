@@ -154,6 +154,15 @@ void GuiApp::run()
         window.clear();
         window.Handle().draw(mapSprite);
 
+        // Afficher score et vies (pour le joueur local / premier joueur reçu)
+        if (!currentSnapshot.players.empty()) {
+            const auto& p0 = currentSnapshot.players.front();
+            std::ostringstream info;
+            info << "Score: " << p0.score << "  Lives: " << p0.lives;
+            debugText.setString(info.str());
+            window.Handle().draw(debugText);
+        }
+
         // Draw players avec sprite
         for (const auto& p : currentSnapshot.players) {
             sf::Sprite s;

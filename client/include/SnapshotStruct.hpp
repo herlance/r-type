@@ -21,6 +21,7 @@ struct PlayerSnapshot {
     float x, y;
     float health;
     uint32_t score;
+    int lives;
 };
 
 struct EnemySnapshot {
