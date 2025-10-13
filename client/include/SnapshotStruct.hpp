@@ -47,6 +47,7 @@ struct GameSnapshot {
     uint64_t timestamp;
     float scroll_position;
     uint32_t current_wave;
+    int gameState;  // 0=running, 1=game over, 2=victory
     std::vector<PlayerSnapshot> players;
     std::vector<EnemySnapshot> enemies;
     std::vector<ProjectileSnapshot> projectiles;
