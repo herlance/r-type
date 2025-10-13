@@ -35,7 +35,7 @@ GameSnapshot SnapshotParser::parse()
                 p.health = static_cast<float>(e.health);
                 p.score = 0;
                 out.players.push_back(p);
-                std::cout << " [Player] " << p.id << " at (" << p.x << ", " << p.y << ")" << std::endl;
+                //std::cout << " [Player] " << p.id << " at (" << p.x << ", " << p.y << ")" << std::endl;
             } break;
             case 1: { // enemy
                 EnemySnapshot en{};
