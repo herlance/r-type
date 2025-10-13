@@ -8,17 +8,17 @@ file(GLOB_RECURSE CLIENT_HEADERS CONFIGURE_DEPENDS
 
 add_executable(r-type_client ${CLIENT_SOURCES} ${CLIENT_HEADERS})
 
-# Include directories for our local headers
+# Include directories for headers
 target_include_directories(r-type_client PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
-# Prefer Conan-provided SFML target (CMakeDeps). If not present, fall back to find_package.
-if(TARGET sfml-system AND TARGET sfml-window AND TARGET sfml-graphics AND TARGET sfml-network AND TARGET sfml-audio)
-    target_link_libraries(r-type_client PRIVATE engine sfml-system sfml-window sfml-graphics sfml-network sfml-audio)
-elseif(TARGET sfml::sfml)
-    target_link_libraries(r-type_client PRIVATE engine sfml::sfml)
+target_link_libraries(r-type_client PRIVATE engine)
+
+# Attempt to link SFML if available (prefer package manager to provide SFML::Graphics)
+find_package(SFML 2.5 COMPONENTS network graphics window system audio QUIET)
+if(SFML_FOUND)
+  target_link_libraries(r-type_client PRIVATE engine sfml-network sfml-graphics sfml-window sfml-system sfml-audio)
 else()
-    find_package(SFML REQUIRED COMPONENTS system window graphics network audio)
-    target_link_libraries(r-type_client PRIVATE engine sfml::sfml)
+  message(FATAL_ERROR "SFML (avec network) n'a pas été trouvé. Installez les libs dev SFML ou configurez votre package manager.")
 endif()
 
 # For debugging, expose macro

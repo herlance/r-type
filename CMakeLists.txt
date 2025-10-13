@@ -43,29 +43,6 @@ else()
   endif()
 endif()
 
-# --- Import Conan dependencies -------------------
-# Import all the packages from Conan
-include_directories(/usr/include)
-find_package(spdlog REQUIRED)
-find_package(GTest REQUIRED)
-# Dépendances transitives de SFML (nécessaires avant l'inclusion des cibles SFML)
-find_package(opengl_system REQUIRED)
-# xorg and libudev are Linux-specific; skip them on macOS/Windows
-if(UNIX AND NOT APPLE)
-  find_package(xorg REQUIRED)
-  find_package(libudev REQUIRED)
-else()
-  message(STATUS "Skipping xorg/libudev lookups on non-Linux platform")
-endif()
-
-# Charger les cibles SFML générées par Conan (CMakeDeps) après leurs dépendances
-if(EXISTS "${CMAKE_BINARY_DIR}/SFMLTargets.cmake")
-  include("${CMAKE_BINARY_DIR}/SFMLTargets.cmake")
-  message(STATUS "SFML targets loaded via CMakeDeps")
-endif()
-
-# Note: SFML targets are created automatically by CMakeDeps and available as sfml::sfml
-
 # --- Subprojects -----------------------------------
 # Structure recommandée :
 #  /engine
@@ -88,5 +65,5 @@ include(InstallRequiredSystemLibraries)
 set(CPACK_GENERATOR "ZIP")
 set(CPACK_PACKAGE_NAME "r-type")
 set(CPACK_PACKAGE_VERSION ${PROJECT_VERSION})
-# install(TARGETS r-type_server RUNTIME DESTINATION bin)  # No targets to install for now
+install(TARGETS r-type_server r-type_client RUNTIME DESTINATION bin)
 include(CPack)
