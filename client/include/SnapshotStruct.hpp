@@ -36,6 +36,7 @@ struct ProjectileSnapshot {
     float x, y;
     float vx, vy;
     uint32_t owner_id;
+    uint8_t type; // 3 = player projectile, 4 = enemy projectile
 };
 
 struct PowerUpSnapshot {
