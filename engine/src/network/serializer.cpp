@@ -103,66 +103,51 @@ std::vector<uint8_t> Serializer::serializeSnapshot(const SnapshotMsg& msg)
     buffer.reserve(1 + msg.entities.size() * sizeof(EntitySnapshot));
 
     // 1️⃣ Ajoute le nombre total d’entités dans le snapshot
-    buffer.push_back(static_cast<uint8_t>(msg.entities.size()));
-
-    // 2️⃣ Sérialise chaque entité une à une
-    for (const auto& e : msg.entities) {
-        // Sérialise l’identifiant unique de l’entité
-    buffer.reserve(1 + msg.entityCount * sizeof(EntitySnapshot));
-
-    // 1. Nombre d'entités (utiliser entityCount, pas entities.size() !)
     buffer.push_back(msg.entityCount);
 
-    // 2. Sérialiser seulement les entités limitées par entityCount
+    // 2️⃣ Sérialise seulement les entités limitées par entityCount
     size_t entitiesToSerialize = std::min<size_t>(msg.entityCount, msg.entities.size());
-    
+
     // Debug: vérifier cohérence
     if (msg.entities.size() > msg.entityCount) {
-        std::cout << "[Serializer] WARNING: entities.size()=" << msg.entities.size() 
-                  << " > entityCount=" << static_cast<int>(msg.entityCount) 
+        std::cout << "[Serializer] WARNING: entities.size()=" << msg.entities.size()
+                  << " > entityCount=" << static_cast<int>(msg.entityCount)
                   << ", serializing only " << entitiesToSerialize << std::endl;
     }
-    
+
     for (size_t i = 0; i < entitiesToSerialize; ++i) {
         const auto& e = msg.entities[i];
         // id
         buffer.insert(buffer.end(),
                       reinterpret_cast<const uint8_t*>(&e.id),
                       reinterpret_cast<const uint8_t*>(&e.id) + sizeof(e.id));
-
-        // Sérialise le type d’entité (joueur, ennemi, missile, etc.)
+        // type
         buffer.insert(buffer.end(),
                       reinterpret_cast<const uint8_t*>(&e.type),
                       reinterpret_cast<const uint8_t*>(&e.type) + sizeof(e.type));
-
-        // Sérialise la position X
+        // x
         buffer.insert(buffer.end(),
                       reinterpret_cast<const uint8_t*>(&e.x),
                       reinterpret_cast<const uint8_t*>(&e.x) + sizeof(e.x));
-
-        // Sérialise la position Y
+        // y
         buffer.insert(buffer.end(),
                       reinterpret_cast<const uint8_t*>(&e.y),
                       reinterpret_cast<const uint8_t*>(&e.y) + sizeof(e.y));
-
-        // Sérialise les points de vie de l’entité
+        // health
         buffer.insert(buffer.end(),
                       reinterpret_cast<const uint8_t*>(&e.health),
                       reinterpret_cast<const uint8_t*>(&e.health) + sizeof(e.health));
-
-        // Sérialise l’identifiant du sprite (pour l’affichage)
+        // spriteId
         buffer.insert(buffer.end(),
                       reinterpret_cast<const uint8_t*>(&e.spriteId),
                       reinterpret_cast<const uint8_t*>(&e.spriteId) + sizeof(e.spriteId));
-
-        // Sérialise l’état de visibilité (booléen)
+        // visible
         buffer.push_back(static_cast<uint8_t>(e.visible));
     }
 
     // Retourne le tampon binaire complet
     return buffer;
 }
-
 
 // Désérialisation d’un message SNAPSHOT reçu du serveur
 SnapshotMsg Serializer::deserializeSnapshot(const std::vector<uint8_t>& buf)

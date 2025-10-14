@@ -1,9 +1,3 @@
-Voici la documentation complète du module réseau pour R-Type, prête à être exportée en PDF.
-
----
-
-# Documentation du module réseau R-Type
-
 1. Protocole Réseau (Protocol / NetMessage)
 Description générale
 
@@ -93,7 +87,3 @@ Classe pour gérer un socket UDP non bloquant : création, bind, envoi, récepti
 
 * `sockfd` : descripteur du socket
 * `isbounded` : indique si le socket est bindé
-
----
-
-**Fin de la documentation du module réseau R-Type.**

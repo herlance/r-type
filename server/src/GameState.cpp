@@ -38,6 +38,8 @@
 #include "../../engine/include/components/HealthComponent.hpp"
 #include "../../engine/include/components/TagComponent.hpp"
 #include "../../engine/include/components/DamageComponent.hpp"
+#include "../../engine/include/components/WeaponComponent.hpp"
+
 
 // Systèmes ECS
 #include "../../engine/include/systems/InputSystem.hpp"
