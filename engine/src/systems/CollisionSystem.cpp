@@ -101,6 +101,12 @@ void CollisionSystem::applyDamageWithCallback(Registry& registry, Entity attacke
             if (_onEnemyKilled) {
                 _onEnemyKilled(target);
             }
+        } else if (targetLabel == "Player" && attackerLabel == "enemy_projectile") {
+            // Missile ennemi touche le joueur: le joueur meurt
+            std::cout << "[CollisionSystem] GAME OVER: Player hit by enemy projectile! Player health=" 
+                      << targetHealth->health << std::endl;
+            targetHealth->health = 0; // Tue immédiatement le joueur
+            // Le joueur devrait être marqué comme mort pour arrêter le jeu
         }
     } else if (attackerLabel == "Enemy" && targetLabel == "Player") {
         // Collision Enemy -> Player: l'ennemi disparaît, le joueur perd de la vie
