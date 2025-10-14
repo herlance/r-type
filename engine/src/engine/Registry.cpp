@@ -8,6 +8,10 @@
 #include "../../include/engine/Registry.hpp"
 #include <algorithm>
 
+/**
+ * @brief Initialize Registry with default values
+ * Sets up entity ID counter and missile factories to null
+ */
 Registry::Registry() : _nextEntityId(0), _missileFactory(nullptr), _enemyMissileFactory(nullptr) {
 }
 
