@@ -82,6 +82,7 @@ GameState::GameState()
     , nextBonusId(1)
     , gameTime(0.0f)
     , _uptime(0.0f)
+    , _victoryTime(0.0f)
     , lastTick(std::chrono::steady_clock::now())
     , gameState(0)
 {
@@ -270,6 +271,7 @@ void GameState::init() {
 
     // Reset all game state variables to initial values
     gameTime = 0.0f;                    // Reset elapsed time
+    _victoryTime = 0.0f;                // Reset victory timer
     gameState = 0;                      // Set game state to running (0 = running)
     players.clear();                    // Remove all existing players
     enemies.clear();                    // Remove all existing enemies
@@ -327,6 +329,58 @@ void GameState::init() {
 }
 
 /**
+ * @brief Reset game environment for next level while keeping connected players
+ * 
+ * Clears enemies, bullets, and bonuses but preserves players and their scores.
+ * Used for level transitions without disconnecting players.
+ */
+void GameState::resetLevel() {
+    std::cout << "[GameState] Resetting level (keeping players)..." << std::endl;
+
+    // Clear only game entities, not players
+    enemies.clear();                    // Remove all existing enemies
+    bullets.clear();                    // Remove all existing bullets
+    bonuses.clear();                    // Remove all existing bonuses
+
+    // Clear ECS entities except players
+    _enemyEntities.clear();
+    _projectileEntities.clear();
+    _bonusEntities.clear();
+    // Note: _playerEntities are kept to preserve connected players
+
+    // Reset all players to starting position for new level
+    for (auto& player : players) {
+        player.x = 100.0f;              // Reset to starting X position
+        player.y = 400.0f;              // Reset to starting Y position
+        player.active = true;           // Make sure player is active
+    }
+
+    // Synchronize ECS player positions with reset positions
+    if (_engine) {
+        auto& reg = _engine->getRegistry();
+        for (auto& [playerId, entity] : _playerEntities) {
+            if (auto pos = reg.getComponent<PositionComponent>(entity)) {
+                pos->setX(100.0f);
+                pos->setY(400.0f);
+            }
+        }
+    }
+
+    // Reset game timing but keep scores and lives
+    gameTime = 0.0f;                    // Reset elapsed time for new level
+    _victoryTime = 0.0f;                // Reset victory timer
+    gameState = 0;                      // Set game state to running
+
+    // Reset only enemy/bullet/bonus ID counters, keep player IDs
+    nextEnemyId = 1;                    // Reset enemy ID counter
+    nextBulletId = 1;                   // Reset bullet ID counter
+    nextBonusId = 1;                    // Reset bonus ID counter
+    // Note: nextPlayerId is NOT reset to preserve player connections
+
+    std::cout << "[GameState] Level reset complete, game ready for next level" << std::endl;
+}
+
+/**
  * @brief Advance simulation by the provided delta time.
  *
  * Updates ECS systems, synchronizes legacy caches, and triggers fixed ticks when players are
@@ -339,7 +393,7 @@ void GameState::update(float deltaTime) {
     // Accumulate total game time for time-based calculations
     gameTime += deltaTime;
 
-    // Check for victory condition (survive for 30 seconds)
+        // Check for victory condition (survive for 30 seconds)
     if (gameTime >= 30.0f && gameState == 0) {
         std::cout << "[GameState] VICTORY! Players survived 30 seconds!" << std::endl;
         gameState = 2;              // Set game state to victory

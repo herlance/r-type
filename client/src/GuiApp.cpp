@@ -10,6 +10,8 @@
 #include <thread>
 #include <chrono>
 #include <string>
+#include <array>
+#include <cmath>
 #include "../include/MapManager.hpp"
 #include "../include/InputManager.hpp"
 #include "../include/SnapshotParser.hpp"
@@ -68,6 +70,29 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
         livesText.setFillColor(sf::Color::Red);
         livesText.setPosition(10.f, 70.f);
         livesText.setString("Lives: 3");
+        
+        // Initialiser l'interface de victoire
+        showingVictoryScreen = false;
+        victoryAnimationTime = 0.0f;
+        
+        victoryTitle.setFont(debugFont);
+        victoryTitle.setCharacterSize(48);
+        victoryTitle.setFillColor(sf::Color::Green);
+        victoryTitle.setString("NIVEAU TERMINÉ!");
+        
+        victorySubtitle.setFont(debugFont);
+        victorySubtitle.setCharacterSize(24);
+        victorySubtitle.setFillColor(sf::Color::White);
+        victorySubtitle.setString("Félicitations!");
+        
+        nextLevelText.setFont(debugFont);
+        nextLevelText.setCharacterSize(20);
+        nextLevelText.setFillColor(sf::Color::Cyan);
+        nextLevelText.setString("Préparation du niveau suivant...");
+        
+        // Overlay semi-transparent pour l'arrière-plan
+        victoryOverlay.setSize(sf::Vector2f(static_cast<float>(width), static_cast<float>(height)));
+        victoryOverlay.setFillColor(sf::Color(0, 0, 0, 150)); // Noir semi-transparent
     }
     // Chargement des textures pour les sprites
     if (!playerTexture.loadFromFile("ressources/player.png")) {
@@ -104,6 +129,22 @@ void GuiApp::run()
         window.pollEvents();
         audio.update();
         rtype::manageViewMap(mapSprite, mapPos, mapSpeed, dt);
+        
+        // Victory screen animation disabled for now
+        /*
+        // Mise à jour de l'animation de victoire
+        if (showingVictoryScreen) {
+            victoryAnimationTime += dt;
+            
+            // Après 5 secondes, on remet le jeu en état normal (le serveur devrait avoir reseté)
+            if (victoryAnimationTime >= 5.0f && currentSnapshot.gameState == 0) {
+                std::cout << "[GuiApp] Victory screen ending - transitioning to next level!" << std::endl;
+                showingVictoryScreen = false;
+                victoryAnimationTime = 0.0f;
+                std::cout << "[GuiApp] Retour au jeu normal - Niveau suivant!" << std::endl;
+            }
+        }
+        */
 
     {
     auto actions = input.poll();
@@ -161,7 +202,7 @@ void GuiApp::run()
                         window.Handle().close();
                         running = false;
                     } else if (currentSnapshot.gameState == 2) {
-                        std::cout << "VICTORY! Niveau terminé! Fermeture de la fenêtre..." << std::endl;
+                        std::cout << "VICTORY! Vous avez survécu 30 secondes! Fermeture de la fenêtre..." << std::endl;
                         window.Handle().close();
                         running = false;
                     }
@@ -219,6 +260,14 @@ void GuiApp::run()
         window.Handle().draw(scoreText);
         window.Handle().draw(livesText);
         
+        // Victory screen rendering disabled for now
+        /*
+        // Afficher l'écran de victoire par-dessus le jeu
+        if (showingVictoryScreen) {
+            renderVictoryScreen();
+        }
+        */
+        
         window.display();
         std::this_thread::sleep_for(std::chrono::milliseconds(8));
     }
@@ -237,5 +286,59 @@ void GuiApp::updateScoreAndLivesDisplay() {
         // Prendre les vies du premier joueur
         auto livesIt = currentSnapshot.playerLives.begin();
         livesText.setString("Lives: " + std::to_string(livesIt->second));
+    }
+}
+
+void GuiApp::renderVictoryScreen() {
+    // Animation pulsante pour le titre
+    float pulse = (std::sin(victoryAnimationTime * 3.0f) + 1.0f) / 2.0f; // 0 à 1
+    sf::Uint8 alpha = static_cast<sf::Uint8>(200 + pulse * 55); // 200 à 255
+    
+    victoryTitle.setFillColor(sf::Color(0, 255, 0, alpha));
+    
+    // Centrer les textes
+    sf::Vector2u windowSize = window.Handle().getSize();
+    float centerX = windowSize.x / 2.0f;
+    float centerY = windowSize.y / 2.0f;
+    
+    // Position du titre
+    sf::FloatRect titleBounds = victoryTitle.getLocalBounds();
+    victoryTitle.setPosition(centerX - titleBounds.width / 2.0f, centerY - 100.0f);
+    
+    // Position du sous-titre
+    sf::FloatRect subtitleBounds = victorySubtitle.getLocalBounds();
+    victorySubtitle.setPosition(centerX - subtitleBounds.width / 2.0f, centerY - 30.0f);
+    
+    // Position du texte de niveau suivant (apparaît après 2 secondes)
+    if (victoryAnimationTime > 2.0f) {
+        sf::FloatRect nextLevelBounds = nextLevelText.getLocalBounds();
+        nextLevelText.setPosition(centerX - nextLevelBounds.width / 2.0f, centerY + 50.0f);
+        
+        // Animation clignotante pour le texte de niveau suivant
+        float blink = std::sin(victoryAnimationTime * 4.0f);
+        if (blink > 0.0f) {
+            nextLevelText.setFillColor(sf::Color::Cyan);
+        } else {
+            nextLevelText.setFillColor(sf::Color(0, 255, 255, 100));
+        }
+    }
+    
+    // Dessiner l'overlay et les textes
+    window.Handle().draw(victoryOverlay);
+    window.Handle().draw(victoryTitle);
+    window.Handle().draw(victorySubtitle);
+    
+    if (victoryAnimationTime > 2.0f) {
+        window.Handle().draw(nextLevelText);
+    }
+}
+
+void GuiApp::sendHello() {
+    std::cout << "[GuiApp] Sending HELLO message to rejoin game after victory..." << std::endl;
+    uint8_t hello = static_cast<uint8_t>(0x01);
+    if (socket.send(&hello, sizeof(hello), serverIp, serverPort) != sf::Socket::Done) {
+        std::cerr << "[GuiApp] Failed to send HELLO message for new level" << std::endl;
+    } else {
+        std::cout << "[GuiApp] HELLO sent for new level transition successfully" << std::endl;
     }
 }
