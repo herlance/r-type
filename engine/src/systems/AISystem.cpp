@@ -45,14 +45,14 @@ void AISystem::update(float deltaTime, Registry& registry) {
         auto tag = registry.getComponent<TagComponent>(entity);
         
         if (weapon && tag && tag->tag == "Enemy") {
-            // Debug: Log every 120 frames (2 seconds)
-            if (frameCounter % 120 == 0) {
+            // Debug: Log every few frames for diagnostics
+            if (frameCounter % DEBUG_LOG_FREQUENCY == 0) {
                 std::cout << "[AISystem] Found enemy entity " << static_cast<int>(entity) 
                           << " with weapon (cooldown=" << weapon->cooldown << ")" << std::endl;
             }
             
-            // Enemies shoot randomly with a higher probability for testing
-            if (shootChance(gen) < 0.02) { // Increased to 2% chance per frame for more visible testing
+            // Enemies shoot randomly with configurable probability
+            if (shootChance(gen) < ENEMY_SHOOTING_PROBABILITY) {
                 weapon->trigger = true;
                 std::cout << "[AISystem] Enemy " << static_cast<int>(entity) << " triggered to shoot!" << std::endl;
             }
