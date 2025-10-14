@@ -27,6 +27,13 @@
 #include <cstdlib>  // For rand() and srand()
 #include <memory>
 
+// Server Game Configuration Constants
+namespace {
+    constexpr float ENEMY_SPAWN_INTERVAL = 2.0f;
+    constexpr float CLEANUP_RANGE_MULTIPLIER = 1.5f;
+    constexpr int MAX_ENEMIES_ON_SCREEN = 10;
+    constexpr float VICTORY_TIME_SECONDS = 30.0f;
+}
 
 #include "../../engine/include/engine/Entity.hpp"
 #include "../../engine/include/components/VelocityComponent.hpp"
