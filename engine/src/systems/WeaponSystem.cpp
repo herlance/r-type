@@ -60,14 +60,14 @@ void WeaponSystem::update(float deltaTime, Registry& registry) {
                         position->getY() + weapon->spawnOffsetY,
                         weapon->projectileSpeed,
                         0.0f,
-                        weapon->projectileDamage);
+                        PROJECTILE_ID_ENEMY);
         } else if (!isEnemy && factory) {
             std::cout << "[WeaponSystem] Player firing missile for entity " << static_cast<int>(entity) << std::endl;
             factory(position->getX() + weapon->spawnOffsetX,
                     position->getY() + weapon->spawnOffsetY,
                     weapon->projectileSpeed,
                     0.0f,
-                    weapon->projectileDamage);
+                    PROJECTILE_ID_PLAYER);
         } else {
             std::cout << "[WeaponSystem] Warning: No appropriate missile factory available! isEnemy=" << isEnemy 
                       << ", enemyFactory=" << (enemyFactory ? "OK" : "NULL") 
