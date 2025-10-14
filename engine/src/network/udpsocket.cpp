@@ -10,23 +10,6 @@
 #include <cstring>
 #include <stdexcept>
 
-#ifdef _WIN32
-    #ifndef WIN32_LEAN_AND_MEAN
-        #define WIN32_LEAN_AND_MEAN
-    #endif
-    #ifndef NOMINMAX
-        #define NOMINMAX
-    #endif
-    #include <winsock2.h>
-    #include <ws2tcpip.h>
-    #include <windows.h>
-#else
-    #include <fcntl.h>
-    #include <netdb.h>
-    #include <unistd.h>
-    #include <arpa/inet.h>
-#endif
-
 /**
  * @file UdpSocket.cpp
  * @brief Implémentation d'un socket UDP non bloquant pour envoyer et recevoir des données.
@@ -35,8 +18,14 @@
  * envoyer et recevoir des messages de manière non bloquante.
  */
 
-
-#ifndef _WIN32
+// Gestion multiplateforme des headers réseau
+#ifdef _WIN32
+    // Les headers Windows sont déjà inclus via udpsocket.hpp
+    #pragma comment(lib, "ws2_32.lib")
+#else
+    #include <fcntl.h>
+    #include <unistd.h>
+    #include <netdb.h>
     #include <errno.h>
 #endif
 
@@ -58,26 +47,39 @@
  *
  * @throws std::runtime_error si la création du socket échoue.
  */
-UdpSocket::UdpSocket() : sockfd(static_cast<socket_handle>(-1)), isbounded(false) {
+UdpSocket::UdpSocket() : 
 #ifdef _WIN32
+    sockfd(INVALID_SOCKET), 
+#else
+    sockfd(-1), 
+#endif
+    isbounded(false) 
+{
+#ifdef _WIN32
+    // Initialiser Winsock sur Windows
     WSADATA wsaData;
-    if (WSAStartup(MAKEWORD(2, 2), &wsaData) != 0)
-        throw std::runtime_error("Erreur : impossible d'initialiser Winsock");
+    if (WSAStartup(MAKEWORD(2, 2), &wsaData) != 0) {
+        throw std::runtime_error("Erreur : WSAStartup failed");
+    }
 #endif
 
     // Création du socket UDP
-    sockfd = static_cast<socket_handle>(socket(AF_INET, SOCK_DGRAM, 0));
-    if (sockfd == static_cast<socket_handle>(-1)
+    sockfd = socket(AF_INET, SOCK_DGRAM, 0);
 #ifdef _WIN32
-        || sockfd == INVALID_SOCKET
-#endif
-    )
+    if (sockfd == INVALID_SOCKET)
         throw std::runtime_error("Erreur : impossible de créer le socket UDP");
-
-#ifdef _WIN32
+    
+    // Mettre le socket en mode non bloquant (Windows)
     u_long mode = 1;
-    ioctlsocket(sockfd, FIONBIO, &mode);
+    if (ioctlsocket(sockfd, FIONBIO, &mode) != 0) {
+        closesocket(sockfd);
+        throw std::runtime_error("Erreur : impossible de mettre le socket en mode non bloquant");
+    }
 #else
+    if (sockfd < 0)
+        throw std::runtime_error("Erreur : impossible de créer le socket UDP");
+    
+    // Mettre le socket en mode non bloquant (Unix/Linux)
     fcntl(sockfd, F_SETFL, O_NONBLOCK);
 #endif
 }
@@ -89,9 +91,6 @@ UdpSocket::UdpSocket() : sockfd(static_cast<socket_handle>(-1)), isbounded(false
  */
 UdpSocket::~UdpSocket() {
     closeSocket();
-#ifdef _WIN32
-    WSACleanup();
-#endif
 }
 
 /**
@@ -104,15 +103,18 @@ void UdpSocket::bindSocket(int port) {
     sockaddr_in addr{};               ///< Structure contenant l'adresse IP et le port
     addr.sin_family = AF_INET;         ///< Famille d'adresse IPv4
     addr.sin_addr.s_addr = INADDR_ANY; ///< Accepte toutes les interfaces locales
-    addr.sin_port = htons(port);       ///< Convertit le port en format réseau (big-endian)
+    addr.sin_port = htons(static_cast<u_short>(port));       ///< Convertit le port en format réseau (big-endian)
 
-    if (bind(sockfd, (sockaddr*)&addr, sizeof(addr)) < 0) {
 #ifdef _WIN32
-        throw std::runtime_error("Erreur : impossible de binder le socket sur le port " + std::to_string(port));
-#else
-        throw std::runtime_error("Erreur : impossible de binder le socket sur le port " + std::to_string(port));
-#endif
+    if (bind(sockfd, (sockaddr*)&addr, sizeof(addr)) == SOCKET_ERROR) {
+        throw std::runtime_error("Erreur : impossible de binder le socket sur le port " + std::to_string(port) + 
+                                " (Erreur: " + std::to_string(WSAGetLastError()) + ")");
     }
+#else
+    if (bind(sockfd, (sockaddr*)&addr, sizeof(addr)) < 0) {
+        throw std::runtime_error("Erreur : impossible de binder le socket sur le port " + std::to_string(port));
+    }
+#endif
 
     isbounded = true; ///< Marque le socket comme bindé
     std::cout << "[UDP] Socket bindé sur le port " << port << std::endl;
@@ -127,20 +129,31 @@ void UdpSocket::bindSocket(int port) {
  * @throws std::runtime_error si l'envoi échoue ou si l'adresse est invalide
  */
 void UdpSocket::sendTo(const std::vector<uint8_t>& data, const std::string& host, int port) {
+#ifdef _WIN32
+    if (sockfd == INVALID_SOCKET)
+        throw std::runtime_error("Erreur : socket non initialisé");
+#else
     if (sockfd < 0)
         throw std::runtime_error("Erreur : socket non initialisé");
+#endif
 
     sockaddr_in dest{};
     dest.sin_family = AF_INET;
-    dest.sin_port = htons(port);
+    dest.sin_port = htons(static_cast<u_short>(port));
 
     if (inet_pton(AF_INET, host.c_str(), &dest.sin_addr) <= 0) {
         throw std::runtime_error("Erreur : adresse IP invalide (" + host + ")");
     }
 
-    ssize_t sent = static_cast<ssize_t>(sendto(sockfd, reinterpret_cast<const char*>(data.data()), static_cast<int>(data.size()), 0, (sockaddr*)&dest, sizeof(dest)));
+#ifdef _WIN32
+    int sent = sendto(sockfd, reinterpret_cast<const char*>(data.data()), static_cast<int>(data.size()), 0, (sockaddr*)&dest, sizeof(dest));
+    if (sent == SOCKET_ERROR)
+        throw std::runtime_error("Erreur lors de l'envoi UDP : " + std::to_string(WSAGetLastError()));
+#else
+    ssize_t sent = sendto(sockfd, data.data(), data.size(), 0, (sockaddr*)&dest, sizeof(dest));
     if (sent < 0)
-        throw std::runtime_error("Erreur lors de l'envoi UDP");
+        throw std::runtime_error("Erreur lors de l'envoi UDP : " + std::string(strerror(errno)));
+#endif
 }
 
 /**
@@ -153,14 +166,23 @@ void UdpSocket::sendTo(const std::vector<uint8_t>& data, const std::string& host
  * @throws std::runtime_error si le socket n'est pas initialisé
  */
 ssize_t UdpSocket::receiveFrom(std::vector<uint8_t>& buffer, std::string& senderHost, int& senderPort) {
+#ifdef _WIN32
+    if (sockfd == INVALID_SOCKET)
+        throw std::runtime_error("Erreur : socket non initialisé");
+#else
     if (sockfd < 0)
         throw std::runtime_error("Erreur : socket non initialisé");
+#endif
 
     sockaddr_in sender{};
     socklen_t senderLen = sizeof(sender);
 
     // Lecture non bloquante
-    ssize_t received = static_cast<ssize_t>(recvfrom(sockfd, reinterpret_cast<char*>(buffer.data()), static_cast<int>(buffer.size()), 0, (sockaddr*)&sender, &senderLen));
+#ifdef _WIN32
+    int received = recvfrom(sockfd, reinterpret_cast<char*>(buffer.data()), static_cast<int>(buffer.size()), 0, (sockaddr*)&sender, &senderLen);
+#else
+    ssize_t received = recvfrom(sockfd, buffer.data(), buffer.size(), 0, (sockaddr*)&sender, &senderLen);
+#endif
 
     if (received > 0) {
         char hostBuffer[INET_ADDRSTRLEN];
@@ -169,5 +191,26 @@ ssize_t UdpSocket::receiveFrom(std::vector<uint8_t>& buffer, std::string& sender
         senderPort = ntohs(sender.sin_port); // Convertit le port en format hôte
     }
 
-    return received; // -1 si aucune donnée, sinon le nombre d’octets lus
+    return received; // -1 si aucune donnée, sinon le nombre d'octets lus
+}
+
+/**
+ * @brief Ferme le socket UDP
+ *
+ * Libère les ressources associées au socket.
+ */
+void UdpSocket::closeSocket() {
+#ifdef _WIN32
+    if (sockfd != INVALID_SOCKET) {
+        closesocket(sockfd);
+        sockfd = INVALID_SOCKET;
+        WSACleanup();
+    }
+#else
+    if (sockfd >= 0) {
+        close(sockfd);
+        sockfd = -1;
+    }
+#endif
+    isbounded = false;
 }

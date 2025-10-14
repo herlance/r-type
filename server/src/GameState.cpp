@@ -923,8 +923,10 @@ void GameState::registerClient(const sockaddr_in& addr, socklen_t addrLen) {
     });
     if (it == _clients.end()) {
         _clients.push_back(ClientEndpoint{addr, addrLen, std::chrono::steady_clock::now()});
+        char ip_str[INET_ADDRSTRLEN];
+        inet_ntop(AF_INET, &addr.sin_addr, ip_str, INET_ADDRSTRLEN);
         std::cout << "[GameState] Client enregistré pour snapshots: "
-                  << inet_ntoa(addr.sin_addr) << ":" << ntohs(addr.sin_port) << std::endl;
+                  << ip_str << ":" << ntohs(addr.sin_port) << std::endl;
     }
 }
 

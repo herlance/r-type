@@ -38,7 +38,9 @@ int main(int ac, char** av) {
     } else if (std::atoi(av[1]) == 4242 || std::atoi(av[1]) < 1024 || std::atoi(av[1]) > 65535) {
         throw Error("Invalid port number");
     }
+#ifndef _WIN32
     std::signal(SIGPIPE, SIG_IGN);
+#endif
         // Start the hub that tracks rooms and players
         rtype::hub::HubServer hub(HUB_DEFAULT_PORT);
         hub.start();
@@ -58,15 +60,19 @@ int main(int ac, char** av) {
         };
         std::unordered_map<std::string, ClientInfo> endpointMap;
         auto endpointKey = [](const sockaddr_in& a) {
-            return std::string(inet_ntoa(a.sin_addr)) + ":" + std::to_string(ntohs(a.sin_port));
+            char ip_str[INET_ADDRSTRLEN];
+            inet_ntop(AF_INET, &a.sin_addr, ip_str, INET_ADDRSTRLEN);
+            return std::string(ip_str) + ":" + std::to_string(ntohs(a.sin_port));
         };
 
     gameServer.setOnClientHello([&hub, &gameState, &endpointMap, &endpointKey](const sockaddr_in& addr, socklen_t addrLen) {
             (void)addrLen;
             const auto key = endpointKey(addr);
             if (endpointMap.find(key) != endpointMap.end()) {
+                char ip_str[INET_ADDRSTRLEN];
+                inet_ntop(AF_INET, &addr.sin_addr, ip_str, INET_ADDRSTRLEN);
                 std::cout << "[Server] HELLO ignored for already-registered client "
-                          << inet_ntoa(addr.sin_addr) << ":" << ntohs(addr.sin_port) << std::endl;
+                          << ip_str << ":" << ntohs(addr.sin_port) << std::endl;
                 gameState.touchClient(addr);
                 gameState.registerClient(addr, addrLen);
                 return;
@@ -76,8 +82,10 @@ int main(int ac, char** av) {
                 return entry.second.addr.sin_addr.s_addr == addr.sin_addr.s_addr;
             });
             if (existingIt != endpointMap.end()) {
+                char ip_str[INET_ADDRSTRLEN];
+                inet_ntop(AF_INET, &addr.sin_addr, ip_str, INET_ADDRSTRLEN);
                 std::cout << "[Server] HELLO port update for client " << existingIt->second.clientId
-                          << " (" << inet_ntoa(addr.sin_addr) << ":" << ntohs(existingIt->second.addr.sin_port)
+                          << " (" << ip_str << ":" << ntohs(existingIt->second.addr.sin_port)
                           << " -> " << ntohs(addr.sin_port) << ")" << std::endl;
                 ClientInfo info = existingIt->second;
                 endpointMap.erase(existingIt);
@@ -88,7 +96,9 @@ int main(int ac, char** av) {
                 return;
             }
 
-            std::cout << "[Server] New client from " << inet_ntoa(addr.sin_addr) << ":" << ntohs(addr.sin_port) << std::endl;
+            char ip_str[INET_ADDRSTRLEN];
+            inet_ntop(AF_INET, &addr.sin_addr, ip_str, INET_ADDRSTRLEN);
+            std::cout << "[Server] New client from " << ip_str << ":" << ntohs(addr.sin_port) << std::endl;
             static int fakeClientId = 1;
             int assignedClientId = fakeClientId++;
             gameState.createPlayer(assignedClientId);

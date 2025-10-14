@@ -14,11 +14,8 @@ target_include_directories(r-type_server PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/inc
 # Include engine headers
 target_link_libraries(r-type_server PRIVATE engine)
 
-# Server might want logging library or other deps provided by Conan/vcpkg
-# Example: if spdlog is available as target, link it:
-if(TARGET spdlog::spdlog)
-  target_link_libraries(r-type_server PRIVATE spdlog::spdlog)
-endif()
+# Use Conan-provided spdlog
+target_link_libraries(r-type_server PRIVATE spdlog::spdlog)
 
 # Define default server options (compile-time)
 target_compile_definitions(r-type_server PRIVATE RTYPE_SERVER=1)

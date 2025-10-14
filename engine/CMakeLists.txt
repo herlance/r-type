@@ -29,12 +29,8 @@ target_compile_features(engine PUBLIC cxx_std_20)
 find_package(Threads REQUIRED)
 target_link_libraries(engine PRIVATE Threads::Threads)
 
-# If Asio or Boost::asio imported target exists, link it. Package manager should provide these.
-if(TARGET Asio::asio)
-  target_link_libraries(engine PUBLIC Asio::asio)
-elseif(TARGET Boost::asio)
-  target_link_libraries(engine PUBLIC Boost::asio)
-endif()
+# Use Conan-provided asio
+target_link_libraries(engine PUBLIC asio::asio)
 
 # Expose a define for engine users (exemple)
 target_compile_definitions(engine PUBLIC RTYPE_ENGINE=1)
