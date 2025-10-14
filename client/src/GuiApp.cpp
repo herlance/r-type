@@ -23,6 +23,13 @@
 #include "../../engine/include/components/VelocityComponent.hpp"
 #include "../../engine/include/systems/MovementSystem.hpp"
 
+// Client Rendering Constants
+namespace {
+    constexpr float ENEMY_MISSILE_SCALE = 0.8f;
+    constexpr float PLAYER_MISSILE_SCALE = 1.0f;
+    constexpr int WINDOW_WIDTH = 1920;
+    constexpr int WINDOW_HEIGHT = 1080;
+}
 GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title,
                unsigned short port)
     : window(width, height, title),
