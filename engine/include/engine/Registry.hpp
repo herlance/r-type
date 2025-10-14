@@ -177,4 +177,5 @@ private:
     std::vector<std::shared_ptr<System>> _systems;
 
     MissileFactory _missileFactory;
+    EnemyMissileFactory _enemyMissileFactory;
 };  
