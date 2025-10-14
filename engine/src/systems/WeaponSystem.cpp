@@ -11,6 +11,12 @@
 #include "../../include/components/TagComponent.hpp"
 #include <iostream>
 
+// Weapon System Constants
+namespace {
+    constexpr int PROJECTILE_ID_PLAYER = 0;
+    constexpr int PROJECTILE_ID_ENEMY = 1;
+}
+
 void WeaponSystem::update(float deltaTime, Registry& registry) {
     Registry::MissileFactory factory = registry.getMissileFactory();
     Registry::EnemyMissileFactory enemyFactory = registry.getEnemyMissileFactory();
