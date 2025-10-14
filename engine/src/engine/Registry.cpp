@@ -8,7 +8,7 @@
 #include "../../include/engine/Registry.hpp"
 #include <algorithm>
 
-Registry::Registry() : _nextEntityId(0), _missileFactory(nullptr) {
+Registry::Registry() : _nextEntityId(0), _missileFactory(nullptr), _enemyMissileFactory(nullptr) {
 }
 
 // === Gestion des entités ===
