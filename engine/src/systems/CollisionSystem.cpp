@@ -16,12 +16,15 @@
 #include <iostream>
 #include <string>
 
+// Collision System Constants
 namespace {
-
-bool isProjectile(const std::string& tag)
-{
-    return tag == "missile" || tag == "player_projectile" || tag == "enemy_projectile";
-}   
+    constexpr int PLAYER_STARTING_HEALTH = 100;
+    constexpr int COLLISION_DAMAGE_THRESHOLD = 1;
+    
+    bool isProjectile(const std::string& tag)
+    {
+        return tag == "missile" || tag == "player_projectile" || tag == "enemy_projectile";
+    }   
 
 } // namespace
 
