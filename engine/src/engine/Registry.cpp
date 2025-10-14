@@ -95,4 +95,5 @@ void Registry::clear() {
     _eraseFunctions.clear();
     _nextEntityId = 0;
     _missileFactory = nullptr;
+    _enemyMissileFactory = nullptr;
 }
