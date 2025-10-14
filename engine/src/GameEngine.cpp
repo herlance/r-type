@@ -17,6 +17,15 @@
 #include "../include/components/AIComponent.hpp"
 #include <iostream>
 
+// Game Entity Configuration Constants
+namespace {
+    constexpr int DEFAULT_PLAYER_HEALTH = 100;
+    constexpr int DEFAULT_ENEMY_HEALTH = 50;
+    constexpr int DEFAULT_ENEMY_DAMAGE = 20;
+    constexpr int DEFAULT_MISSILE_DAMAGE = 15;
+    constexpr int DEFAULT_PLAYER_MISSILE_DAMAGE = 25;
+}
+
 GameEngine::GameEngine() {
     std::cout << "GameEngine initialisé" << std::endl;
     registerAllComponents();
