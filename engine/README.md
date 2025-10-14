@@ -117,7 +117,22 @@ We welcome contributions! Please read our [Contributing Guidelines](docs/contrib
 
 This project is part of the EPITECH curriculum and follows educational licensing terms.
 
-## 👥 Authors
+## � Latest Features
+
+### Enemy AI & Combat System
+- **Enemy Shooting**: Enemies now actively shoot at players with configurable probability
+- **Differentiated Projectiles**: Separate sprites and damage values for player vs enemy missiles
+- **Smart Collision**: Player death on enemy missile impact with proper collision detection
+- **Factory Pattern**: Dedicated missile factories for different projectile types
+
+### Configuration Constants
+- Player Health: 100 HP (configurable)
+- Enemy Health: 50 HP (configurable) 
+- Missile Damage: Player (25), Enemy (15)
+- AI Shooting Rate: 2% chance per frame
+- Projectile Scaling: Different visual scales for missile types
+
+## �👥 Authors
 
 - **R-Type Development Team** - EPITECH PGE 2025
 - **Contact:** [Insert team contact information]
