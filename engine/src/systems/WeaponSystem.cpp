@@ -15,6 +15,7 @@
 namespace {
     constexpr int PROJECTILE_ID_PLAYER = 0;
     constexpr int PROJECTILE_ID_ENEMY = 1;
+    constexpr float MIN_FIRE_RATE = 0.1f;  // Minimum time between shots
 }
 
 void WeaponSystem::update(float deltaTime, Registry& registry) {
