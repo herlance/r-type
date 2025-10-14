@@ -1,89 +1,88 @@
-1. Protocole Réseau (Protocol / NetMessage)
-Description générale
+1. Network Protocol (Protocol / NetMessage)
+General Description
 
-Le protocole réseau définit les types de messages utilisés par R-Type et leurs spécifications. Il permet de standardiser la communication entre le serveur et les clients.
+The network protocol defines the message types used by R-Type and their specifications. It standardizes communication between the server and clients.
 
-Types de messages (MessageType)
-MessageType	Description	Taille
-HELLO	Message de salutation envoyé par le client	17
-HELLO_ACK	Accusé de réception du HELLO	2
-INPUT	Entrée utilisateur (mouvements, tir…)	4
-SNAPSHOT	Snapshot complet des entités du jeu	Variable
-DISCONNECT	Notification de déconnexion	1
+Message Types (MessageType)
+MessageType Description Size
+HELLO Greeting message sent by the client 17
+HELLO_ACK HELLO acknowledgment 2
+INPUT User input (movements, shooting, etc.) 4
+SNAPSHOT Full snapshot of game entities Variable
+DISCONNECT Disconnection notification 1
 
-Spécifications des messages (MessageSpec)
+Message Specifications (MessageSpec)
 
-Chaque message possède :
+Each message has:
 
-name : Nom du message
+name: Message name
 
-size : Taille fixe du message en octets (0 si variable)
+size: Fixed message size in bytes (0 if variable)
 
-Classe Protocol
+Protocol Class
 
-Fournit :
+Provides:
 
-Une map des types de messages vers leurs spécifications.
+A map of message types to their specifications.
 
-La méthode getSpec() pour récupérer les informations d’un message.
+The getSpec() method is used to retrieve information about a message.
 
-La méthode printDoc() pour afficher la documentation des messages.
+The printDoc() method displays message documentation.
 
-## 2. Serialisation.hpp / serializer.cpp
+## 2. Serialization.hpp / serializer.cpp
 
 **Description :**
-Fournit des structures de messages et des fonctions pour sérialiser/désérialiser :
+Provides message structures and functions to serialize/deserialize:
 
-**Structures de messages :**
+**Message structures:**
 
-* `HelloMsg` : `playerName`, `version`
-* `InputMsg` : `playerId`, `shoot`, `dx`, `dy`
-* `EntitySnapshot` : `id`, `type`, `x`, `y`, `health`, `spriteId`, `visible`
-* `SnapshotMsg` : `entityCount`, `entities`
+* `HelloMsg`: `playerName`, `version`
+* `InputMsg`: `playerId`, `shoot`, `dx`, `dy`
+* `EntitySnapshot`: `id`, `type`, `x`, `y`, `health`, `spriteId`, `visible`
+* `SnapshotMsg`: `entityCount`, `entities`
 
-**Classe Serializer (statique) :**
+**Serializer class (static):**
 
 * `serializeHello` / `deserializeHello`
 * `serializeInput` / `deserializeInput`
 * `serializeSnapshot` / `deserializeSnapshot`
 
-Chaque fonction convertit les structures en buffer binaire ou inversement.
+Each function converts structures into binary buffers or vice versa.
 
 ## 3. Server.hpp / Server.cpp
 
-**Description :**
-Serveur UDP pour R-Type : reçoit les messages clients et envoie les réponses ou snapshots.
+**Description:**
+UDP server for R-Type: receives client messages and sends responses or snapshots.
 
-**Fonctionnalités :**
+**Features:**
 
-* Constructeur : création du socket, bind sur le port, configuration timeout.
-* `run()` : boucle principale pour réception et traitement des messages.
-* `stop()` : ferme le socket.
-* `sendWelcome()` : envoie HELLO_ACK.
-* `sendSnapshot()` : envoie un snapshot sérialisé.
-* Callbacks : `_onClientHello`, `_onClientInput`, `_onClientDisconnect`.
+* Constructor: socket creation, port binding, timeout configuration.
+* `run()`: main loop for receiving and processing messages.
+* `stop()`: closes the socket.
+* `sendWelcome()`: sends HELLO_ACK.
+* `sendSnapshot()`: sends a serialized snapshot.
+* Callbacks: `_onClientHello`, `_onClientInput`, `_onClientDisconnect`.
 
-**Messages traités :**
+**Messages processed:**
 
 * HELLO → HELLO_ACK
-* INPUT → callback `_onClientInput`
-* DISCONNECT → callback `_onClientDisconnect`
+* INPUT → `_onClientInput` callback
+* DISCONNECT → `_onClientDisconnect` callback
 
 ## 4. UdpSocket.hpp / UdpSocket.cpp
 
-**Description :**
-Classe pour gérer un socket UDP non bloquant : création, bind, envoi, réception et fermeture.
+**Description:**
+Class for managing a non-blocking UDP socket: creation, binding, sending, receiving, and closing.
 
-**Fonctionnalités :**
+**Features:**
 
-* `UdpSocket()` : constructeur, création et mode non bloquant.
-* `~UdpSocket()` : destructeur, fermeture du socket.
-* `bindSocket(int port)` : lie le socket à un port.
-* `sendTo(buffer, host, port)` : envoie des données à un client.
-* `receiveFrom(buffer, senderHost, senderPort)` : reçoit des données d’un client.
-* `closeSocket()` : ferme le socket.
+* `UdpSocket()`: Constructor, creation, and non-blocking mode.
+* `~UdpSocket()`: Destructor, closing the socket.
+* `bindSocket(int port)`: Binds the socket to a port.
+* `sendTo(buffer, host, port)`: Sends data to a client. * `receiveFrom(buffer, senderHost, senderPort)`: Receives data from a client.
+* `closeSocket()`: Closes the socket.
 
-**Attributs :**
+**Attributes:**
 
-* `sockfd` : descripteur du socket
-* `isbounded` : indique si le socket est bindé
+* `sockfd`: Socket descriptor
+* `isbounded`: Indicates whether the socket is bound.
