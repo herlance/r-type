@@ -5,7 +5,7 @@
 <meta http-equiv="X-UA-Compatible" content="IE=11"/>
 <meta name="generator" content="Doxygen 1.14.0"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
-<title>R-Type Project: Documentation Client R-Type</title>
+<title>R-Type Project: R-Type Client Documentation</title>
 <link href="../../tabs.css" rel="stylesheet" type="text/css"/>
 <script type="text/javascript" src="../../jquery.js"></script>
 <script type="text/javascript" src="../../dynsections.js"></script>
@@ -88,39 +88,39 @@ $(function(){initNavTree('d8/d3d/md_docs_2client__documentation.html','../../','
 </div>
 
 <div><div class="header">
-  <div class="headertitle"><div class="title">Documentation Client R-Type </div></div>
+  <div class="headertitle"><div class="title">R-Type Client Documentation </div></div>
 </div><!--header-->
 <div class="contents">
 <div class="textblock"><p><a class="anchor" id="autotoc_md393"></a></p>
 <h1 class="doxsection"><a class="anchor" id="autotoc_md394"></a>
-Présentation</h1>
-<p>Le client R-Type est l'interface utilisateur du jeu R-Type, un shoot'em up spatial classique. Développé en C++ avec SFML, il gère l'affichage graphique, les entrées utilisateur, les animations et la communication réseau avec le serveur. Cette documentation détaille l'architecture, l'implémentation et l'utilisation du client.</p>
+Overview</h1>
+<p>The R-Type client is the user interface for the R-Type game, a classic space shoot'em up. Written in C++ with SFML, it handles graphical rendering, user input, animations and network communication with the server. This documentation describes the client's architecture, implementation and usage.</p>
 <h1 class="doxsection"><a class="anchor" id="autotoc_md395"></a>
-Structure du dossier client</h1>
+Client folder structure</h1>
 <div class="fragment"><div class="line">client/</div>
-<div class="line">├── CMakeLists.txt        # Configuration de build pour le client</div>
-<div class="line">├── README.md             # Documentation rapide du client</div>
-<div class="line">├── include/              # Fichiers d&#39;en-tête (.hpp)</div>
-<div class="line">│   ├── AudioManager.hpp  # Gestion des sons et musiques</div>
-<div class="line">│   ├── Error.hpp         # Gestion des erreurs et exceptions</div>
-<div class="line">│   ├── GuiApp.hpp        # Application principale avec SFML</div>
-<div class="line">│   ├── HUD.hpp           # Interface utilisateur en jeu (score, vie, etc.)</div>
-<div class="line">│   ├── InputManager.hpp  # Gestion des entrées utilisateur</div>
-<div class="line">│   ├── Network.hpp       # Communication réseau UDP</div>
-<div class="line">│   ├── SnapshotParser.hpp# Analyse des données reçues</div>
-<div class="line">│   ├── SnapshotStruct.hpp# Structures de données pour les snapshots</div>
-<div class="line">│   ├── SpriteAnimation.hpp# Animation des sprites</div>
-<div class="line">│   └── Window.hpp        # Gestion de la fenêtre SFML</div>
-<div class="line">└── src/                  # Fichiers source (.cpp)</div>
-<div class="line">    ├── AudioManager.cpp  # Implémentation de la gestion audio</div>
-<div class="line">    ├── GuiApp.cpp        # Boucle principale du jeu</div>
-<div class="line">    ├── HUD.cpp           # Affichage des informations en jeu</div>
-<div class="line">    ├── InputManager.cpp  # Traitement des entrées</div>
-<div class="line">    ├── Network.cpp       # Implémentation réseau</div>
-<div class="line">    ├── SnapshotParser.cpp# Analyse des données reçues du serveur</div>
-<div class="line">    ├── SpriteAnimation.cpp# Gestion des animations</div>
-<div class="line">    ├── Window.cpp        # Gestion de la fenêtre</div>
-<div class="line">    └── main.cpp          # Point d&#39;entrée du programme</div>
+<div class="line">├── CMakeLists.txt        # Build configuration for the client</div>
+<div class="line">├── README.md             # Quick documentation for the client</div>
+<div class="line">├── include/              # Header files (.hpp)</div>
+<div class="line">│   ├── AudioManager.hpp  # Audio and music management</div>
+<div class="line">│   ├── Error.hpp         # Error and exception handling</div>
+<div class="line">│   ├── GuiApp.hpp        # Main application using SFML</div>
+<div class="line">│   ├── HUD.hpp           # In-game user interface (score, lives, etc.)</div>
+<div class="line">│   ├── InputManager.hpp  # User input handling</div>
+<div class="line">│   ├── Network.hpp       # UDP network communication</div>
+<div class="line">│   ├── SnapshotParser.hpp# Received data parsing</div>
+<div class="line">│   ├── SnapshotStruct.hpp# Data structures for snapshots</div>
+<div class="line">│   ├── SpriteAnimation.hpp# Sprite animation</div>
+<div class="line">│   └── Window.hpp        # SFML window management</div>
+<div class="line">└── src/                  # Source files (.cpp)</div>
+<div class="line">    ├── AudioManager.cpp  # Audio manager implementation</div>
+<div class="line">    ├── GuiApp.cpp        # Main game loop</div>
+<div class="line">    ├── HUD.cpp           # In-game information rendering</div>
+<div class="line">    ├── InputManager.cpp  # Input processing</div>
+<div class="line">    ├── Network.cpp       # Network implementation</div>
+<div class="line">    ├── SnapshotParser.cpp# Server snapshot parsing</div>
+<div class="line">    ├── SpriteAnimation.cpp# Animation handling</div>
+<div class="line">    ├── Window.cpp        # Window management</div>
+<div class="line">    └── main.cpp          # Program entry point</div>
 </div><!-- fragment --><h1 class="doxsection"><a class="anchor" id="autotoc_md396"></a>
 Fonctionnalités principales</h1>
 <h2 class="doxsection"><a class="anchor" id="autotoc_md397"></a>
