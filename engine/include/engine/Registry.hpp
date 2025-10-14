@@ -156,6 +156,8 @@ public:
     // === Spawning helpers ===
     void setMissileFactory(MissileFactory factory);
     MissileFactory getMissileFactory() const;
+    void setEnemyMissileFactory(EnemyMissileFactory factory);
+    EnemyMissileFactory getEnemyMissileFactory() const;
 
     // === Utilitaires ===
     void clear();
