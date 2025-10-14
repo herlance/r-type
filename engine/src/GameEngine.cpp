@@ -127,7 +127,7 @@ Entity GameEngine::createMissile(float x, float y, float vx, float vy) {
         std::make_shared<CollisionComponent>(8, 8));
     
     _registry.addComponent(missile, 
-        std::make_shared<DamageComponent>(25));
+        std::make_shared<DamageComponent>(DEFAULT_PLAYER_MISSILE_DAMAGE));
 
     // S'assurer que le missile part bien vers la droite par défaut si vx==0
     if (auto vel = _registry.getComponent<VelocityComponent>(missile)) {
@@ -158,7 +158,7 @@ Entity GameEngine::createEnemyMissile(float x, float y, float vx, float vy) {
         std::make_shared<CollisionComponent>(8, 8));
     
     _registry.addComponent(missile, 
-        std::make_shared<DamageComponent>(15));
+        std::make_shared<DamageComponent>(DEFAULT_MISSILE_DAMAGE));
 
     return missile;
 }
