@@ -16,6 +16,12 @@
 #include <random>
 #include <iostream>
 
+// AI System Constants
+namespace {
+    constexpr double ENEMY_SHOOTING_PROBABILITY = 0.02; // 2% chance per frame
+    constexpr int DEBUG_LOG_FREQUENCY = 300; // Log every 300 frames
+}
+
 void AISystem::update(float deltaTime, Registry& registry) {
     (void)deltaTime;
     static std::random_device rd;
