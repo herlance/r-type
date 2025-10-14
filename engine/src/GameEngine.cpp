@@ -87,7 +87,7 @@ Entity GameEngine::createEnemy(float x, float y) {
         std::make_shared<TagComponent>("Enemy"));
     
     _registry.addComponent(enemy, 
-        std::make_shared<HealthComponent>(50, 50));
+        std::make_shared<HealthComponent>(DEFAULT_ENEMY_HEALTH, DEFAULT_ENEMY_HEALTH));
     
     _registry.addComponent(enemy, 
         std::make_shared<AIComponent>("basic"));
@@ -99,7 +99,7 @@ Entity GameEngine::createEnemy(float x, float y) {
         std::make_shared<CollisionComponent>(32, 32));
     
     _registry.addComponent(enemy, 
-        std::make_shared<DamageComponent>(20));
+        std::make_shared<DamageComponent>(DEFAULT_ENEMY_DAMAGE));
     
     // Add weapon so enemies can shoot at players
     _registry.addComponent(enemy, 
