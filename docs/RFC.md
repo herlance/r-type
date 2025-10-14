@@ -1,67 +1,64 @@
-# RFC – Protocole réseau R-Type
+# RFC – R-Type Network Protocol
 
 ## 1. Introduction
-Ce document décrit le protocole de communication entre le client et le serveur du jeu R-Type. Il définit les types de messages, le format des paquets, et les séquences d’échange.
+This document describes the communication protocol between the R-Type game client and server. It defines the message types, packet formats, and exchange sequences.
 
-## 2. Types de messages
+## 2. Message Types
 
 ```cpp
 enum class MessageType : uint8_t {
-	HELLO,        // Demande de connexion d’un client
-	HELLO_ACK,            // Accusé de réception
-	DISCONNECT,     // Déconnexion
-	SNAPSHOT,       // État du jeu (envoyé régulièrement)
-	INPUT,         // Action du joueur (tir, déplacement, etc.
-	// ... autres types selon le projet
+	HELLO, // Client connection request
+	HELLO_ACK, // Acknowledgment
+	DISCONNECT, // Disconnection
+	SNAPSHOT, // Game state (sent regularly)
+	INPUT, // Player action (shooting, movement, etc.)
 };
 
+## 3. Packet Format
 
-## 3. Format des paquets
-
-Chaque message est structuré ainsi :
+Each message is structured as follows:
 
 ```cpp
 struct Message {
-	MessageType type;      // Type du message
-	uint16_t length;       // Taille du payload
-	uint8_t payload[];     // Données spécifiques au type
+	MessageType type; // Message type
+	uint16_t length; // Payload size
+	uint8_t payload[]; // Type-specific data
 };
 
+- The `type` field indicates the nature of the message.
+- The `length` field specifies the size of the data.
+- The `payload` field contains the data (e.g., positions, actions, etc.).
 
-- Le champ `type` indique la nature du message.
-- Le champ `length` précise la taille des données.
-- Le champ `payload` contient les données (ex : positions, actions, etc.).
-
-## 4. Spécification des principaux messages
+## 4. Specification of Main Messages
 
 ### HELLO
-- Envoyé par le client au serveur pour demander une connexion.
-- Payload : identifiant du joueur, version du protocole.
+- Sent by the client to the server to request a connection.
+- Payload: Player ID, protocol version.
 
 ### HELLO_ACK
-- Réponse du serveur à une demande de connexion ou d’action.
-- Payload : code de succès ou d’erreur.
+- Server response to a connection or action request.
+- Payload: Success or error code.
 
 ### SNAPSHOT
-- Envoyé par le serveur à tous les clients pour synchroniser l’état du jeu.
-- Payload : liste des entités, positions, états.
+- Sent by the server to all clients to synchronize the game state.
+- Payload: List of entities, positions, states.
 
 ### INPUT
-- Envoyé par le client pour indiquer une action (tir, déplacement).
-- Payload : type d’action, paramètres.
+- Sent by the client to indicate an action (shoot, move).
+- Payload: Action type, parameters.
 
-## 5. Séquence d’échange typique
+## 5. Typical Exchange Sequence
 
-1. Le client envoie un message HELLO.
-2. Le serveur répond par HELLO_ACK.
-3. Le serveur envoie régulièrement des SNAPSHOT.
-4. Le client envoie des INPUT selon les entrées utilisateur.
+1. The client sends a HELLO message.
+2. The server responds with HELLO_ACK.
+3. The server periodically sends SNAPSHOTs.
+4. The client sends INPUTs based on user input.
 
-## 6. Gestion des erreurs
+## 6. Error Handling
 
-- Tout message mal formé ou non reconnu doit entraîner l’envoi d’un message ERROR.
-- Les codes d’erreur sont définis dans une table (à compléter selon le projet).
+- Any malformed or unrecognized message should result in the sending of an error message. ERROR message.
+- Error codes are defined in a table (to be completed according to the project).
 
-## 7. Évolutions
+## 7. Changes
 
-Toute modification du protocole doit être documentée dans ce fichier RFC et synchronisée avec le code source.
+Any changes to the protocol must be documented in this RFC file and synchronized with the source code.
