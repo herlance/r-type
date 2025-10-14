@@ -36,6 +36,7 @@
 class Registry {
 public:
     using MissileFactory = std::function<void(float, float, float, float, int)>;
+    using EnemyMissileFactory = std::function<void(float, float, float, float, int)>;
 
     /**
      * @brief Construct a new Registry object
