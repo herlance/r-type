@@ -92,6 +92,10 @@ Entity GameEngine::createEnemy(float x, float y) {
     _registry.addComponent(enemy, 
         std::make_shared<DamageComponent>(20));
     
+    // Add weapon so enemies can shoot at players
+    _registry.addComponent(enemy, 
+        std::make_shared<WeaponComponent>(1.5f, 0.0f, -300.0f, -40.0f, 0.0f, 1));
+
     return enemy;
 }
 
@@ -123,6 +127,30 @@ Entity GameEngine::createMissile(float x, float y, float vx, float vy) {
         }
     }
     
+    return missile;
+}
+
+Entity GameEngine::createEnemyMissile(float x, float y, float vx, float vy) {
+    Entity missile = _registry.spawnEntity();
+    
+    _registry.addComponent(missile, 
+        std::make_shared<PositionComponent>(x, y));
+    
+    _registry.addComponent(missile, 
+        std::make_shared<VelocityComponent>(vx, vy));
+    
+    _registry.addComponent(missile, 
+        std::make_shared<TagComponent>("enemy_projectile"));
+    
+    _registry.addComponent(missile, 
+        std::make_shared<SpriteComponent>("e_missile.png"));
+    
+    _registry.addComponent(missile, 
+        std::make_shared<CollisionComponent>(8, 8));
+    
+    _registry.addComponent(missile, 
+        std::make_shared<DamageComponent>(15));
+
     return missile;
 }
 
