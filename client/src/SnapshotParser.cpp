@@ -55,7 +55,6 @@ GameSnapshot SnapshotParser::parse()
                 pr.vx = 0.f;
                 pr.vy = 0.f;
                 pr.owner_id = 0;
-                pr.type = static_cast<uint8_t>(e.spriteId); // 3 = player, 4 = enemy
                 out.projectiles.push_back(pr);
             } break;
             case 3: { // powerup

@@ -8,11 +8,7 @@
 #include "../../include/engine/Registry.hpp"
 #include <algorithm>
 
-/**
- * @brief Initialize Registry with default values
- * Sets up entity ID counter and missile factories to null
- */
-Registry::Registry() : _nextEntityId(0), _missileFactory(nullptr), _enemyMissileFactory(nullptr) {
+Registry::Registry() : _nextEntityId(0), _missileFactory(nullptr) {
 }
 
 // === Gestion des entités ===
@@ -70,36 +66,14 @@ void Registry::updateSystems(float deltaTime) {
     }
 }
 
-/**
- * @brief Set the factory function for creating player missiles
- * @param factory Function that creates player missiles with specified parameters
- */
 void Registry::setMissileFactory(MissileFactory factory)
 {
     _missileFactory = std::move(factory);
 }
 
-/**
- * @brief Get the current player missile factory function
- * @return The missile factory function, or nullptr if not set
- */
 Registry::MissileFactory Registry::getMissileFactory() const
 {
     return _missileFactory;
-}
-
-/**
- * @brief Set the factory function for creating enemy missiles
- * @param factory Function that creates enemy missiles with specified parameters
- */
-void Registry::setEnemyMissileFactory(EnemyMissileFactory factory)
-{
-    _enemyMissileFactory = std::move(factory);
-}
-
-Registry::EnemyMissileFactory Registry::getEnemyMissileFactory() const
-{
-    return _enemyMissileFactory;
 }
 
 // === Utilitaires ===
@@ -111,5 +85,4 @@ void Registry::clear() {
     _eraseFunctions.clear();
     _nextEntityId = 0;
     _missileFactory = nullptr;
-    _enemyMissileFactory = nullptr;
 }

@@ -17,25 +17,11 @@
 #include "../include/components/AIComponent.hpp"
 #include <iostream>
 
-// Game Entity Configuration Constants
-namespace {
-    constexpr int DEFAULT_PLAYER_HEALTH = 100;
-    constexpr int DEFAULT_ENEMY_HEALTH = 50;
-    constexpr int DEFAULT_ENEMY_DAMAGE = 20;
-    constexpr int DEFAULT_MISSILE_DAMAGE = 15;
-    constexpr int DEFAULT_PLAYER_MISSILE_DAMAGE = 25;
-}
-
 GameEngine::GameEngine() {
     std::cout << "GameEngine initialisé" << std::endl;
     registerAllComponents();
 }
 
-/**
- * @brief Register all game component types with the ECS registry
- * This method ensures all component types are properly registered
- * before any entities are created or components are assigned
- */
 void GameEngine::registerAllComponents() {
     _registry.registerComponent<PositionComponent>();
     _registry.registerComponent<VelocityComponent>();
@@ -65,7 +51,7 @@ Entity GameEngine::createPlayer(float x, float y) {
         std::make_shared<TagComponent>("Player"));
     
     _registry.addComponent(player, 
-        std::make_shared<HealthComponent>(DEFAULT_PLAYER_HEALTH, DEFAULT_PLAYER_HEALTH));
+        std::make_shared<HealthComponent>(3, 3));
     
     _registry.addComponent(player, 
         std::make_shared<WeaponComponent>(4.0f, 0.0f, 500.0f, 80.0f, 0.0f, 1));
@@ -92,7 +78,7 @@ Entity GameEngine::createEnemy(float x, float y) {
         std::make_shared<TagComponent>("Enemy"));
     
     _registry.addComponent(enemy, 
-        std::make_shared<HealthComponent>(DEFAULT_ENEMY_HEALTH, DEFAULT_ENEMY_HEALTH));
+        std::make_shared<HealthComponent>(50, 50));
     
     _registry.addComponent(enemy, 
         std::make_shared<AIComponent>("basic"));
@@ -104,12 +90,8 @@ Entity GameEngine::createEnemy(float x, float y) {
         std::make_shared<CollisionComponent>(32, 32));
     
     _registry.addComponent(enemy, 
-        std::make_shared<DamageComponent>(DEFAULT_ENEMY_DAMAGE));
+        std::make_shared<DamageComponent>(20));
     
-    // Add weapon so enemies can shoot at players
-    _registry.addComponent(enemy, 
-        std::make_shared<WeaponComponent>(1.5f, 0.0f, -300.0f, -40.0f, 0.0f, 1));
-
     return enemy;
 }
 
@@ -132,7 +114,7 @@ Entity GameEngine::createMissile(float x, float y, float vx, float vy) {
         std::make_shared<CollisionComponent>(8, 8));
     
     _registry.addComponent(missile, 
-        std::make_shared<DamageComponent>(DEFAULT_PLAYER_MISSILE_DAMAGE));
+        std::make_shared<DamageComponent>(25));
 
     // S'assurer que le missile part bien vers la droite par défaut si vx==0
     if (auto vel = _registry.getComponent<VelocityComponent>(missile)) {
@@ -141,30 +123,6 @@ Entity GameEngine::createMissile(float x, float y, float vx, float vy) {
         }
     }
     
-    return missile;
-}
-
-Entity GameEngine::createEnemyMissile(float x, float y, float vx, float vy) {
-    Entity missile = _registry.spawnEntity();
-    
-    _registry.addComponent(missile, 
-        std::make_shared<PositionComponent>(x, y));
-    
-    _registry.addComponent(missile, 
-        std::make_shared<VelocityComponent>(vx, vy));
-    
-    _registry.addComponent(missile, 
-        std::make_shared<TagComponent>("enemy_projectile"));
-    
-    _registry.addComponent(missile, 
-        std::make_shared<SpriteComponent>("e_missile.png"));
-    
-    _registry.addComponent(missile, 
-        std::make_shared<CollisionComponent>(8, 8));
-    
-    _registry.addComponent(missile, 
-        std::make_shared<DamageComponent>(DEFAULT_MISSILE_DAMAGE));
-
     return missile;
 }
 

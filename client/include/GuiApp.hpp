@@ -61,7 +61,6 @@ private:
     sf::Texture playerTexture;
     sf::Texture enemyTexture;
     sf::Texture missileTexture;
-    sf::Texture enemyMissileTexture;
     sf::Vector2f mapPos;
     float mapSpeed = 25.f;
     bool running;

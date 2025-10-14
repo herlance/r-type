@@ -36,11 +36,6 @@ struct ProjectileSnapshot {
     float x, y;
     float vx, vy;
     uint32_t owner_id;
-    uint8_t type; // 3 = player projectile, 4 = enemy projectile
-    
-    // Helper methods for projectile type identification
-    bool isPlayerProjectile() const { return type == 3; }
-    bool isEnemyProjectile() const { return type == 4; }
 };
 
 struct PowerUpSnapshot {

@@ -2,7 +2,7 @@
 ** EPITECH PROJECT, 2025
 ** G-CPP-500-COT-5-1-rtype-4 [WSL : FedoraLinux-42]
 ** File description:
-** GameEngine.hpp - Main game engine with ECS entity factory methods
+** GameEngine.hpp
 */
 #pragma once
 #include "engine/Registry.hpp"
@@ -29,7 +29,6 @@ public:
     Entity createPlayer(float x, float y);
     Entity createEnemy(float x, float y);
     Entity createMissile(float x, float y, float vx, float vy);
-    Entity createEnemyMissile(float x, float y, float vx, float vy);
     Entity createPowerUp(float x, float y);
     
     // === Gestion des systèmes ===

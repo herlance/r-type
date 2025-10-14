@@ -36,7 +36,6 @@
 class Registry {
 public:
     using MissileFactory = std::function<void(float, float, float, float, int)>;
-    using EnemyMissileFactory = std::function<void(float, float, float, float, int)>;
 
     /**
      * @brief Construct a new Registry object
@@ -156,8 +155,6 @@ public:
     // === Spawning helpers ===
     void setMissileFactory(MissileFactory factory);
     MissileFactory getMissileFactory() const;
-    void setEnemyMissileFactory(EnemyMissileFactory factory);
-    EnemyMissileFactory getEnemyMissileFactory() const;
 
     // === Utilitaires ===
     void clear();
@@ -177,5 +174,4 @@ private:
     std::vector<std::shared_ptr<System>> _systems;
 
     MissileFactory _missileFactory;
-    EnemyMissileFactory _enemyMissileFactory;
 };  

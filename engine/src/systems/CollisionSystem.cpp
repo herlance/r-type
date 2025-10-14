@@ -16,21 +16,12 @@
 #include <iostream>
 #include <string>
 
-// Collision System Constants
 namespace {
-    constexpr int PLAYER_STARTING_HEALTH = 100;
-    constexpr int COLLISION_DAMAGE_THRESHOLD = 1;
-    constexpr float COLLISION_EPSILON = 0.1f;  // Small value for floating point comparison
-    
-    /**
-     * @brief Check if an entity tag represents a projectile type
-     * @param tag The entity tag to check
-     * @return true if the tag represents any type of projectile
-     */
-    bool isProjectile(const std::string& tag)
-    {
-        return tag == "missile" || tag == "player_projectile" || tag == "enemy_projectile";
-    }   
+
+bool isProjectile(const std::string& tag)
+{
+    return tag == "missile" || tag == "player_projectile" || tag == "enemy_projectile";
+}   
 
 } // namespace
 
@@ -110,12 +101,6 @@ void CollisionSystem::applyDamageWithCallback(Registry& registry, Entity attacke
             if (_onEnemyKilled) {
                 _onEnemyKilled(target);
             }
-        } else if (targetLabel == "Player" && attackerLabel == "enemy_projectile") {
-            // Missile ennemi touche le joueur: le joueur meurt
-            std::cout << "[CollisionSystem] GAME OVER: Player hit by enemy projectile! Player health=" 
-                      << targetHealth->health << std::endl;
-            targetHealth->health = 0; // Tue immédiatement le joueur
-            // Le joueur devrait être marqué comme mort pour arrêter le jeu
         }
     } else if (attackerLabel == "Enemy" && targetLabel == "Player") {
         // Collision Enemy -> Player: l'ennemi disparaît, le joueur perd de la vie

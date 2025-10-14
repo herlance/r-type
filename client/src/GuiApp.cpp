@@ -23,13 +23,6 @@
 #include "../../engine/include/components/VelocityComponent.hpp"
 #include "../../engine/include/systems/MovementSystem.hpp"
 
-// Client Rendering Constants
-namespace {
-    constexpr float ENEMY_MISSILE_SCALE = 0.8f;
-    constexpr float PLAYER_MISSILE_SCALE = 1.0f;
-    constexpr int WINDOW_WIDTH = 1920;
-    constexpr int WINDOW_HEIGHT = 1080;
-}
 GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title,
                unsigned short port)
     : window(width, height, title),
@@ -108,11 +101,8 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
     if (!enemyTexture.loadFromFile("ressources/ennemi.png")) {
         std::cerr << "cannot load ressources/ennemi.png" << std::endl;
     }
-    if (!missileTexture.loadFromFile("ressources/p_missile.png")) {
-        std::cerr << "cannot load ressources/p_missile.png" << std::endl;
-    }
-    if (!enemyMissileTexture.loadFromFile("ressources/e_missile.png")) {
-        std::cerr << "cannot load ressources/e_missile.png" << std::endl;
+    if (!missileTexture.loadFromFile("ressources/missile.png")) {
+        std::cerr << "cannot load ressources/missile.png" << std::endl;
     }
 
     if (!audio.loadMusic("bgm", "ressources/sounds/sound.ogg")) {
@@ -245,16 +235,9 @@ void GuiApp::run()
         // Draw projectiles avec sprite
         for (const auto& pr : currentSnapshot.projectiles) {
             sf::Sprite c;
-            // Utiliser la texture appropriée selon le type de projectile
-            if (pr.type == 4) { // enemy projectile
-                c.setTexture(enemyMissileTexture);
-                c.setOrigin(enemyMissileTexture.getSize().x / 2.f, enemyMissileTexture.getSize().y / 2.f);
-                c.setScale(0.3f, 0.3f); // Plus petit pour les missiles ennemis
-            } else { // player projectile (type == 3 ou autre)
-                c.setTexture(missileTexture);
-                c.setOrigin(missileTexture.getSize().x / 2.f, missileTexture.getSize().y / 2.f);
-                c.setScale(0.4f, 0.4f); // Légèrement réduit aussi pour les missiles joueur
-            }
+            c.setTexture(missileTexture);
+            c.setOrigin(missileTexture.getSize().x / 2.f, missileTexture.getSize().y / 2.f);
+            c.setScale(0.5f, 0.5f);
             c.setPosition(pr.x + mapPos.x, pr.y + mapPos.y);
             window.Handle().draw(c);
         }
