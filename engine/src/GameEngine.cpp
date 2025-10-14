@@ -60,7 +60,7 @@ Entity GameEngine::createPlayer(float x, float y) {
         std::make_shared<TagComponent>("Player"));
     
     _registry.addComponent(player, 
-        std::make_shared<HealthComponent>(3, 3));
+        std::make_shared<HealthComponent>(DEFAULT_PLAYER_HEALTH, DEFAULT_PLAYER_HEALTH));
     
     _registry.addComponent(player, 
         std::make_shared<WeaponComponent>(4.0f, 0.0f, 500.0f, 80.0f, 0.0f, 1));
