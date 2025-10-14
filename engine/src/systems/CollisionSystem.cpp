@@ -20,7 +20,13 @@
 namespace {
     constexpr int PLAYER_STARTING_HEALTH = 100;
     constexpr int COLLISION_DAMAGE_THRESHOLD = 1;
+    constexpr float COLLISION_EPSILON = 0.1f;  // Small value for floating point comparison
     
+    /**
+     * @brief Check if an entity tag represents a projectile type
+     * @param tag The entity tag to check
+     * @return true if the tag represents any type of projectile
+     */
     bool isProjectile(const std::string& tag)
     {
         return tag == "missile" || tag == "player_projectile" || tag == "enemy_projectile";
