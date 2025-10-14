@@ -99,7 +99,7 @@ cmake --build build --target r-type_client --config Release -j
 ```bash
 ./build/bin/r-type_client 8080
 ```
-Le client se connectera au serveur sur le port spécifié (ici 8080).
+le client se connectera au serveur sur le port spécifié (ici 8080).
 
 ## Contrôles en jeu
 
