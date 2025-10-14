@@ -76,6 +76,16 @@ Registry::MissileFactory Registry::getMissileFactory() const
     return _missileFactory;
 }
 
+void Registry::setEnemyMissileFactory(EnemyMissileFactory factory)
+{
+    _enemyMissileFactory = std::move(factory);
+}
+
+Registry::EnemyMissileFactory Registry::getEnemyMissileFactory() const
+{
+    return _enemyMissileFactory;
+}
+
 // === Utilitaires ===
 
 void Registry::clear() {
