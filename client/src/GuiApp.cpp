@@ -107,32 +107,32 @@ void GuiApp::run()
 
     {
     auto actions = input.poll();
-        if (!actions.empty()) {
-            int8_t dx = 0;
-            int8_t dy = 0;
-            uint8_t shoot = 0;
+        // Toujours envoyer un message d'input, même si aucune action
+        int8_t dx = 0;
+        int8_t dy = 0;
+        uint8_t shoot = 0;
 
-            for (auto& action : actions) {
-                switch (action) {
-                    case InputType::LEFT: dx = -1; break;
-                    case InputType::RIGHT: dx = 1; break;
-                    case InputType::UP: dy = -1; break;
-                    case InputType::DOWN: dy = 1; break;
-                    case InputType::SHOOT: shoot = 2; break;
-                }
-            }
-            
-            InputMsg msg{};
-            msg.playerId = 0;
-            msg.shoot = shoot;
-            msg.dx = dx;
-            msg.dy = dy;
-
-            auto payload = Serializer::serializeInput(msg);
-            if (socket.send(payload.data(), payload.size(), serverIp, serverPort) != sf::Socket::Done) {
-                std::cerr << "Erreur: impossible d'envoyer INPUT" << std::endl;
+        for (auto& action : actions) {
+            switch (action) {
+                case InputType::LEFT: dx = -1; break;
+                case InputType::RIGHT: dx = 1; break;
+                case InputType::UP: dy = -1; break;
+                case InputType::DOWN: dy = 1; break;
+                case InputType::SHOOT: shoot = 2; break;
             }
         }
+        
+        InputMsg msg{};
+        msg.playerId = 0;
+        msg.shoot = shoot;
+        msg.dx = dx;
+        msg.dy = dy;
+
+        auto payload = Serializer::serializeInput(msg);
+        if (socket.send(payload.data(), payload.size(), serverIp, serverPort) != sf::Socket::Done) {
+            std::cerr << "Erreur: impossible d'envoyer INPUT" << std::endl;
+        }
+    }
         // Non-blocking receive for snapshots
         {
             std::array<char, 4096> recvBuf{};
@@ -155,9 +155,13 @@ void GuiApp::run()
                     // Mettre à jour l'affichage du score et des vies
                     updateScoreAndLivesDisplay();
                     
-                    // Vérifier l'état du jeu - fermer la fenêtre si Game Over
+                    // Vérifier l'état du jeu
                     if (currentSnapshot.gameState == 1) {
                         std::cout << "GAME OVER! Fermeture de la fenêtre..." << std::endl;
+                        window.Handle().close();
+                        running = false;
+                    } else if (currentSnapshot.gameState == 2) {
+                        std::cout << "VICTORY! Niveau terminé! Fermeture de la fenêtre..." << std::endl;
                         window.Handle().close();
                         running = false;
                     }
@@ -175,7 +179,7 @@ void GuiApp::run()
             s.setTexture(playerTexture);
             s.setOrigin(playerTexture.getSize().x / 2.f, playerTexture.getSize().y / 2.f);
             s.setScale(0.5f, 0.5f);
-            s.setPosition(p.x + mapPos.x, p.y + mapPos.y);
+            s.setPosition(p.x, p.y); // Le joueur reste fixe sur l'écran, pas d'offset de map
             window.Handle().draw(s);
         }
         // Draw enemies avec sprite
@@ -214,7 +218,7 @@ void GuiApp::run()
         // Afficher le score et les vies
         window.Handle().draw(scoreText);
         window.Handle().draw(livesText);
-        }
+        
         window.display();
         std::this_thread::sleep_for(std::chrono::milliseconds(8));
     }

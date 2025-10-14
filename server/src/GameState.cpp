@@ -339,6 +339,12 @@ void GameState::update(float deltaTime) {
     // Accumulate total game time for time-based calculations
     gameTime += deltaTime;
 
+    // Check for victory condition (survive for 30 seconds)
+    if (gameTime >= 30.0f && gameState == 0) {
+        std::cout << "[GameState] VICTORY! Players survived 30 seconds!" << std::endl;
+        gameState = 2;              // Set game state to victory
+    }
+
     // Mise à jour ECS uniquement (fallback legacy supprimé)
     _engine->update(deltaTime);
     syncPlayersFromECS();
