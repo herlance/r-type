@@ -105,18 +105,19 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
         std::cerr << "cannot load ressources/missile.png" << std::endl;
     }
 
-    if (!audio.loadMusic("bgm", "ressources/sounds/sound.ogg")) {
-        std::cerr << "cannot load ressources/sounds/sound.ogg" << std::endl;
-    } else {
-       // audio.playMusic("bgm", true, 70.f);
-    }
+    // Audio disabled for now
+    // if (!audio.loadMusic("bgm", "ressources/sounds/sound.ogg")) {
+    //     std::cerr << "cannot load ressources/sounds/sound.ogg" << std::endl;
+    // } else {
+    //    // audio.playMusic("bgm", true, 70.f);
+    // }
 }
 
 GuiApp::~GuiApp()
 {
     running = false;
     try {
-        audio.stopAllMusic();
+        // audio.stopAllMusic();  // Audio disabled
     } catch (...) {
     }
 }
@@ -127,7 +128,7 @@ void GuiApp::run()
     while (running && window.isOpen()) {
     float dt = clock.restart().asSeconds();
         window.pollEvents();
-        audio.update();
+        // audio.update();  // Audio disabled
         rtype::manageViewMap(mapSprite, mapPos, mapSpeed, dt);
         
         // Victory screen animation disabled for now
@@ -271,7 +272,7 @@ void GuiApp::run()
         window.display();
         std::this_thread::sleep_for(std::chrono::milliseconds(8));
     }
-    audio.stopAllMusic();
+    // audio.stopAllMusic();  // Audio disabled
 }
 
 void GuiApp::updateScoreAndLivesDisplay() {

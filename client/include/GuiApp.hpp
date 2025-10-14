@@ -36,7 +36,7 @@
     #include <cstring>
     #include "../include/Error.hpp"
     #include "../include/Window.hpp"
-    #include "../include/AudioManager.hpp"
+    // #include "../include/AudioManager.hpp"  // Disabled for now
     #include "../include/InputManager.hpp"
     #include "../include/Network.hpp"
     #include "../include/SnapshotStruct.hpp"
@@ -53,7 +53,7 @@ private:
     void renderVictoryScreen();
     void sendHello();
     Window window;
-    AudioManager audio;
+    // AudioManager audio;  // Disabled for now
     InputManager input;
     sf::Texture mapTexture;
     sf::Sprite mapSprite;
