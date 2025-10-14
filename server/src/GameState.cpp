@@ -329,6 +329,41 @@ void GameState::init() {
                 spawnBullet(x, y, vx != 0.f ? vx : 500.f, dmg);
             }
         });
+    
+    // Configure enemy missile factory to use createEnemyMissile
+    _engine->getRegistry().setEnemyMissileFactory(
+        [this](float x, float y, float vx, float vy, int dmg) {
+            // Same bullet limit logic as player missiles
+            if (bullets.size() >= 20) {
+                bullets.erase(std::remove_if(bullets.begin(), bullets.end(), 
+                    [](const Bullet& b) { return !b.active; }), bullets.end());
+                
+                if (bullets.size() >= 20) {
+                    for (auto it = bullets.begin(); it != bullets.begin() + 10; ++it) {
+                        if (auto entityIt = _projectileEntities.find(it->id); entityIt != _projectileEntities.end()) {
+                            _engine->getRegistry().killEntity(entityIt->second);
+                            _projectileEntities.erase(entityIt);
+                        }
+                    }
+                    bullets.erase(bullets.begin(), bullets.begin() + 10);
+                }
+            }
+            
+            // Create enemy missile using the dedicated function
+            if (_engine) {
+                Entity ecsProjectile = _engine->createEnemyMissile(x, y, vx != 0.f ? vx : -300.f, vy);
+                int id = nextBulletId++;
+                _projectileEntities.insert_or_assign(id, ecsProjectile);
+                // Maintain legacy cache for snapshot
+                Bullet b{}; b.id = id; b.x = x; b.y = y; b.speed = vx != 0.f ? vx : -300.f; b.damage = dmg; b.lifetime = 5.0f; b.active = true;
+                bullets.push_back(b);
+                std::cout << "[GameState] Enemy missile created via factory (ID: " << id << ", total bullets: " << bullets.size() << ", vx=" << vx << ")" << std::endl;
+            } else {
+                // Fallback
+                spawnBullet(x, y, vx != 0.f ? vx : -300.f, dmg);
+            }
+        });
+        
     // Ne plus spawner automatiquement des entités au démarrage.
     // La boucle de tick s'activera quand un joueur sera présent.
     std::cout << "[GameState] Game initialized (no auto-spawn)" << std::endl;
@@ -401,7 +436,7 @@ void GameState::update(float deltaTime) {
     gameTime += deltaTime;
 
         // Check for victory condition (survive for 30 seconds)
-    if (gameTime >= 30.0f && gameState == 0) {
+    if (gameTime >= 60.0f && gameState == 0) {
         std::cout << "[GameState] VICTORY! Players survived 30 seconds!" << std::endl;
         gameState = 2;              // Set game state to victory
     }
@@ -910,7 +945,10 @@ GameSnapshot GameState::buildSnapshot() const {
                 entitySnap.spriteId = 2;
             } else if (tag->tag == "player_projectile" || tag->tag == "missile") {
                 entitySnap.type = 2;
-                entitySnap.spriteId = 3;
+                entitySnap.spriteId = 3; // Player projectile
+            } else if (tag->tag == "enemy_projectile") {
+                entitySnap.type = 2;
+                entitySnap.spriteId = 4; // Enemy projectile
             } else {
                 continue; // Skip unknown entities
             }
