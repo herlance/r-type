@@ -8,7 +8,7 @@
 #include "../include/AudioManager.hpp"
 #include <iostream>
 
-AudioManager::AudioManager() : masterVolume(100.0f), muted(false) 
+AudioManager::AudioManager() 
 {}
 
 AudioManager::~AudioManager() = default;
@@ -31,8 +31,6 @@ bool AudioManager::loadMusic(const std::string& id, const std::string& filepath)
         std::cerr << "[AudioManager] Failed to open music file: " << filepath << std::endl;
         return false;
     }
-    // Note: SFML 3 changed some music APIs; keep loop/volume at play time
-    m->setVolume(masterVolume);
     musics[id] = std::move(m);
     return true;
 }
@@ -44,12 +42,10 @@ void AudioManager::playSound(const std::string& id, float volumePercent)
         std::cerr << "[AudioManager] playSound: buffer not found: " << id << std::endl;
         return;
     }
-    // sf::Sound has no default constructor in some SFML builds; construct with buffer
     sf::Sound s(*it->second);
-    float vol = muted ? 0.f : (volumePercent * masterVolume / 100.f);
+    float vol = std::max(0.f, std::min(100.f, volumePercent));
     s.setVolume(vol);
     s.play();
-    // store a copy
     activeSounds.push_back(std::move(s));
 }
 
@@ -61,13 +57,11 @@ void AudioManager::playMusic(const std::string& id, bool loop, float volumePerce
         return;
     }
     auto &m = it->second;
-    // set looping if available via play/setLoop in this SFML version
     try {
         m->setLoop(loop);
     } catch (...) {
-        // ignore if not present
     }
-    float vol = muted ? 0.f : (volumePercent * masterVolume / 100.f);
+    float vol = std::max(0.f, std::min(100.f, volumePercent));
     m->setVolume(vol);
     m->play();
 }
@@ -89,21 +83,6 @@ void AudioManager::stopAllMusic()
     for (auto &p : musics) p.second->stop();
 }
 
-void AudioManager::setMasterVolume(float volumePercent)
-{
-    masterVolume = volumePercent;
-    for (auto &p : musics) {
-        p.second->setVolume(masterVolume);
-    }
-}
-
-void AudioManager::setMute(bool mute) 
-{
-    muted = mute;
-    for (auto &p : musics) {
-        p.second->setVolume(mute ? 0.f : masterVolume);
-    }
-}
 
 void AudioManager::update() 
 {

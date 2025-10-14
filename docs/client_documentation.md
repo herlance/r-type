@@ -104,18 +104,9 @@ Le client se connectera au serveur sur le port spécifié (ici 8080).
 ## Contrôles en jeu
 
 ### Contrôles de base
-- **Flèches directionnelles** : Déplacement du vaisseau
+- **Q, S, D, Z, Space** : Déplacement du vaisseau
 - **Espace** : Tir
 - **Échap** : Quitter le jeu
-
-### Contrôles de développement
-- **1** : Afficher/masquer les joueurs
-- **2** : Afficher/masquer les ennemis
-- **3** : Afficher/masquer les projectiles
-- **4** : Afficher/masquer les power-ups
-- **F1** : Afficher/masquer les informations de débogage
-- **F2** : Activer/désactiver la simulation locale
-- **F3** : Réinjecter un snapshot fictif
 
 ## Architecture technique
 
