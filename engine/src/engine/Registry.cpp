@@ -70,16 +70,28 @@ void Registry::updateSystems(float deltaTime) {
     }
 }
 
+/**
+ * @brief Set the factory function for creating player missiles
+ * @param factory Function that creates player missiles with specified parameters
+ */
 void Registry::setMissileFactory(MissileFactory factory)
 {
     _missileFactory = std::move(factory);
 }
 
+/**
+ * @brief Get the current player missile factory function
+ * @return The missile factory function, or nullptr if not set
+ */
 Registry::MissileFactory Registry::getMissileFactory() const
 {
     return _missileFactory;
 }
 
+/**
+ * @brief Set the factory function for creating enemy missiles
+ * @param factory Function that creates enemy missiles with specified parameters
+ */
 void Registry::setEnemyMissileFactory(EnemyMissileFactory factory)
 {
     _enemyMissileFactory = std::move(factory);
