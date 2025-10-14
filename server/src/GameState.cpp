@@ -188,7 +188,14 @@ void GameState::syncEnemiesFromECS()
             //     if (hp) it->health = hp->getHealth();
             // For now skip synchronizing health to prevent compile errors.
             (void)hp;
-            it->active = true;
+            
+            // Check if enemy has moved off-screen to the left and deactivate it
+            if (it->x < -100.0f) { // Give some margin beyond screen left edge
+                it->active = false;
+                std::cout << "[GameState] Enemy " << enemyId << " moved off-screen (x=" << it->x << "), deactivating" << std::endl;
+            } else {
+                it->active = true;
+            }
         }
     }
 }
@@ -443,7 +450,7 @@ void GameState::tick() {
         // Spawn 3-5 enemies in different positions
         int enemyCount = 3 + (rand() % 3); // 3 to 5 enemies
         for (int i = 0; i < enemyCount; i++) {
-            float x = 850.0f + (i * 100); // Right side of screen
+            float x = 2600.0f + (i * 50); // Far right side of screen (off-screen)
             float y = 50.0f + (rand() % 500); // Random height
             spawnEnemy(x, y);
         }
@@ -502,7 +509,7 @@ void GameState::tick() {
     if (eventTimer >= 120.0f) { // 2 minutes
         // Boss event: spawn multiple enemies at once
         for (int i = 0; i < 10; i++) {
-            float x = 900.0f + (i * 50);
+            float x = 2700.0f + (i * 30); // Far right side of screen (off-screen)
             float y = 100.0f + (i * 40) % 400;
             spawnEnemy(x, y);
         }
@@ -633,7 +640,7 @@ void GameState::processInput(int clientId, InputType input) {
     }
     // Keep player within screen boundaries
     // Define screen dimensions (should match client viewport)
-    const float SCREEN_WIDTH = 1920;
+    const float SCREEN_WIDTH = 2560; // Match client resolution
     const float SCREEN_HEIGHT = 1080;
 
     // Horizontal boundary checking
