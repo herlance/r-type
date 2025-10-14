@@ -2,7 +2,7 @@
 ** EPITECH PROJECT, 2025
 ** G-CPP-500-COT-5-1-rtype-4 [WSL : FedoraLinux-42]
 ** File description:
-** GameEngine.hpp
+** GameEngine.hpp - Main game engine with ECS entity factory methods
 */
 #pragma once
 #include "engine/Registry.hpp"
