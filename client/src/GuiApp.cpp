@@ -108,7 +108,7 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
     if (!audio.loadMusic("bgm", "ressources/sounds/sound.ogg")) {
         std::cerr << "cannot load ressources/sounds/sound.ogg" << std::endl;
     } else {
-       // audio.playMusic("bgm", true, 70.f);
+        audio.playMusic("bgm", true, 20.f);
     }
 }
 
@@ -129,22 +129,6 @@ void GuiApp::run()
         window.pollEvents();
         audio.update();
         rtype::manageViewMap(mapSprite, mapPos, mapSpeed, dt);
-        
-        // Victory screen animation disabled for now
-        /*
-        // Mise à jour de l'animation de victoire
-        if (showingVictoryScreen) {
-            victoryAnimationTime += dt;
-            
-            // Après 5 secondes, on remet le jeu en état normal (le serveur devrait avoir reseté)
-            if (victoryAnimationTime >= 5.0f && currentSnapshot.gameState == 0) {
-                std::cout << "[GuiApp] Victory screen ending - transitioning to next level!" << std::endl;
-                showingVictoryScreen = false;
-                victoryAnimationTime = 0.0f;
-                std::cout << "[GuiApp] Retour au jeu normal - Niveau suivant!" << std::endl;
-            }
-        }
-        */
 
     {
     auto actions = input.poll();
@@ -241,33 +225,11 @@ void GuiApp::run()
             c.setPosition(pr.x + mapPos.x, pr.y + mapPos.y);
             window.Handle().draw(c);
         }
-        // Draw powerups
-        // for (const auto& pu : currentSnapshot.powerups) {
-        //     sf::ConvexShape sh;
-        //     sh.setPointCount(4);
-        //     float size = 8.f;
-        //     sh.setPoint(0, sf::Vector2f(0.f, -size));
-        //     sh.setPoint(1, sf::Vector2f(size, 0.f));
-        //     sh.setPoint(2, sf::Vector2f(0.f, size));
-        //     sh.setPoint(3, sf::Vector2f(-size, 0.f));
-        //     sh.setPosition(pu.x + mapPos.x, pu.y + mapPos.y);
-        //     sh.setFillColor(sf::Color::Cyan);
-            // printf("Powerup %d at (%.2f, %.2f)\n", pu.id, pu.x, pu.y);
-           // window.Handle().draw(sh);
-        //}
-        
+
         // Afficher le score et les vies
         window.Handle().draw(scoreText);
         window.Handle().draw(livesText);
-        
-        // Victory screen rendering disabled for now
-        /*
-        // Afficher l'écran de victoire par-dessus le jeu
-        if (showingVictoryScreen) {
-            renderVictoryScreen();
-        }
-        */
-        
+
         window.display();
         std::this_thread::sleep_for(std::chrono::milliseconds(8));
     }
