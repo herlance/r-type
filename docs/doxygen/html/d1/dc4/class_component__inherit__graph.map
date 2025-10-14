@@ -1,0 +1,29 @@
+<map id="Component" name="Component">
+<area shape="rect" id="Node000001" title=" " alt="" coords="5,301,94,327"/>
+<area shape="rect" id="Node000002" href="$d4/d76/struct_a_i_component.html" title=" " alt="" coords="160,5,262,31"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="50,285,56,234,71,168,97,100,116,69,140,40,158,28,161,32,143,44,121,72,102,103,76,170,61,235,55,286"/>
+<area shape="rect" id="Node000003" href="$d1/d75/struct_collision_component.html" title=" " alt="" coords="142,55,280,80"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="52,286,61,243,78,191,103,137,120,112,140,90,155,79,158,83,143,93,124,115,108,139,82,192,66,244,57,287"/>
+<area shape="rect" id="Node000004" href="$db/da4/struct_damage_component.html" title=" " alt="" coords="142,104,280,130"/>
+<area shape="poly" id="edge3_Node000001_Node000004" title=" " alt="" coords="56,286,67,252,85,213,109,173,140,139,156,128,159,133,143,143,113,177,90,215,72,254,61,287"/>
+<area shape="rect" id="Node000005" href="$d3/d6c/struct_health_component.html" title=" " alt="" coords="148,153,274,179"/>
+<area shape="poly" id="edge4_Node000001_Node000005" title=" " alt="" coords="62,286,93,237,115,211,140,188,159,177,162,182,143,192,119,214,98,240,66,289"/>
+<area shape="rect" id="Node000006" href="$d4/d14/struct_network_component.html" title=" " alt="" coords="142,203,280,228"/>
+<area shape="poly" id="edge5_Node000001_Node000006" title=" " alt="" coords="73,289,104,262,140,237,163,227,165,231,143,242,107,266,76,293"/>
+<area shape="rect" id="Node000007" href="$d2/d9c/class_position_component.html" title=" " alt="" coords="143,252,278,278"/>
+<area shape="poly" id="edge6_Node000001_Node000007" title=" " alt="" coords="108,294,165,276,167,281,109,299"/>
+<area shape="rect" id="Node000008" href="$d4/d5b/struct_score_component.html" title=" " alt="" coords="150,301,272,327"/>
+<area shape="poly" id="edge7_Node000001_Node000008" title=" " alt="" coords="109,312,150,312,150,317,109,317"/>
+<area shape="rect" id="Node000009" href="$d1/d5e/struct_sound_component.html" title=" " alt="" coords="148,351,274,376"/>
+<area shape="poly" id="edge8_Node000001_Node000009" title=" " alt="" coords="109,330,167,347,165,353,108,335"/>
+<area shape="rect" id="Node000010" href="$df/dc8/struct_sprite_component.html" title=" " alt="" coords="150,400,272,426"/>
+<area shape="poly" id="edge9_Node000001_Node000010" title=" " alt="" coords="76,336,107,362,143,387,165,397,163,402,140,391,104,366,73,340"/>
+<area shape="rect" id="Node000011" href="$de/d68/struct_tag_component.html" title=" " alt="" coords="156,449,266,475"/>
+<area shape="poly" id="edge10_Node000001_Node000011" title=" " alt="" coords="66,339,98,389,119,414,143,436,162,446,159,451,140,440,115,418,93,392,62,342"/>
+<area shape="rect" id="Node000012" href="$d6/d09/struct_timer_component.html" title=" " alt="" coords="150,499,272,524"/>
+<area shape="poly" id="edge11_Node000001_Node000012" title=" " alt="" coords="61,341,72,374,90,413,113,452,143,485,159,496,156,500,140,490,109,455,85,415,67,376,56,343"/>
+<area shape="rect" id="Node000013" href="$d1/ddd/class_velocity_component.html" title=" " alt="" coords="143,548,278,574"/>
+<area shape="poly" id="edge12_Node000001_Node000013" title=" " alt="" coords="57,342,66,384,82,436,108,489,124,513,143,535,158,545,155,550,140,539,120,517,103,492,78,438,61,385,52,343"/>
+<area shape="rect" id="Node000014" href="$d9/da2/struct_weapon_component.html" title=" " alt="" coords="143,597,278,623"/>
+<area shape="poly" id="edge13_Node000001_Node000014" title=" " alt="" coords="55,342,61,394,76,458,102,526,121,557,143,584,158,595,155,599,140,588,116,560,97,528,71,460,56,394,50,343"/>
+</map>
