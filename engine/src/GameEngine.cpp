@@ -31,6 +31,11 @@ GameEngine::GameEngine() {
     registerAllComponents();
 }
 
+/**
+ * @brief Register all game component types with the ECS registry
+ * This method ensures all component types are properly registered
+ * before any entities are created or components are assigned
+ */
 void GameEngine::registerAllComponents() {
     _registry.registerComponent<PositionComponent>();
     _registry.registerComponent<VelocityComponent>();
