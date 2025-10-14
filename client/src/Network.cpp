@@ -6,6 +6,7 @@
 */
 
 #include "../include/Network.hpp"
+#include <cstdint>
 
 // Cross-platform socket includes
 #ifdef _WIN32
@@ -24,6 +25,7 @@
     #include <ws2tcpip.h>
     #pragma comment(lib, "ws2_32.lib")
     #define close_socket closesocket
+    typedef int socklen_t;
 #else
     #include <sys/socket.h>
     #include <netinet/in.h>
@@ -53,7 +55,7 @@ Network::Network(const std::string& ip, int port)
 #endif
         std::memset(&serverAddr, 0, sizeof(serverAddr));
         serverAddr.sin_family = AF_INET;
-        serverAddr.sin_port = htons(port);
+        serverAddr.sin_port = htons(static_cast<u_short>(port));
         if (inet_pton(AF_INET, ip.c_str(), &serverAddr.sin_addr) <= 0)
             throw std::runtime_error("Erreur: adresse IP invalide");
 }
@@ -100,7 +102,11 @@ bool Network::handler()
     tv.tv_sec = 2;  
     tv.tv_usec = 0;
 
+#ifdef _WIN32
+    int activity = select(0, &readfds, NULL, NULL, &tv);  // Sur Windows, le premier paramètre est ignoré
+#else
     int activity = select(sock + 1, &readfds, NULL, NULL, &tv);
+#endif
     if (activity <= 0) {
         std::cerr << "Aucun serveur ne répond (timeout)" << std::endl;
         return false;

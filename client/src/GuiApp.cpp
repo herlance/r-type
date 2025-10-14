@@ -180,7 +180,7 @@ void GuiApp::run()
             std::size_t received = 0;
             sf::IpAddress sender;
             unsigned short senderPort = 0;
-            sf::Socket::Status status = socket.receive(recvBuf.data(), recvBuf.size(), received, sender, senderPort);
+            sf::Socket::Status status = socket.receive(recvBuf.data(), static_cast<std::size_t>(recvBuf.size()), received, sender, senderPort);
             if (status == sf::Socket::Done && received > 0) {
                 const uint8_t* dataPtr = reinterpret_cast<const uint8_t*>(recvBuf.data());
                 size_t dataSize = received;

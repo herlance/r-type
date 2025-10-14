@@ -30,6 +30,15 @@ if(DEFINED CMAKE_TOOLCHAIN_FILE)
   message(STATUS "Using CMake toolchain: ${CMAKE_TOOLCHAIN_FILE}")
 endif()
 
+# --- Dependencies (Conan) ---------------------------
+# Find all dependencies provided by Conan
+find_package(SFML REQUIRED)
+find_package(asio REQUIRED)
+find_package(spdlog REQUIRED)
+if(BUILD_TESTS)
+  find_package(GTest REQUIRED)
+endif()
+
 # --- Warnings & compilation flags -------------------
 if(MSVC)
   # Visual Studio specific flags

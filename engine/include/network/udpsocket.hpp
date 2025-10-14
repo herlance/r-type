@@ -11,22 +11,26 @@
 #include <string>    ///< Pour std::string utilisé pour les adresses IP
 #include <vector>    ///< Pour std::vector utilisé pour les buffers de données
 #include <stdexcept> ///< Pour lancer des exceptions en cas d'erreur
+#include <cstdint>   ///< Pour uint16_t
 
+// Gestion multiplateforme des headers réseau
 #ifdef _WIN32
-    #ifndef WIN32_LEAN_AND_MEAN
-        #define WIN32_LEAN_AND_MEAN
+    #ifndef _WIN32_WINNT
+    #  define _WIN32_WINNT 0x0601
     #endif
-    #ifndef NOMINMAX
-        #define NOMINMAX
+    #ifndef WIN32_LEAN_AND_MEAN
+    #  define WIN32_LEAN_AND_MEAN
     #endif
     #include <winsock2.h>
     #include <ws2tcpip.h>
-    using socket_handle = SOCKET;
-    using ssize_t = long; ///< Windows ne fournit pas ssize_t par défaut
+    typedef int socklen_t;
+    typedef SSIZE_T ssize_t;  // Définir ssize_t pour Windows
 #else
     #include <arpa/inet.h> ///< Pour les fonctions de conversion IP et les structures sockaddr_in
     #include <unistd.h>    ///< Pour close() sur Linux/Unix
-    using socket_handle = int;
+    #include <sys/socket.h>
+    #include <netinet/in.h>
+    typedef uint16_t u_short; // Définir u_short pour Unix/Linux
 #endif
 
 /**
@@ -90,7 +94,11 @@ public:
     void closeSocket();
 
 private:
-    socket_handle sockfd; ///< Descripteur du socket UDP
-    bool isbounded;       ///< Indique si le socket a été bindé sur un port
+#ifdef _WIN32
+    SOCKET sockfd;    ///< Descripteur du socket UDP (Windows)
+#else
+    int sockfd;       ///< Descripteur du socket UDP (Unix/Linux)
+#endif
+    bool isbounded;   ///< Indique si le socket a été bindé sur un port
 };
 

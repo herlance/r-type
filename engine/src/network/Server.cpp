@@ -59,14 +59,17 @@ Server::Server(int po) : port(po)
 
     // Création du socket UDP
     sock = socket(AF_INET, SOCK_DGRAM, 0);
-    if (sock == -1) {
 #ifdef _WIN32
+    if (sock == INVALID_SOCKET) {
         std::cerr << "socket failed: " << WSAGetLastError() << std::endl;
-#else
-        perror("socket failed");
-#endif
         exit(EXIT_FAILURE);
     }
+#else
+    if (sock == -1) {
+        perror("socket failed");
+        exit(EXIT_FAILURE);
+    }
+#endif
 
     // Configuration de l’adresse du serveur
     sockaddr_in server_addr{};
@@ -85,12 +88,19 @@ Server::Server(int po) : port(po)
     }
 
     // Configuration du timeout pour recvfrom()
+#ifdef _WIN32
+    DWORD timeout = 1000; // 1 seconde en millisecondes pour Windows
+    if (setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, (const char*)&timeout, sizeof(timeout)) < 0) {
+        throw std::runtime_error("Erreur: setsockopt timeout échoué");
+    }
+#else
     struct timeval timeout;
     timeout.tv_sec = 1;
     timeout.tv_usec = 0;
     if (setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)) < 0) {
         throw std::runtime_error("Erreur: setsockopt timeout échoué");
     }
+#endif
 
     std::cout << "Server started on port " << port << std::endl;
 }
@@ -101,11 +111,15 @@ Server::Server(int po) : port(po)
  * Ferme le socket ouvert et libère les ressources réseau.
  */
 Server::~Server() {
+#ifdef _WIN32
+    if (sock != INVALID_SOCKET) {
+        close_socket(sock);
+    }
+    WSACleanup();
+#else
     if (sock != -1) {
         close_socket(sock);
     }
-#ifdef _WIN32
-    WSACleanup();
 #endif
 }
 
@@ -115,10 +129,17 @@ Server::~Server() {
  * Ferme le socket si celui-ci est encore ouvert.
  */
 void Server::stop() {
+#ifdef _WIN32
+    if (sock != INVALID_SOCKET) {
+        close_socket(sock);
+        sock = INVALID_SOCKET;
+    }
+#else
     if (sock != -1) {
         close_socket(sock);
         sock = -1;
     }
+#endif
 }
 
 /**
@@ -204,7 +225,17 @@ void Server::run() {
 void Server::sendWelcome(sockaddr_in& client_addr, socklen_t addr_len) {
     char response[1];
     response[0] = static_cast<char>(MessageType::HELLO_ACK);
-    sendto(sock, response, 1, 0, (struct sockaddr*)&client_addr, addr_len);
+#ifdef _WIN32
+    int result = sendto(sock, response, 1, 0, (struct sockaddr*)&client_addr, addr_len);
+    if (result == SOCKET_ERROR) {
+        std::cerr << "sendto failed: " << WSAGetLastError() << std::endl;
+    }
+#else
+    ssize_t result = sendto(sock, response, 1, 0, (struct sockaddr*)&client_addr, addr_len);
+    if (result < 0) {
+        std::perror("sendto failed");
+    }
+#endif
     std::cout << "HELLO_ACK envoyé" << std::endl;
 }
 
@@ -231,12 +262,21 @@ void Server::sendSnapshot(sockaddr_in& client_addr, socklen_t addr_len, const Sn
     }
 
     // 3. Envoi via UDP
+#ifdef _WIN32
+    int sent = sendto(sock, reinterpret_cast<const char*>(payload.data()), static_cast<int>(payload.size()), 0,
+                      (struct sockaddr*)&client_addr, addr_len);
+#else
     ssize_t sent = sendto(sock, reinterpret_cast<const char*>(payload.data()), static_cast<int>(payload.size()), 0,
                           (struct sockaddr*)&client_addr, addr_len);
+#endif
 
     // 4. Vérification
     if (sent < 0) {
+#ifdef _WIN32
+        std::cerr << "sendto snapshot failed: " << WSAGetLastError() << std::endl;
+#else
         std::perror("sendto snapshot failed");
+#endif
     } else {
         std::cout << "SNAPSHOT envoyé (" << sent << " bytes, entities="
                   << static_cast<int>(snapshot.entityCount) << ")" << std::endl;

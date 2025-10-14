@@ -13,13 +13,9 @@ target_include_directories(r-type_client PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/inc
 
 target_link_libraries(r-type_client PRIVATE engine)
 
-# Attempt to link SFML if available (prefer package manager to provide SFML::Graphics)
-find_package(SFML 2.5 COMPONENTS network graphics window system audio QUIET)
-if(SFML_FOUND)
-  target_link_libraries(r-type_client PRIVATE engine sfml-network sfml-graphics sfml-window sfml-system sfml-audio)
-else()
-  message(FATAL_ERROR "SFML (avec network) n'a pas été trouvé. Installez les libs dev SFML ou configurez votre package manager.")
-endif()
+# Use Conan-provided SFML
+find_package(SFML REQUIRED)
+target_link_libraries(r-type_client PRIVATE engine sfml::sfml)
 
 # For debugging, expose macro
 target_compile_definitions(r-type_client PRIVATE RTYPE_CLIENT=1)
