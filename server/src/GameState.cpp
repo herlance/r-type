@@ -445,13 +445,33 @@ void GameState::tick() {
     static int tickCounter = 0;
     tickCounter++;
 
-    // Every 3 seconds (180 ticks), spawn a wave of enemies
-    if (tickCounter % 180 == 0) {
-        // Spawn 3-5 enemies in different positions
-        int enemyCount = 3 + (rand() % 3); // 3 to 5 enemies
+    // Spawn initial wave immediately on first few ticks
+    if (tickCounter == 30) { // After 0.5 seconds
+        int enemyCount = 2; // Reduced from 4 to 2
         for (int i = 0; i < enemyCount; i++) {
-            float x = 2600.0f + (i * 50); // Far right side of screen (off-screen)
-            float y = 50.0f + (rand() % 500); // Random height
+            float x = 2600.0f + (i * 80); // More structured spacing
+            float y = 300.0f + (i * 200); // Better vertical spacing
+            spawnEnemy(x, y);
+        }
+        std::cout << "[GameState] Initial enemy wave spawned: " << enemyCount << " enemies" << std::endl;
+    }
+
+    // Spawn a second early wave to ensure enemies appear quickly
+    if (tickCounter == 90) { // After 1.5 seconds
+        //int enemyCount = 1;
+        float x = 2650.0f;
+        float y = 500.0f;
+        spawnEnemy(x, y);
+        std::cout << "[GameState] Early enemy spawned" << std::endl;
+    }
+
+    // Every 2 seconds (120 ticks), spawn a wave of enemies
+    if (tickCounter % 120 == 0) {
+        // Spawn 2-4 enemies in different positions
+        int enemyCount = 2 + (rand() % 3); // 2 to 4 enemies (reduced from 5-8)
+        for (int i = 0; i < enemyCount; i++) {
+            float x = 2600.0f + (i * 60); // More controlled spacing
+            float y = 200.0f + (rand() % 800); // Reduced height range (200-1000)
             spawnEnemy(x, y);
         }
         std::cout << "[GameState] Enemy wave spawned: " << enemyCount << " enemies" << std::endl;
@@ -672,7 +692,7 @@ void GameState::spawnEnemy(float x, float y) {
     enemy.id = nextEnemyId++;           // Assign unique ID
     enemy.x = x;                        // Set spawn position X
     enemy.y = y;                        // Set spawn position Y
-    enemy.speed = 20.0f;                // Set movement speed (leftward)
+    enemy.speed = 35.0f;                // Set movement speed (leftward) - balanced speed
     enemy.health = 1;                   // Set initial health
     enemy.active = true;                // Mark as active
 
