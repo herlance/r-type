@@ -1,0 +1,9 @@
+<map id="Server.hpp" name="Server.hpp">
+<area shape="rect" id="Node000001" title="Définition de la classe Server pour R&#45;Type." alt="" coords="141,5,224,31"/>
+<area shape="rect" id="Node000002" href="$d7/d85/_game_state_8cpp.html" title=" " alt="" coords="5,79,118,105"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="150,42,84,81,81,76,148,37"/>
+<area shape="rect" id="Node000003" href="$d8/d13/_server_8cpp.html" title="Implémentation du serveur UDP pour le projet R&#45;Type." alt="" coords="141,79,224,105"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="186,46,186,79,180,79,180,46"/>
+<area shape="rect" id="Node000004" href="$da/d6a/server_2src_2main_8cpp.html" title=" " alt="" coords="248,79,323,105"/>
+<area shape="poly" id="edge3_Node000001_Node000004" title=" " alt="" coords="214,38,270,76,266,81,211,42"/>
+</map>

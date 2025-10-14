@@ -1,0 +1,5 @@
+var searchData=
+[
+  ['x_0',['x',['../d3/d16/struct_player_snapshot.html#a9ee0b57a793e4b7e00b56ade129c09d7',1,'PlayerSnapshot::x'],['../d7/dc4/struct_enemy_snapshot.html#a892d081a1682fd5ab4c94fd9d03dd5c9',1,'EnemySnapshot::x'],['../d6/d76/struct_projectile_snapshot.html#a573cb6f9afbe9f198073060884e86add',1,'ProjectileSnapshot::x'],['../d4/ddb/struct_power_up_snapshot.html#aae19959f876f13bc272a1f7ed35f7c7f',1,'PowerUpSnapshot::x'],['../d0/d8f/struct_net_entity.html#a3914c228981425c9e56aed560d925379',1,'NetEntity::x'],['../d2/d12/struct_entity_snapshot.html#a234ed5f0b49ed5cd6ec60552918d63db',1,'EntitySnapshot::x'],['../d3/db1/struct_player.html#a59eec29c87225f768b3767451ceb84da',1,'Player::x'],['../d1/d1c/struct_enemy.html#a9b45f57b3d7474400108f09587df67b0',1,'Enemy::x'],['../df/dd8/struct_bullet.html#acffaa6c3c8136695229d341c5e6da56a',1,'Bullet::x'],['../df/d1f/struct_bonus.html#ad072f992d26b46fa000a986cb856baeb',1,'Bonus::x']]],
+  ['x_20to_201_200_1',['Migrating from 0.x to 1.0',['../d0/d7e/md_engine_2docs_2_c_h_a_n_g_e_l_o_g.html#autotoc_md113',1,'']]]
+];
