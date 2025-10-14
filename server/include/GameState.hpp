@@ -189,6 +189,14 @@ public:
     void init();
 
     /**
+     * @brief Reset game environment for next level while keeping connected players
+     * 
+     * Clears enemies, bullets, and bonuses but preserves players and their scores.
+     * Used for level transitions without disconnecting players.
+     */
+    void resetLevel();
+
+    /**
      * @brief Advance game simulation by a delta time step
      * 
      * Updates ECS, synchronizes entity representations, and runs periodic ticks
@@ -463,6 +471,7 @@ private:
 
     float gameTime;   ///< Accumulated game time in seconds
     float _uptime;    ///< Server uptime tracking (seconds)
+    float _victoryTime; ///< Time since victory was achieved (for next level transition)
     std::chrono::steady_clock::time_point lastTick; ///< Timestamp of last fixed tick
     int gameState;    ///< Current global game state flag
 

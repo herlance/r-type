@@ -50,6 +50,8 @@ public:
 
 private:
     void updateScoreAndLivesDisplay();
+    void renderVictoryScreen();
+    void sendHello();
     Window window;
     AudioManager audio;
     InputManager input;
@@ -70,6 +72,14 @@ private:
     sf::Text debugText;
     sf::Text scoreText;
     sf::Text livesText;
+    
+    // Interface de fin de niveau
+    bool showingVictoryScreen;
+    float victoryAnimationTime;
+    sf::Text victoryTitle;
+    sf::Text victorySubtitle;
+    sf::Text nextLevelText;
+    sf::RectangleShape victoryOverlay;
     // (debug toggles removed - not used in current build)
 };
 

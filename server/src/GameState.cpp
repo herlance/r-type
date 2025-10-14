@@ -82,6 +82,7 @@ GameState::GameState()
     , nextBonusId(1)
     , gameTime(0.0f)
     , _uptime(0.0f)
+    , _victoryTime(0.0f)
     , lastTick(std::chrono::steady_clock::now())
     , gameState(0)
 {
@@ -187,7 +188,14 @@ void GameState::syncEnemiesFromECS()
             //     if (hp) it->health = hp->getHealth();
             // For now skip synchronizing health to prevent compile errors.
             (void)hp;
-            it->active = true;
+            
+            // Check if enemy has moved off-screen to the left and deactivate it
+            if (it->x < -100.0f) { // Give some margin beyond screen left edge
+                it->active = false;
+                std::cout << "[GameState] Enemy " << enemyId << " moved off-screen (x=" << it->x << "), deactivating" << std::endl;
+            } else {
+                it->active = true;
+            }
         }
     }
 }
@@ -270,6 +278,7 @@ void GameState::init() {
 
     // Reset all game state variables to initial values
     gameTime = 0.0f;                    // Reset elapsed time
+    _victoryTime = 0.0f;                // Reset victory timer
     gameState = 0;                      // Set game state to running (0 = running)
     players.clear();                    // Remove all existing players
     enemies.clear();                    // Remove all existing enemies
@@ -327,6 +336,58 @@ void GameState::init() {
 }
 
 /**
+ * @brief Reset game environment for next level while keeping connected players
+ * 
+ * Clears enemies, bullets, and bonuses but preserves players and their scores.
+ * Used for level transitions without disconnecting players.
+ */
+void GameState::resetLevel() {
+    std::cout << "[GameState] Resetting level (keeping players)..." << std::endl;
+
+    // Clear only game entities, not players
+    enemies.clear();                    // Remove all existing enemies
+    bullets.clear();                    // Remove all existing bullets
+    bonuses.clear();                    // Remove all existing bonuses
+
+    // Clear ECS entities except players
+    _enemyEntities.clear();
+    _projectileEntities.clear();
+    _bonusEntities.clear();
+    // Note: _playerEntities are kept to preserve connected players
+
+    // Reset all players to starting position for new level
+    for (auto& player : players) {
+        player.x = 100.0f;              // Reset to starting X position
+        player.y = 400.0f;              // Reset to starting Y position
+        player.active = true;           // Make sure player is active
+    }
+
+    // Synchronize ECS player positions with reset positions
+    if (_engine) {
+        auto& reg = _engine->getRegistry();
+        for (auto& [playerId, entity] : _playerEntities) {
+            if (auto pos = reg.getComponent<PositionComponent>(entity)) {
+                pos->setX(100.0f);
+                pos->setY(400.0f);
+            }
+        }
+    }
+
+    // Reset game timing but keep scores and lives
+    gameTime = 0.0f;                    // Reset elapsed time for new level
+    _victoryTime = 0.0f;                // Reset victory timer
+    gameState = 0;                      // Set game state to running
+
+    // Reset only enemy/bullet/bonus ID counters, keep player IDs
+    nextEnemyId = 1;                    // Reset enemy ID counter
+    nextBulletId = 1;                   // Reset bullet ID counter
+    nextBonusId = 1;                    // Reset bonus ID counter
+    // Note: nextPlayerId is NOT reset to preserve player connections
+
+    std::cout << "[GameState] Level reset complete, game ready for next level" << std::endl;
+}
+
+/**
  * @brief Advance simulation by the provided delta time.
  *
  * Updates ECS systems, synchronizes legacy caches, and triggers fixed ticks when players are
@@ -338,6 +399,12 @@ void GameState::update(float deltaTime) {
     }
     // Accumulate total game time for time-based calculations
     gameTime += deltaTime;
+
+        // Check for victory condition (survive for 30 seconds)
+    if (gameTime >= 30.0f && gameState == 0) {
+        std::cout << "[GameState] VICTORY! Players survived 30 seconds!" << std::endl;
+        gameState = 2;              // Set game state to victory
+    }
 
     // Mise à jour ECS uniquement (fallback legacy supprimé)
     _engine->update(deltaTime);
@@ -378,13 +445,33 @@ void GameState::tick() {
     static int tickCounter = 0;
     tickCounter++;
 
-    // Every 3 seconds (180 ticks), spawn a wave of enemies
-    if (tickCounter % 180 == 0) {
-        // Spawn 3-5 enemies in different positions
-        int enemyCount = 3 + (rand() % 3); // 3 to 5 enemies
+    // Spawn initial wave immediately on first few ticks
+    if (tickCounter == 30) { // After 0.5 seconds
+        int enemyCount = 2; // Reduced from 4 to 2
         for (int i = 0; i < enemyCount; i++) {
-            float x = 850.0f + (i * 100); // Right side of screen
-            float y = 50.0f + (rand() % 500); // Random height
+            float x = 2600.0f + (i * 80); // More structured spacing
+            float y = 300.0f + (i * 200); // Better vertical spacing
+            spawnEnemy(x, y);
+        }
+        std::cout << "[GameState] Initial enemy wave spawned: " << enemyCount << " enemies" << std::endl;
+    }
+
+    // Spawn a second early wave to ensure enemies appear quickly
+    if (tickCounter == 90) { // After 1.5 seconds
+        //int enemyCount = 1;
+        float x = 2650.0f;
+        float y = 500.0f;
+        spawnEnemy(x, y);
+        std::cout << "[GameState] Early enemy spawned" << std::endl;
+    }
+
+    // Every 2 seconds (120 ticks), spawn a wave of enemies
+    if (tickCounter % 120 == 0) {
+        // Spawn 2-4 enemies in different positions
+        int enemyCount = 2 + (rand() % 3); // 2 to 4 enemies (reduced from 5-8)
+        for (int i = 0; i < enemyCount; i++) {
+            float x = 2600.0f + (i * 60); // More controlled spacing
+            float y = 200.0f + (rand() % 800); // Reduced height range (200-1000)
             spawnEnemy(x, y);
         }
         std::cout << "[GameState] Enemy wave spawned: " << enemyCount << " enemies" << std::endl;
@@ -442,7 +529,7 @@ void GameState::tick() {
     if (eventTimer >= 120.0f) { // 2 minutes
         // Boss event: spawn multiple enemies at once
         for (int i = 0; i < 10; i++) {
-            float x = 900.0f + (i * 50);
+            float x = 2700.0f + (i * 30); // Far right side of screen (off-screen)
             float y = 100.0f + (i * 40) % 400;
             spawnEnemy(x, y);
         }
@@ -573,7 +660,7 @@ void GameState::processInput(int clientId, InputType input) {
     }
     // Keep player within screen boundaries
     // Define screen dimensions (should match client viewport)
-    const float SCREEN_WIDTH = 1920;
+    const float SCREEN_WIDTH = 2560; // Match client resolution
     const float SCREEN_HEIGHT = 1080;
 
     // Horizontal boundary checking
@@ -605,7 +692,7 @@ void GameState::spawnEnemy(float x, float y) {
     enemy.id = nextEnemyId++;           // Assign unique ID
     enemy.x = x;                        // Set spawn position X
     enemy.y = y;                        // Set spawn position Y
-    enemy.speed = 20.0f;                // Set movement speed (leftward)
+    enemy.speed = 35.0f;                // Set movement speed (leftward) - balanced speed
     enemy.health = 1;                   // Set initial health
     enemy.active = true;                // Mark as active
 

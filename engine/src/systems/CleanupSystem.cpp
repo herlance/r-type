@@ -38,8 +38,8 @@ void CleanupSystem::update(float /*deltaTime*/, Registry& registry)
             if (auto pos = registry.getComponent<PositionComponent>(entity)) {
                 if (auto tag = registry.getComponent<TagComponent>(entity)) {
                     if (tag->tag == "player_projectile" || tag->tag == "missile") {
-                        // Projectiles: fenêtre plus étroite, nettoyage plus rapide
-                        if (pos->getX() < -100.f || pos->getX() > 2000.f || pos->getY() < -100.f || pos->getY() > 1200.f)
+                        // Projectiles: allow them to travel across the full screen width (2560) + margin
+                        if (pos->getX() < -100.f || pos->getX() > 2700.f || pos->getY() < -100.f || pos->getY() > 1700.f)
                             shouldRemove = true;
                     }
                 } else {
