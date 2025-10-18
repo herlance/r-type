@@ -37,63 +37,27 @@ class Registry {
 public:
     using MissileFactory = std::function<void(float, float, float, float, int)>;
 
-    /**
-     * @brief Construct a new Registry object
-     */
     Registry();
-    
-    /**
-     * @brief Destroy the Registry object
-     */
     ~Registry() = default;
     
-    // === Gestion des entités ===
-    
-    /**
-     * @brief Create a new entity
-     * @return Entity The newly created entity identifier
-     */
+    // === Entity management ===
     Entity spawnEntity();
-    
-    /**
-     * @brief Destroy an entity and remove all its components
-     * @param entity The entity to destroy
-     */
     void killEntity(Entity entity);
-    
-    /**
-     * @brief Get all alive entities
-     * @return const std::vector<Entity>& Reference to the vector of alive entities
-     */
     const std::vector<Entity>& getAliveEntities() const;
-    
-    /**
-     * @brief Get the total number of entities
-     * @return size_t The entity count
-     */
     size_t getEntityCount() const;
     
-    // === Gestion des composants ===
-    
-    /**
-     * @brief Register a component type with the registry
-     * @tparam T The component type to register
-     * @note Must be called before using components of type T
-     */
+    // === Component management ===
     template <typename T>
     void registerComponent() {
         std::type_index typeIndex(typeid(T));
         
-        // Créer le tableau de composants
         _componentArrays[typeIndex] = ComponentArray<T>();
         
-        // Enregistrer la fonction d'effacement
         _eraseFunctions[typeIndex] = [](Registry& reg, Entity entity) {
             reg.removeComponent<T>(entity);
         };
     }
     
-    // Ajouter un composant (template dans .hpp)
     template <typename T>
     void addComponent(Entity entity, std::shared_ptr<T> component) {
         std::type_index typeIndex(typeid(T));
@@ -105,7 +69,6 @@ public:
         componentArray.insert(static_cast<size_t>(entity), component);
     }
     
-    // Récupérer un composant (template dans .hpp)
     template <typename T>
     std::shared_ptr<T> getComponent(Entity entity) {
         std::type_index typeIndex(typeid(T));
@@ -119,7 +82,6 @@ public:
         return componentArray.get(static_cast<size_t>(entity));
     }
     
-    // Supprimer un composant (template dans .hpp)
     template <typename T>
     void removeComponent(Entity entity) {
         std::type_index typeIndex(typeid(T));
@@ -131,13 +93,11 @@ public:
         }
     }
     
-    // Vérifier si une entité a un composant (template dans .hpp)
     template <typename T>
     bool hasComponent(Entity entity) {
         return getComponent<T>(entity) != nullptr;
     }
     
-    // Récupérer tous les composants d'un type (template dans .hpp)
     template <typename T>
     const std::vector<std::shared_ptr<T>>& getAllComponents() {
         std::type_index typeIndex(typeid(T));
@@ -147,31 +107,25 @@ public:
         return componentArray.getAll();
     }
     
-    // === Gestion des systèmes ===
     void addSystem(std::shared_ptr<System> system);
     void removeSystem(std::shared_ptr<System> system);
     void updateSystems(float deltaTime);
-
-    // === Spawning helpers ===
+    
     void setMissileFactory(MissileFactory factory);
     MissileFactory getMissileFactory() const;
-
-    // === Utilitaires ===
+    
     void clear();
 
 private:
+    void processEntityDeletionQueue();
+
     size_t _nextEntityId;
     std::vector<Entity> _aliveEntities;
+    std::vector<Entity> _entitiesToDelete;
     
-    // Stockage des composants par type
     std::unordered_map<std::type_index, std::any> _componentArrays;
-    
-    // Fonctions pour supprimer des composants
-    std::unordered_map<std::type_index, 
-                       std::function<void(Registry&, Entity)>> _eraseFunctions;
+    std::unordered_map<std::type_index, std::function<void(Registry&, Entity)>> _eraseFunctions;
 
-    // Liste des systèmes
     std::vector<std::shared_ptr<System>> _systems;
-
     MissileFactory _missileFactory;
-};  
+};

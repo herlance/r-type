@@ -1,38 +1,46 @@
-/*
-** EPITECH PROJECT, 2025
-** G-CPP-500-COT-5-1-rtype-4 [WSL : FedoraLinux-42]
-** File description:
-** Registry.cpp
-*/
-
 #include "../../include/engine/Registry.hpp"
 #include <algorithm>
+#include <iostream>
 
-Registry::Registry() : _nextEntityId(0), _missileFactory(nullptr) {
-}
-
-// === Gestion des entités ===
+Registry::Registry() : _nextEntityId(0) {}
 
 Entity Registry::spawnEntity() {
-    Entity entity(_nextEntityId);
-    _nextEntityId++;
+    Entity entity = static_cast<Entity>(_nextEntityId++);
     _aliveEntities.push_back(entity);
     return entity;
 }
 
 void Registry::killEntity(Entity entity) {
-    //size_t id = static_cast<size_t>(entity);
-    
-    // Supprimer tous les composants de cette entité
-    for (auto& [typeIndex, eraseFunc] : _eraseFunctions) {
-        eraseFunc(*this, entity);
+    // Au lieu de supprimer immédiatement, on met en file d'attente
+    if (std::find(_entitiesToDelete.begin(), _entitiesToDelete.end(), entity) == _entitiesToDelete.end()) {
+        _entitiesToDelete.push_back(entity);
+    }
+}
+
+void Registry::processEntityDeletionQueue() {
+    for (Entity entity : _entitiesToDelete) {
+        // Supprimer tous les composants de l'entité
+        for (auto& [type, eraseFunc] : _eraseFunctions) {
+            eraseFunc(*this, entity);
+        }
+        
+        // Retirer l'entité de la liste des entités vivantes
+        auto it = std::find(_aliveEntities.begin(), _aliveEntities.end(), entity);
+        if (it != _aliveEntities.end()) {
+            _aliveEntities.erase(it);
+        }
+    }
+    _entitiesToDelete.clear();
+}
+
+void Registry::updateSystems(float deltaTime) {
+    // Mise à jour des systèmes
+    for (auto& system : _systems) {
+        system->update(deltaTime, *this);
     }
     
-    // Retirer de la liste des entités vivantes
-    _aliveEntities.erase(
-        std::remove(_aliveEntities.begin(), _aliveEntities.end(), entity),
-        _aliveEntities.end()
-    );
+    // Traiter les suppressions d'entités en attente
+    processEntityDeletionQueue();
 }
 
 const std::vector<Entity>& Registry::getAliveEntities() const {
@@ -43,46 +51,36 @@ size_t Registry::getEntityCount() const {
     return _aliveEntities.size();
 }
 
-// === Gestion des systèmes ===
-
 void Registry::addSystem(std::shared_ptr<System> system) {
-    if (system) {
-        _systems.push_back(system);
-    }
+    _systems.push_back(system);
 }
 
 void Registry::removeSystem(std::shared_ptr<System> system) {
-    _systems.erase(
-        std::remove(_systems.begin(), _systems.end(), system),
-        _systems.end()
-    );
-}
-
-void Registry::updateSystems(float deltaTime) {
-    for (auto& system : _systems) {
-        if (system) {
-            system->update(deltaTime, *this);
-        }
+    auto it = std::find(_systems.begin(), _systems.end(), system);
+    if (it != _systems.end()) {
+        _systems.erase(it);
     }
 }
 
-void Registry::setMissileFactory(MissileFactory factory)
-{
-    _missileFactory = std::move(factory);
+void Registry::setMissileFactory(MissileFactory factory) {
+    _missileFactory = factory;
 }
 
-Registry::MissileFactory Registry::getMissileFactory() const
-{
+Registry::MissileFactory Registry::getMissileFactory() const {
     return _missileFactory;
 }
 
-// === Utilitaires ===
-
 void Registry::clear() {
+    // Vider toutes les files d'attente et collections
     _aliveEntities.clear();
-    _componentArrays.clear();
-    _systems.clear();
-    _eraseFunctions.clear();
+    _entitiesToDelete.clear();
     _nextEntityId = 0;
-    _missileFactory = nullptr;
+    
+    // Vider tous les composants
+    _componentArrays.clear();
+    
+    // Les composants seront recréés au besoin
+    _componentArrays.clear();
+    _eraseFunctions.clear();
+    _systems.clear();
 }

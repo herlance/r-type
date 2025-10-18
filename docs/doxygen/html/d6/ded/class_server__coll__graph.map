@@ -1,5 +1,0 @@
-<map id="Server" name="Server">
-<area shape="rect" id="Node000001" title="Serveur UDP pour R&#45;Type." alt="" coords="10,102,70,128"/>
-<area shape="rect" id="Node000002" href="$d6/dcc/class_protocol.html" title="Classe représentant le protocole réseau R&#45;Type." alt="" coords="5,5,75,31"/>
-<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="43,46,43,101,37,101,37,46"/>
-</map>

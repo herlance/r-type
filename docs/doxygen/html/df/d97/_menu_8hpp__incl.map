@@ -1,9 +1,0 @@
-<map id="Menu.hpp" name="Menu.hpp">
-<area shape="rect" id="Node000001" title=" " alt="" coords="155,5,233,31"/>
-<area shape="rect" id="Node000002" title=" " alt="" coords="5,79,143,105"/>
-<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="175,34,109,73,106,68,172,29"/>
-<area shape="rect" id="Node000003" title=" " alt="" coords="167,79,221,105"/>
-<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="197,31,197,63,191,63,191,31"/>
-<area shape="rect" id="Node000004" title=" " alt="" coords="245,79,303,105"/>
-<area shape="poly" id="edge3_Node000001_Node000004" title=" " alt="" coords="209,30,251,67,248,71,206,34"/>
-</map>

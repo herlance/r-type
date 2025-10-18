@@ -5,6 +5,7 @@
 ** main.cpp - R-Type Server Entry Point and Main Game Loop
 **
 ** This file contains the main server application that orchestrates:
+** - Hub server for matchmaking and player management
 ** - Game server for UDP network communication
 ** - Game state management and logic processing
 ** - Client connection/disconnection handling
@@ -12,6 +13,7 @@
 */
 #include "../include/Error.hpp"
 #include "../include/GameState.hpp"
+#include "../include/hub/HubServer.hpp"
 #include "../../engine/include/network/Server.hpp"
 #include "../../engine/include/network/NetMessage.hpp"
 #include "../../engine/include/network/serialisation.hpp"
@@ -24,6 +26,7 @@
 #include <string>
 #include <algorithm>
 
+static constexpr std::uint16_t HUB_DEFAULT_PORT = 4243;
 // static constexpr std::uint16_t GAME_DEFAULT_PORT = 12347;
 
 int main(int ac, char** av) {
@@ -38,6 +41,10 @@ int main(int ac, char** av) {
 #ifndef _WIN32
     std::signal(SIGPIPE, SIG_IGN);
 #endif
+        // Start the hub that tracks rooms and players
+        rtype::hub::HubServer hub(HUB_DEFAULT_PORT);
+        hub.start();
+
         // Create the UDP game server
         Server gameServer(std::atoi(av[1]));
 
@@ -48,6 +55,7 @@ int main(int ac, char** av) {
         // Association endpoint -> player info pour nettoyage correct à la déconnexion
         struct ClientInfo {
             int clientId;
+            std::string playerId;
             sockaddr_in addr;
         };
         std::unordered_map<std::string, ClientInfo> endpointMap;
@@ -57,7 +65,7 @@ int main(int ac, char** av) {
             return std::string(ip_str) + ":" + std::to_string(ntohs(a.sin_port));
         };
 
-    gameServer.setOnClientHello([&gameState, &endpointMap, &endpointKey](const sockaddr_in& addr, socklen_t addrLen) {
+    gameServer.setOnClientHello([&hub, &gameState, &endpointMap, &endpointKey](const sockaddr_in& addr, socklen_t addrLen) {
             (void)addrLen;
             const auto key = endpointKey(addr);
             if (endpointMap.find(key) != endpointMap.end()) {
@@ -95,18 +103,25 @@ int main(int ac, char** av) {
             int assignedClientId = fakeClientId++;
             gameState.createPlayer(assignedClientId);
 
+
+            rtype::hub::PlayerSession session;
+            session.playerId = std::to_string(assignedClientId);
+            session.displayName = "Player" + session.playerId;
+            hub.upsertPlayer(std::move(session));
+
             // Enregistrer ce client pour les diffusions périodiques
             gameState.registerClient(addr, addrLen);
             gameState.touchClient(addr);
 
             // Mémoriser le mapping pour la déconnexion
-            ClientInfo info{assignedClientId, addr};
+            ClientInfo info{assignedClientId, std::to_string(assignedClientId), addr};
             endpointMap[key] = info;
         });
 
         auto cleanupEndpoint = [&](const sockaddr_in& addr) {
             auto key = endpointKey(addr);
             if (auto it = endpointMap.find(key); it != endpointMap.end()) {
+                hub.removePlayer(it->second.playerId);
                 gameState.removePlayer(it->second.clientId);
                 endpointMap.erase(it);
                 std::cout << "[Server] Client cleanup done for " << key << std::endl;
@@ -192,6 +207,7 @@ int main(int ac, char** av) {
 
         netThread.join();
 
+        hub.stop();
         return 0;
     } catch (const std::exception& e) {
         std::cerr << "Server fatal error: " << e.what() << std::endl;

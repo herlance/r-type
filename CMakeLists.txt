@@ -18,6 +18,12 @@ option(BUILD_TESTS "Enable building tests" ON)
 # Pour rendre build reproductible : définir dossier de sortie
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
+# Conan packages ship release binaries only; map other configs to Release to
+# avoid missing IMPORTED_LOCATION when configuring Debug builds.
+set(CMAKE_MAP_IMPORTED_CONFIG_DEBUG Release)
+set(CMAKE_MAP_IMPORTED_CONFIG_RELWITHDEBINFO Release)
+set(CMAKE_MAP_IMPORTED_CONFIG_MINSIZEREL Release)
+
 # --- Toolchain / package manager hint -------------
 # Note: on préfère utiliser un package manager (Conan ou vcpkg).
 # Exemple d'usage (Conan v2) :
