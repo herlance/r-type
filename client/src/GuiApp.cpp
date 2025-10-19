@@ -121,7 +121,7 @@ GuiApp::~GuiApp()
 {
     running = false;
     try {
-        audio.stopAllMusic();
+        //audio.stopAllMusic();
     } catch (...) {
     }
 }
