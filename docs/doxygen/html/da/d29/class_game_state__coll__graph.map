@@ -1,7 +1,0 @@
-<map id="GameState" name="GameState">
-<area shape="rect" id="Node000001" title="Central game logic manager for the R&#45;Type server." alt="" coords="5,199,93,224"/>
-<area shape="rect" id="Node000002" href="$dc/db6/class_server.html" title="Serveur UDP pour R&#45;Type." alt="" coords="19,102,79,128"/>
-<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="52,143,52,198,46,198,46,143"/>
-<area shape="rect" id="Node000003" href="$d6/dcc/class_protocol.html" title="Classe représentant le protocole réseau R&#45;Type." alt="" coords="14,5,84,31"/>
-<area shape="poly" id="edge2_Node000002_Node000003" title=" " alt="" coords="52,46,52,101,46,101,46,46"/>
-</map>

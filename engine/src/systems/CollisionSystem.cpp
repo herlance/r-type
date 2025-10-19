@@ -93,22 +93,32 @@ void CollisionSystem::applyDamageWithCallback(Registry& registry, Entity attacke
                   << " (tag=" << attackerLabel << ")" << std::endl;
         registry.killEntity(attacker);
         if (targetLabel == "Enemy") {
-            std::cout << "[CollisionSystem] Killing enemy entity " << static_cast<int>(target)
-                      << " (tag=" << targetLabel << ") suite à collision avec projectile" << std::endl;
-            registry.killEntity(target);
-            
-            // Appeler le callback si un ennemi est tué
+            // Appeler le callback AVANT de tuer l'entité (pendant qu'elle est encore valide)
             if (_onEnemyKilled) {
                 _onEnemyKilled(target);
             }
+            
+            std::cout << "[CollisionSystem] Killing enemy entity " << static_cast<int>(target)
+                      << " (tag=" << targetLabel << ") suite à collision avec projectile" << std::endl;
+            registry.killEntity(target);
         }
     } else if (attackerLabel == "Enemy" && targetLabel == "Player") {
         // Collision Enemy -> Player: l'ennemi disparaît, le joueur perd de la vie
+        // Appeler le callback de mort du joueur AVANT de tuer l'ennemi
+        if (_onPlayerHit) {
+            _onPlayerHit(target); // target = player
+        }
+        
         std::cout << "[CollisionSystem] Player-Enemy collision: killing enemy " << static_cast<int>(attacker) 
                   << ", player health=" << targetHealth->health << std::endl;
         registry.killEntity(attacker);
     } else if (attackerLabel == "Player" && targetLabel == "Enemy") {
         // Collision Player -> Enemy: l'ennemi disparaît, le joueur perd de la vie
+        // Appeler le callback de mort du joueur AVANT de tuer l'ennemi
+        if (_onPlayerHit) {
+            _onPlayerHit(attacker); // attacker = player
+        }
+        
         std::cout << "[CollisionSystem] Player-Enemy collision: killing enemy " << static_cast<int>(target) 
                   << ", player health=" << attackerHealth->health << std::endl;
         registry.killEntity(target);

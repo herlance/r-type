@@ -1,4 +1,5 @@
-# RFC – Protocole réseau R-Type
+<Esc>
+:wq# RFC – Protocole réseau R-Type
 
 ## 1. Introduction
 Ce document décrit le protocole de communication entre le client et le serveur du jeu R-Type. Il définit les types de messages, le format des paquets, et les séquences d’échange.

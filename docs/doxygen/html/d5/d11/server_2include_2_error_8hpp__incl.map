@@ -1,9 +1,0 @@
-<map id="Error.hpp" name="Error.hpp">
-<area shape="rect" id="Node000001" title=" " alt="" coords="109,5,182,31"/>
-<area shape="rect" id="Node000002" title=" " alt="" coords="5,79,83,105"/>
-<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="130,34,75,72,72,67,127,29"/>
-<area shape="rect" id="Node000003" title=" " alt="" coords="106,79,184,105"/>
-<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="148,31,148,63,143,63,143,31"/>
-<area shape="rect" id="Node000004" title=" " alt="" coords="208,79,261,105"/>
-<area shape="poly" id="edge3_Node000001_Node000004" title=" " alt="" coords="162,29,209,67,206,71,159,34"/>
-</map>
