@@ -98,6 +98,11 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
     if (!playerTexture.loadFromFile("ressources/player.png")) {
         std::cerr << "cannot load ressources/player.png" << std::endl;
     }
+    if (!enemyTexture.loadFromFile("ressources/ennemi.png")) {  // Correction du nom de fichier
+        std::cerr << "cannot load ressources/ennemi.png" << std::endl;
+    } else {
+        std::cout << "Successfully loaded enemy texture" << std::endl;
+    }
     if (!enemyTexture.loadFromFile("ressources/ennemi.png")) {
         std::cerr << "cannot load ressources/ennemi.png" << std::endl;
     }
@@ -221,6 +226,8 @@ void GuiApp::run()
             r.setScale(0.5f, 0.5f);
             r.setPosition(e.x + mapPos.x, e.y + mapPos.y);
             window.Handle().draw(r);
+            std::cout << "Drawing enemy at (" << e.x << ", " << e.y << ") with texture size " 
+                      << enemyTexture.getSize().x << "x" << enemyTexture.getSize().y << std::endl;
         }
         // Draw projectiles avec sprite
         for (const auto& pr : currentSnapshot.projectiles) {

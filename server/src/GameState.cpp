@@ -449,20 +449,21 @@ void GameState::tick() {
     if (tickCounter == 30) { // After 0.5 seconds
         int enemyCount = 2; // Reduced from 4 to 2
         for (int i = 0; i < enemyCount; i++) {
-            float x = 2600.0f + (i * 80); // More structured spacing
+            // Rapprocher les ennemis du viewport initial (~x=1000..1400)
+            float x = 1200.0f + (i * 80); // More structured spacing, visible sooner
             float y = 300.0f + (i * 200); // Better vertical spacing
             spawnEnemy(x, y);
         }
-        std::cout << "[GameState] Initial enemy wave spawned: " << enemyCount << " enemies" << std::endl;
+        std::cout << "[GameState] Initial enemy wave spawned: " << enemyCount << " enemies (near viewport)" << std::endl;
     }
 
     // Spawn a second early wave to ensure enemies appear quickly
     if (tickCounter == 90) { // After 1.5 seconds
         //int enemyCount = 1;
-        float x = 2650.0f;
+        float x = 1300.0f; // visible plus tôt
         float y = 500.0f;
         spawnEnemy(x, y);
-        std::cout << "[GameState] Early enemy spawned" << std::endl;
+        std::cout << "[GameState] Early enemy spawned (near viewport)" << std::endl;
     }
 
     // Every 2 seconds (120 ticks), spawn a wave of enemies
@@ -470,11 +471,11 @@ void GameState::tick() {
         // Spawn 2-4 enemies in different positions
         int enemyCount = 2 + (rand() % 3); // 2 to 4 enemies (reduced from 5-8)
         for (int i = 0; i < enemyCount; i++) {
-            float x = 2600.0f + (i * 60); // More controlled spacing
+            float x = 1350.0f + (i * 60); // Closer to viewport for immediate visibility
             float y = 200.0f + (rand() % 800); // Reduced height range (200-1000)
             spawnEnemy(x, y);
         }
-        std::cout << "[GameState] Enemy wave spawned: " << enemyCount << " enemies" << std::endl;
+        std::cout << "[GameState] Enemy wave spawned: " << enemyCount << " enemies (near viewport)" << std::endl;
     }
 
     // 2. INCREASE DIFFICULTY OVER TIME
@@ -529,7 +530,7 @@ void GameState::tick() {
     if (eventTimer >= 120.0f) { // 2 minutes
         // Boss event: spawn multiple enemies at once
         for (int i = 0; i < 10; i++) {
-            float x = 2700.0f + (i * 30); // Far right side of screen (off-screen)
+            float x = 1500.0f + (i * 30); // Closer so boss wave is visible
             float y = 100.0f + (i * 40) % 400;
             spawnEnemy(x, y);
         }
@@ -900,14 +901,17 @@ GameSnapshot GameState::buildSnapshot() const {
             entitySnap.health = health ? health->health : 1;
             entitySnap.visible = true;
 
-            // Map ECS tags to legacy types
+            // Map ECS tags to legacy types and set visibility
+            entitySnap.visible = true; // Par défaut, toutes les entités sont visibles
+            
             if (tag->tag == "Player") {
                 entitySnap.type = 0;
                 entitySnap.spriteId = 1;
-                printf("Player %d at (%.2f, %.2f)...............................................................................\n", static_cast<int>(entity), pos->getX(), pos->getY());
+                printf("Player %d at (%.2f, %.2f)\n", static_cast<int>(entity), pos->getX(), pos->getY());
             } else if (tag->tag == "Enemy") {
                 entitySnap.type = 1;
                 entitySnap.spriteId = 2;
+                printf("Enemy %d at (%.2f, %.2f)\n", static_cast<int>(entity), pos->getX(), pos->getY());
             } else if (tag->tag == "player_projectile" || tag->tag == "missile") {
                 entitySnap.type = 2;
                 entitySnap.spriteId = 3;

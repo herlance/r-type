@@ -1,7 +1,0 @@
-<map id="MapManager.hpp" name="MapManager.hpp">
-<area shape="rect" id="Node000001" title=" " alt="" coords="54,5,174,31"/>
-<area shape="rect" id="Node000002" href="$da/d7f/_gui_app_8cpp.html" title=" " alt="" coords="5,79,95,105"/>
-<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="95,44,63,80,59,77,91,40"/>
-<area shape="rect" id="Node000003" href="$de/dfa/_map_manager_8cpp.html" title=" " alt="" coords="119,79,240,105"/>
-<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="137,40,170,77,166,80,133,44"/>
-</map>

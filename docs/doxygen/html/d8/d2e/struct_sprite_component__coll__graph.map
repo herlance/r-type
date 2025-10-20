@@ -1,7 +1,0 @@
-<map id="SpriteComponent" name="SpriteComponent">
-<area shape="rect" id="Node000001" title=" " alt="" coords="43,102,165,128"/>
-<area shape="rect" id="Node000002" href="$d2/d00/class_component.html" title=" " alt="" coords="5,5,94,31"/>
-<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="66,43,99,100,95,103,62,46"/>
-<area shape="rect" id="Node000003" href="$d1/d80/struct_sprite_rect.html" title=" " alt="" coords="117,5,200,31"/>
-<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="147,46,114,103,109,100,142,43"/>
-</map>
