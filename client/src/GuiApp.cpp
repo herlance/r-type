@@ -100,8 +100,6 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
     }
     if (!enemyTexture.loadFromFile("ressources/ennemi.png")) {  // Correction du nom de fichier
         std::cerr << "cannot load ressources/ennemi.png" << std::endl;
-    } else {
-        std::cout << "Successfully loaded enemy texture" << std::endl;
     }
     if (!enemyTexture.loadFromFile("ressources/ennemi.png")) {
         std::cerr << "cannot load ressources/ennemi.png" << std::endl;
@@ -113,7 +111,7 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
     if (!audio.loadMusic("bgm", "ressources/sounds/sound.ogg")) {
         std::cerr << "cannot load ressources/sounds/sound.ogg" << std::endl;
     } else {
-        audio.playMusic("bgm", true, 20.f);
+        //audio.playMusic("bgm", true, 20.f);
     }
 }
 
@@ -203,7 +201,7 @@ void GuiApp::run()
 
         window.clear();
         window.Handle().draw(mapSprite);
-        // Draw players avec sprite
+        // Draw players avec sprite + ID au-dessus du vaisseau
         for (const auto& p : currentSnapshot.players) {
             sf::Sprite s;
             s.setTexture(playerTexture);
@@ -211,6 +209,18 @@ void GuiApp::run()
             s.setScale(0.5f, 0.5f);
             s.setPosition(p.x, p.y); // Le joueur reste fixe sur l'écran, pas d'offset de map
             window.Handle().draw(s);
+
+            // Texte de l'ID du joueur
+            sf::Text idText;
+            idText.setFont(debugFont);
+            idText.setCharacterSize(14);
+            idText.setFillColor(sf::Color::White);
+            idText.setString("Player " + std::to_string(p.id));
+            // Centrer le texte et le placer au-dessus du sprite
+            sf::FloatRect bounds = idText.getLocalBounds();
+            idText.setOrigin(bounds.left + bounds.width / 2.f, bounds.top + bounds.height);
+            idText.setPosition(p.x, p.y - (playerTexture.getSize().y * 0.5f) - 6.f);
+            window.Handle().draw(idText);
         }
         // Draw enemies avec sprite
         for (const auto& e : currentSnapshot.enemies) {
@@ -220,8 +230,6 @@ void GuiApp::run()
             r.setScale(0.5f, 0.5f);
             r.setPosition(e.x + mapPos.x, e.y + mapPos.y);
             window.Handle().draw(r);
-            std::cout << "Drawing enemy at (" << e.x << ", " << e.y << ") with texture size " 
-                      << enemyTexture.getSize().x << "x" << enemyTexture.getSize().y << std::endl;
         }
         // Draw projectiles avec sprite
         for (const auto& pr : currentSnapshot.projectiles) {
