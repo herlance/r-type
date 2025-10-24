@@ -80,7 +80,6 @@ private:
     sf::Text victorySubtitle;
     sf::Text nextLevelText;
     sf::RectangleShape victoryOverlay;
-    // (debug toggles removed - not used in current build)
 };
 
 #endif

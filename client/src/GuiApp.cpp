@@ -27,7 +27,7 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
                unsigned short port)
     : window(width, height, title),
       running(true),
-      serverIp("127.0.0.1"),
+      serverIp("0.0.0.0"),
       serverPort(port)
 {
     socket.bind(sf::Socket::AnyPort);
@@ -98,7 +98,7 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
     if (!playerTexture.loadFromFile("ressources/player.png")) {
         std::cerr << "cannot load ressources/player.png" << std::endl;
     }
-    if (!enemyTexture.loadFromFile("ressources/ennemi.png")) {  // Correction du nom de fichier
+    if (!enemyTexture.loadFromFile("ressources/ennemi.png")) {
         std::cerr << "cannot load ressources/ennemi.png" << std::endl;
     } else {
         std::cout << "Successfully loaded enemy texture" << std::endl;
