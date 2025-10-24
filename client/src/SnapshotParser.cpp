@@ -18,7 +18,7 @@ GameSnapshot SnapshotParser::parse()
     GameSnapshot out{};
     // Convert incoming raw buffer to engine SnapshotMsg then map to client GameSnapshot
     std::vector<uint8_t> buf(buffer, buffer + buffer_size);
-    SnapshotMsg msg = Serializer::deserializeSnap(buf);
+    SnapshotMsg msg = Serializer::deserializeSnapshot(buf);
 
     out.tick = 0;
     out.timestamp = 0;
