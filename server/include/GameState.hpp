@@ -412,6 +412,11 @@ public:
         return false;
     }
 
+    /**
+     * @brief Remove clients that have not sent any packet within the idle timeout
+     */
+    void pruneInactiveClients(float maxIdleSeconds = 5.0f);
+
 private:
     /**
      * @brief Send serialized snapshots to all registered clients
@@ -491,7 +496,6 @@ private:
      *
      * @param maxIdleSeconds Inactivity threshold before pruning
      */
-    void pruneInactiveClients(float maxIdleSeconds = 5.0f);
     ///@}
 public:
     /**

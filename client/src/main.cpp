@@ -18,6 +18,8 @@
 int main(int ac, char* av[])
 {
     try {
+        // Par défaut, on se connecte à localhost. Pour se connecter à un autre PC,
+        // modifiez cette adresse avec l'IP du serveur (ex: "192.168.1.X")
         std::string serverIp = "127.0.0.1";
         if (ac != 2) {
             std::cerr << "Usage: " << av[0] << " <server_port>" << std::endl;
@@ -32,14 +34,20 @@ int main(int ac, char* av[])
         }
         std::cout << "Connexion au serveur " << serverIp << ":" << serverPort << "..." << std::endl;
 
+        if (serverPort > 65532) {
+            std::cerr << "Server port " << serverPort << " is too high to derive hub port" << std::endl;
+            return 84;
+        }
+
         Network net(serverIp, serverPort);
 
         if (!net.handler()) {
             std::cerr << "Impossible de contacter le serveur, arrêt du client." << std::endl;
             return 84;
         }
-        unsigned short port = static_cast<unsigned short>(serverPort);
-        GuiApp app(2560, 1600, "R-Type - Client", port);
+    unsigned short gamePort = static_cast<unsigned short>(serverPort);
+    unsigned short hubPort = static_cast<unsigned short>(serverPort + 3);
+    GuiApp app(2560, 1600, "R-Type - Client", serverIp, gamePort, hubPort);
         app.run();
         return 0;
     } catch (const std::exception &e) {
