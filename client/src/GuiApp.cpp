@@ -18,11 +18,6 @@
 #include "../../engine/include/network/serialisation.hpp"
 #include "../../engine/include/network/NetMessage.hpp"
 
-// Intégration ECS (moteur maison)
-//#include "../../engine/include/engine/Engine.hpp"
-#include "../../engine/include/engine/Entity.hpp"
-#include "../../engine/include/components/VelocityComponent.hpp"
-#include "../../engine/include/systems/MovementSystem.hpp"
 
 GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title,
            const std::string& /*ipAddress*/, unsigned short gamePort, unsigned short /*hubPortValue*/)
