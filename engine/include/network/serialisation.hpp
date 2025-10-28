@@ -21,6 +21,7 @@
 #include <cstdint>
 #include <vector>
 #include <string>
+#include <unordered_map>
 #include "NetMessage.hpp"
 
 /**
@@ -73,8 +74,11 @@ struct EntitySnapshot {
  * @brief Message contenant un snapshot complet de toutes les entités.
  */
 struct SnapshotMsg {
-    uint8_t entityCount {0};                 ///< Nombre d'entités incluses
-    std::vector<EntitySnapshot> entities;   ///< Liste des snapshots des entités
+    uint8_t entityCount {0};
+    int gameState {0};  // 0=running, 1=game over, 2=victory
+    std::vector<EntitySnapshot> entities;
+    std::unordered_map<int, int> playerScores;
+    std::unordered_map<int, int> playerLives;
 };
 
 /**

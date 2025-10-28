@@ -6,6 +6,7 @@
 */
 
 #include "../include/Network.hpp"
+#include <cstdint>
 
 // Cross-platform socket includes
 #ifdef _WIN32
@@ -24,6 +25,7 @@
     #include <ws2tcpip.h>
     #pragma comment(lib, "ws2_32.lib")
     #define close_socket closesocket
+    typedef int socklen_t;
 #else
     #include <sys/socket.h>
     #include <netinet/in.h>
@@ -53,7 +55,7 @@ Network::Network(const std::string& ip, int port)
 #endif
         std::memset(&serverAddr, 0, sizeof(serverAddr));
         serverAddr.sin_family = AF_INET;
-        serverAddr.sin_port = htons(port);
+        serverAddr.sin_port = htons(static_cast<u_short>(port));
         if (inet_pton(AF_INET, ip.c_str(), &serverAddr.sin_addr) <= 0)
             throw std::runtime_error("Erreur: adresse IP invalide");
 }
@@ -72,8 +74,15 @@ Network::~Network()
 
 void Network::sendCommand()
 {
-    uint8_t message = 0x01;
-    int sentBytes = sendto(sock, (const char*)&message, sizeof(message), 0,
+    // Créer un message HELLO avec le protocole correct
+    HelloMsg helloMsg;
+    helloMsg.playerName = "Player";
+    helloMsg.version = 1;
+
+    // Sérialiser le message HELLO
+    std::vector<uint8_t> message = Serializer::serializeHello(helloMsg);
+
+    int sentBytes = sendto(sock, (const char*)message.data(), message.size(), 0,
                             (struct sockaddr*)&serverAddr, sizeof(serverAddr));
 #ifdef _WIN32
     if (sentBytes == SOCKET_ERROR)
@@ -100,7 +109,11 @@ bool Network::handler()
     tv.tv_sec = 2;  
     tv.tv_usec = 0;
 
+#ifdef _WIN32
+    int activity = select(0, &readfds, NULL, NULL, &tv);  // Sur Windows, le premier paramètre est ignoré
+#else
     int activity = select(sock + 1, &readfds, NULL, NULL, &tv);
+#endif
     if (activity <= 0) {
         std::cerr << "Aucun serveur ne répond (timeout)" << std::endl;
         return false;
@@ -112,7 +125,7 @@ bool Network::handler()
                              (struct sockaddr*)&serverAddr, &addrLen);
 
     if (recvBytes > 0) {
-        if (static_cast<uint8_t>(buffer[0]) == 0x02) { // WELCOME
+        if (static_cast<uint8_t>(buffer[0]) == static_cast<uint8_t>(MessageType::HELLO_ACK)) { // HELLO_ACK = 0x02
             std::cout << "Serveur trouvé. Handler réussi" << std::endl;
             return true;
         } else {

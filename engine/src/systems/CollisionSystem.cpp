@@ -21,35 +21,7 @@ namespace {
 bool isProjectile(const std::string& tag)
 {
     return tag == "missile" || tag == "player_projectile" || tag == "enemy_projectile";
-}
-
-// Apply damage using registry to access components
-void applyDamage(Registry& registry, Entity attacker, Entity target)
-{
-    auto damage = registry.getComponent<DamageComponent>(attacker);
-    auto attackerTag = registry.getComponent<TagComponent>(attacker);
-    auto targetHealth = registry.getComponent<HealthComponent>(target);
-    auto targetTag = registry.getComponent<TagComponent>(target);
-
-    if (!damage || !targetHealth)
-        return;
-
-    const std::string attackerLabel = attackerTag ? attackerTag->tag : std::string();
-    const std::string targetLabel = targetTag ? targetTag->tag : std::string();
-
-    if (!attackerLabel.empty() && attackerLabel == targetLabel)
-        return;
-
-    targetHealth->health = std::max(0, targetHealth->health - damage->damage);
-    std::cout << "[CollisionSystem] Damage: " << attackerLabel << " -> " << targetLabel 
-              << " (damage=" << damage->damage << ", remaining health=" << targetHealth->health << ")" << std::endl;
-
-    if (isProjectile(attackerLabel)) {
-        std::cout << "[CollisionSystem] Killing projectile entity " << static_cast<int>(attacker) 
-                  << " (tag=" << attackerLabel << ")" << std::endl;
-        registry.killEntity(attacker);
-    }
-}
+}   
 
 } // namespace
 
@@ -89,8 +61,66 @@ void CollisionSystem::update(float /*deltaTime*/, Registry& registry)
             otherCol->isColliding = true;
             otherCol->collidingWith.insert(static_cast<size_t>(other));
 
-            applyDamage(registry, entity, other);
-            applyDamage(registry, other, entity);
+            applyDamageWithCallback(registry, entity, other);
+            applyDamageWithCallback(registry, other, entity);
         }
+    }
+}
+
+void CollisionSystem::applyDamageWithCallback(Registry& registry, Entity attacker, Entity target)
+{
+    auto damage = registry.getComponent<DamageComponent>(attacker);
+    auto attackerTag = registry.getComponent<TagComponent>(attacker);
+    auto attackerHealth = registry.getComponent<HealthComponent>(attacker);
+    auto targetHealth = registry.getComponent<HealthComponent>(target);
+    auto targetTag = registry.getComponent<TagComponent>(target);
+
+    if (!damage || !targetHealth)
+        return;
+
+    const std::string attackerLabel = attackerTag ? attackerTag->tag : std::string();
+    const std::string targetLabel = targetTag ? targetTag->tag : std::string();
+
+    if (!attackerLabel.empty() && attackerLabel == targetLabel)
+        return;
+
+    targetHealth->health = std::max(0, targetHealth->health - damage->damage);
+    std::cout << "[CollisionSystem] Damage: " << attackerLabel << " -> " << targetLabel 
+              << " (damage=" << damage->damage << ", remaining health=" << targetHealth->health << ")" << std::endl;
+
+    if (isProjectile(attackerLabel)) {
+        std::cout << "[CollisionSystem] Killing projectile entity " << static_cast<int>(attacker) 
+                  << " (tag=" << attackerLabel << ")" << std::endl;
+        registry.killEntity(attacker);
+        if (targetLabel == "Enemy") {
+            // Appeler le callback AVANT de tuer l'entité (pendant qu'elle est encore valide)
+            if (_onEnemyKilled) {
+                _onEnemyKilled(target);
+            }
+            
+            std::cout << "[CollisionSystem] Killing enemy entity " << static_cast<int>(target)
+                      << " (tag=" << targetLabel << ") suite à collision avec projectile" << std::endl;
+            registry.killEntity(target);
+        }
+    } else if (attackerLabel == "Enemy" && targetLabel == "Player") {
+        // Collision Enemy -> Player: l'ennemi disparaît, le joueur perd de la vie
+        // Appeler le callback de mort du joueur AVANT de tuer l'ennemi
+        if (_onPlayerHit) {
+            _onPlayerHit(target); // target = player
+        }
+        
+        std::cout << "[CollisionSystem] Player-Enemy collision: killing enemy " << static_cast<int>(attacker) 
+                  << ", player health=" << targetHealth->health << std::endl;
+        registry.killEntity(attacker);
+    } else if (attackerLabel == "Player" && targetLabel == "Enemy") {
+        // Collision Player -> Enemy: l'ennemi disparaît, le joueur perd de la vie
+        // Appeler le callback de mort du joueur AVANT de tuer l'ennemi
+        if (_onPlayerHit) {
+            _onPlayerHit(attacker); // attacker = player
+        }
+        
+        std::cout << "[CollisionSystem] Player-Enemy collision: killing enemy " << static_cast<int>(target) 
+                  << ", player health=" << attackerHealth->health << std::endl;
+        registry.killEntity(target);
     }
 }

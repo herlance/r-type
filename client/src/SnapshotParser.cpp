@@ -24,6 +24,7 @@ GameSnapshot SnapshotParser::parse()
     out.timestamp = 0;
     out.scroll_position = 0.f;
     out.current_wave = 0;
+    out.gameState = msg.gameState;
 
     for (const auto& e : msg.entities) {
         switch (e.type) {
@@ -75,6 +76,10 @@ GameSnapshot SnapshotParser::parse()
             } break;
         }
     }
+
+    // Extraire les scores et vies des joueurs
+    out.playerScores = msg.playerScores;
+    out.playerLives = msg.playerLives;
 
     return out;
 }

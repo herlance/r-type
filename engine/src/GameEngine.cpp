@@ -54,13 +54,13 @@ Entity GameEngine::createPlayer(float x, float y) {
         std::make_shared<HealthComponent>(100, 100));
     
     _registry.addComponent(player, 
-        std::make_shared<WeaponComponent>(4.0f, 0.0f));
+        std::make_shared<WeaponComponent>(4.0f, 0.0f, 500.0f, 80.0f, 0.0f, 1));
     
     _registry.addComponent(player, 
         std::make_shared<SpriteComponent>("player.png"));
     
     _registry.addComponent(player, 
-        std::make_shared<CollisionComponent>(32, 32));
+        std::make_shared<CollisionComponent>(32.0f, 32.0f));
     
     return player;
 }
@@ -87,7 +87,7 @@ Entity GameEngine::createEnemy(float x, float y) {
         std::make_shared<SpriteComponent>("enemy.png"));
     
     _registry.addComponent(enemy, 
-        std::make_shared<CollisionComponent>(32, 32));
+        std::make_shared<CollisionComponent>(32.0f, 32.0f));
     
     _registry.addComponent(enemy, 
         std::make_shared<DamageComponent>(20));
@@ -111,7 +111,7 @@ Entity GameEngine::createMissile(float x, float y, float vx, float vy) {
         std::make_shared<SpriteComponent>("missile.png"));
     
     _registry.addComponent(missile, 
-        std::make_shared<CollisionComponent>(8, 8));
+        std::make_shared<CollisionComponent>(8.0f, 8.0f));
     
     _registry.addComponent(missile, 
         std::make_shared<DamageComponent>(25));
@@ -142,7 +142,7 @@ Entity GameEngine::createPowerUp(float x, float y) {
         std::make_shared<SpriteComponent>("powerup.png"));
     
     _registry.addComponent(powerup, 
-        std::make_shared<CollisionComponent>(24, 24));
+        std::make_shared<CollisionComponent>(24.0f, 24.0f));
     
     return powerup;
 }

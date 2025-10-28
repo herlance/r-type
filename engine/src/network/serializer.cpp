@@ -9,7 +9,10 @@
 #include "../../include/network/NetMessage.hpp"
 
  // ou l’endroit où EntitySnapshot est défini
+<<<<<<< HEAD
  // ou l'endroit où EntitySnapshot est défini
+=======
+>>>>>>> d34d0709a16383a4cc1fd4c147ebca96ee31a7ee
 #include <stdexcept>
 #include <iostream>
 #include <algorithm>
@@ -98,6 +101,7 @@ struct varOcg {}; // variable juste pour la consigne
 std::vector<uint8_t> Serializer::serializeSnapshot(const SnapshotMsg& msg)
 {
     std::vector<uint8_t> buffer;
+<<<<<<< HEAD
 
     // Réserve de la place approximative pour éviter les reallocations
     buffer.reserve(1 + msg.entities.size() * sizeof(EntitySnapshot));
@@ -106,6 +110,24 @@ std::vector<uint8_t> Serializer::serializeSnapshot(const SnapshotMsg& msg)
     buffer.push_back(msg.entityCount);
 
     // 2️⃣ Sérialise seulement les entités limitées par entityCount
+=======
+    const size_t expectedSize = 1 + 4 + msg.entityCount * (sizeof(int) * 4 + sizeof(float) * 2 + sizeof(bool));
+    buffer.reserve(expectedSize);
+    
+    std::cout << "[Serializer] DEBUG: Serializing snapshot with " << static_cast<int>(msg.entityCount) 
+              << " entities, reserved " << expectedSize << " bytes" << std::endl;
+
+    // 1. Nombre d'entités (utiliser entityCount, pas entities.size() !)
+    buffer.push_back(msg.entityCount);
+
+    // 2. Game state (4 bytes)
+    buffer.push_back((msg.gameState >> 24) & 0xFF);
+    buffer.push_back((msg.gameState >> 16) & 0xFF);
+    buffer.push_back((msg.gameState >> 8) & 0xFF);
+    buffer.push_back(msg.gameState & 0xFF);
+
+    // 3. Sérialiser seulement les entités limitées par entityCount
+>>>>>>> d34d0709a16383a4cc1fd4c147ebca96ee31a7ee
     size_t entitiesToSerialize = std::min<size_t>(msg.entityCount, msg.entities.size());
 
     // Debug: vérifier cohérence
@@ -145,7 +167,34 @@ std::vector<uint8_t> Serializer::serializeSnapshot(const SnapshotMsg& msg)
         buffer.push_back(static_cast<uint8_t>(e.visible));
     }
 
-    // Retourne le tampon binaire complet
+    // 3. Sérialiser les scores des joueurs
+    uint8_t scoreCount = static_cast<uint8_t>(msg.playerScores.size());
+    buffer.push_back(scoreCount);
+    for (const auto& [clientId, score] : msg.playerScores) {
+        // clientId
+        buffer.insert(buffer.end(),
+                      reinterpret_cast<const uint8_t*>(&clientId),
+                      reinterpret_cast<const uint8_t*>(&clientId) + sizeof(clientId));
+        // score
+        buffer.insert(buffer.end(),
+                      reinterpret_cast<const uint8_t*>(&score),
+                      reinterpret_cast<const uint8_t*>(&score) + sizeof(score));
+    }
+
+    // 4. Sérialiser les vies des joueurs
+    uint8_t livesCount = static_cast<uint8_t>(msg.playerLives.size());
+    buffer.push_back(livesCount);
+    for (const auto& [clientId, lives] : msg.playerLives) {
+        // clientId
+        buffer.insert(buffer.end(),
+                      reinterpret_cast<const uint8_t*>(&clientId),
+                      reinterpret_cast<const uint8_t*>(&clientId) + sizeof(clientId));
+        // lives
+        buffer.insert(buffer.end(),
+                      reinterpret_cast<const uint8_t*>(&lives),
+                      reinterpret_cast<const uint8_t*>(&lives) + sizeof(lives));
+    }
+
     return buffer;
 }
 
@@ -160,15 +209,36 @@ SnapshotMsg Serializer::deserializeSnapshot(const std::vector<uint8_t>& buf)
 
     size_t offset = 0; // position de lecture dans le buffer
 
-    // 1️⃣ Lire le nombre d’entités contenues dans le snapshot
+    // 1️⃣ Lire le nombre d'entités contenues dans le snapshot
+    if (offset + sizeof(uint8_t) > buf.size()) {
+        std::cout << "[Deserializer] ERROR: Buffer too small for entity count" << std::endl;
+        return msg;
+    }
     msg.entityCount = buf[offset];
     offset += sizeof(uint8_t);
 
-    // Réserve la mémoire pour stocker toutes les entités
+    // 2. Lire game state (4 bytes)
+    if (offset + 4 > buf.size()) {
+        std::cout << "[Deserializer] ERROR: Buffer too small for game state" << std::endl;
+        return msg;
+    }
+    msg.gameState = (buf[offset] << 24) | (buf[offset+1] << 16) | (buf[offset+2] << 8) | buf[offset+3];
+    offset += 4;
+
     msg.entities.reserve(msg.entityCount);
 
-    // 2️⃣ Lecture des entités une par une
+    // Calculer la taille d'une entité
+    const size_t entitySize = sizeof(int) + sizeof(int) + sizeof(float) * 2 + sizeof(int) + sizeof(int) + sizeof(bool);
+
+    // 3. Lire chaque entité avec vérifications de bounds
     for (uint8_t i = 0; i < msg.entityCount; ++i) {
+        // Vérifier qu'il reste assez de bytes pour une entité complète
+        if (offset + entitySize > buf.size()) {
+            std::cout << "[Deserializer] ERROR: Buffer overflow at entity " << static_cast<int>(i) 
+                      << ", offset=" << offset << ", needed=" << entitySize << ", available=" << (buf.size() - offset) << std::endl;
+            break; // Arrêter la désérialisation pour éviter le crash
+        }
+        
         EntitySnapshot e;
 
         // Copie chaque champ binaire depuis le buffer vers la structure
@@ -180,13 +250,48 @@ SnapshotMsg Serializer::deserializeSnapshot(const std::vector<uint8_t>& buf)
         std::memcpy(&e.spriteId, &buf[offset], sizeof(e.spriteId)); offset += sizeof(e.spriteId);
 
         // Lecture du booléen de visibilité
-        e.visible = static_cast<bool>(buf[offset]);
-        offset += sizeof(uint8_t);
+        std::memcpy(&e.visible, &buf[offset], sizeof(e.visible));
+        offset += sizeof(bool);
 
-        // Ajoute l’entité reconstruite à la liste du snapshot
+        // Ajoute l'entité reconstruite à la liste du snapshot
         msg.entities.push_back(e);
     }
 
-    // Retourne le message complet reconstruit
+    // 3. Lire les scores des joueurs (si il reste des données)
+    if (offset + sizeof(uint8_t) <= buf.size()) {
+        uint8_t scoreCount = buf[offset];
+        offset += sizeof(uint8_t);
+        
+        for (uint8_t i = 0; i < scoreCount; ++i) {
+            if (offset + sizeof(int) * 2 > buf.size()) {
+                std::cout << "[Deserializer] ERROR: Buffer too small for score data" << std::endl;
+                break;
+            }
+            int clientId, score;
+            std::memcpy(&clientId, &buf[offset], sizeof(clientId)); offset += sizeof(clientId);
+            std::memcpy(&score, &buf[offset], sizeof(score)); offset += sizeof(score);
+            msg.playerScores[clientId] = score;
+        }
+    }
+
+    // 4. Lire les vies des joueurs (si il reste des données)
+    if (offset + sizeof(uint8_t) <= buf.size()) {
+        uint8_t livesCount = buf[offset];
+        offset += sizeof(uint8_t);
+        
+        for (uint8_t i = 0; i < livesCount; ++i) {
+            if (offset + sizeof(int) * 2 > buf.size()) {
+                std::cout << "[Deserializer] ERROR: Buffer too small for lives data" << std::endl;
+                break;
+            }
+            int clientId, lives;
+            std::memcpy(&clientId, &buf[offset], sizeof(clientId)); offset += sizeof(clientId);
+            std::memcpy(&lives, &buf[offset], sizeof(lives)); offset += sizeof(lives);
+            msg.playerLives[clientId] = lives;
+        }
+    }
+
+    // Désérialisation réussie
+
     return msg;
 }

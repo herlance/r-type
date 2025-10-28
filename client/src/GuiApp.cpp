@@ -10,10 +10,13 @@
 #include <thread>
 #include <chrono>
 #include <string>
+#include <array>
+#include <cmath>
 #include "../include/MapManager.hpp"
 #include "../include/InputManager.hpp"
 #include "../include/SnapshotParser.hpp"
 #include "../../engine/include/network/serialisation.hpp"
+#include "../../engine/include/network/NetMessage.hpp"
 
 // Intégration ECS (moteur maison)
 //#include "../../engine/include/engine/Engine.hpp"
@@ -22,54 +25,93 @@
 #include "../../engine/include/systems/MovementSystem.hpp"
 
 GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title,
-               unsigned short port)
+           const std::string& /*ipAddress*/, unsigned short gamePort, unsigned short /*hubPortValue*/)
     : window(width, height, title),
       running(true),
-      serverIp("127.0.0.1"),
-      serverPort(port)
+      serverIp("0.0.0.0"),
+      serverPort(gamePort)
 {
-    socket.bind(sf::Socket::AnyPort);
+    if (auto status = socket.bind(sf::Socket::AnyPort); status != sf::Socket::Status::Done) {
+        std::cerr << "Client UDP bind failed" << std::endl;
+    }
     unsigned short localPort = socket.getLocalPort();
     std::cout << "Client UDP bound to local port: " << localPort << std::endl;
     socket.setBlocking(false);
-    {
-        uint8_t hello = static_cast<uint8_t>(0x01);
-        if (socket.send(&hello, sizeof(hello), serverIp, serverPort) != sf::Socket::Done) {
-            std::cerr << "failed to send HELLO from GuiApp socket" << std::endl;
-        } else {
-            std::cout << "HELLO " << localPort << std::endl;
-        }
-    }
+    sendHello();
     
     mapPos = {0.f, 0.f};
     if (!mapTexture.loadFromFile("ressources/map.png")) {
         std::cerr << "cannot load ressources/map.png" << std::endl;
+    } else {
+        mapSprite.emplace(mapTexture);
     }
-    mapSprite.setTexture(mapTexture);
     
     // Debug font/text
     if (!debugFont.loadFromFile("ressources/font.ttf")) {
         std::cerr << "cannot load debug font ressources/font.ttf" << std::endl;
     } else {
-        debugText.setFont(debugFont);
-        debugText.setCharacterSize(16);
-        debugText.setFillColor(sf::Color::White);
-        debugText.setPosition(8.f, 8.f);
+        // Create debug text
+        debugText = sf::Text("", debugFont, 16U);
+        debugText->setFillColor(sf::Color::White);
+        debugText->setPosition(sf::Vector2f{8.f, 8.f});
+        
+        // Create score text
+        scoreText = sf::Text("Score: 0", debugFont, 20U);
+        scoreText->setFillColor(sf::Color::Yellow);
+        scoreText->setPosition(sf::Vector2f{10.f, 40.f});
+        
+        // Create lives text
+        livesText = sf::Text("Lives: 3", debugFont, 20U);
+        livesText->setFillColor(sf::Color::Red);
+        livesText->setPosition(sf::Vector2f{10.f, 70.f});
+        
+        showingVictoryScreen = false;
+        victoryAnimationTime = 0.0f;
+        
+        // Create victory texts
+        victoryTitle = sf::Text("NIVEAU TERMINÉ!", debugFont, 48U);
+        victoryTitle->setFillColor(sf::Color::Green);
+        
+        victorySubtitle = sf::Text("Félicitations!", debugFont, 24U);
+        victorySubtitle->setFillColor(sf::Color::White);
+        
+        nextLevelText = sf::Text("Préparation du niveau suivant...", debugFont, 20U);
+        nextLevelText->setFillColor(sf::Color::Cyan);
     }
-    if (!audio.loadMusic("bgm", "ressources/sounds/sound.ogg")) {
-        std::cerr << "cannot load ressources/sounds/sound.ogg" << std::endl;
+        victoryOverlay.setSize(sf::Vector2f(static_cast<float>(width), static_cast<float>(height)));
+    victoryOverlay.setFillColor(sf::Color(0, 0, 0, 150));
+    // Chargement des textures pour les sprites
+    if (!playerTexture.loadFromFile("ressources/player.png")) {
+        std::cerr << "cannot load ressources/player.png" << std::endl;
+    }
+    if (!enemyTexture.loadFromFile("ressources/ennemi.png")) {
+        std::cerr << "cannot load ressources/ennemi.png" << std::endl;
     } else {
-        audio.playMusic("bgm", true, 70.f);
+        std::cout << "Successfully loaded enemy texture" << std::endl;
     }
+    if (!enemyTexture.loadFromFile("ressources/ennemi.png")) {
+        std::cerr << "cannot load ressources/ennemi.png" << std::endl;
+    }
+    if (!missileTexture.loadFromFile("ressources/missile.png")) {
+        std::cerr << "cannot load ressources/missile.png" << std::endl;
+    }
+
+    // Audio disabled for now
+    // if (!audio.loadMusic("bgm", "ressources/sounds/sound.ogg")) {
+    //     std::cerr << "cannot load ressources/sounds/sound.ogg" << std::endl;
+    // } else {
+    //     audio.playMusic("bgm", true, 20.f);
+    // }
 }
 
 GuiApp::~GuiApp()
 {
     running = false;
-    try {
-        audio.stopAllMusic();
-    } catch (...) {
-    }
+    // Audio disabled for now
+    // try {
+    //     audio.stopAllMusic();
+    // } catch (...) {
+    // }
 }
 
 void GuiApp::run()
@@ -78,110 +120,276 @@ void GuiApp::run()
     while (running && window.isOpen()) {
     float dt = clock.restart().asSeconds();
         window.pollEvents();
-        audio.update();
-        rtype::manageViewMap(mapSprite, mapPos, mapSpeed, dt);
+        // audio.update();  // Disabled for now
+        if (mapSprite) {
+            rtype::manageViewMap(*mapSprite, mapPos, mapSpeed, dt);
+        }
+
+        // Send heartbeat to hub if connected
+        if (heartbeatStarted && playerId >= 0) {
+            auto now = std::chrono::steady_clock::now();
+            if (std::chrono::duration_cast<std::chrono::milliseconds>(now - lastHeartbeat).count() > 1000) {
+                sf::Packet heartbeat;
+                heartbeat << static_cast<sf::Uint8>(0x05); // HubMessageType::Heartbeat
+                heartbeat << static_cast<sf::Int32>(playerId);
+                if (socket.send(heartbeat, serverIp, hubPort) == sf::Socket::Done) {
+                    std::cout << "Sent heartbeat for player " << playerId << std::endl;
+                }
+                lastHeartbeat = now;
+            }
+        }
 
     {
     auto actions = input.poll();
-        if (!actions.empty()) {
-            int8_t dx = 0;
-            int8_t dy = 0;
-            uint8_t shoot = 0;
+        // Toujours envoyer un message d'input, même si aucune action
+        int8_t dx = 0;
+        int8_t dy = 0;
+        uint8_t shoot = 0;
 
-            for (auto& action : actions) {
-                switch (action) {
-                    case InputType::LEFT: dx = -1; break;
-                    case InputType::RIGHT: dx = 1; break;
-                    case InputType::UP: dy = -1; break;
-                    case InputType::DOWN: dy = 1; break;
-                    case InputType::SHOOT: shoot = 2; break;
-                }
-            }
-            
-            InputMsg msg{};
-            msg.playerId = 0;
-            msg.shoot = shoot;
-            msg.dx = dx;
-            msg.dy = dy;
-
-            auto payload = Serializer::serializeInput(msg);
-            if (socket.send(payload.data(), payload.size(), serverIp, serverPort) != sf::Socket::Done) {
-                std::cerr << "Erreur: impossible d'envoyer INPUT" << std::endl;
+        for (auto& action : actions) {
+            switch (action) {
+                case InputType::LEFT: dx = -1; break;
+                case InputType::RIGHT: dx = 1; break;
+                case InputType::UP: dy = -1; break;
+                case InputType::DOWN: dy = 1; break;
+                case InputType::SHOOT: shoot = 2; break;
             }
         }
-        // Non-blocking receive for snapshots
+        
+        InputMsg msg{};
+        msg.playerId = 0;
+        msg.shoot = shoot;
+        msg.dx = dx;
+        msg.dy = dy;
+
+        auto payload = Serializer::serializeInput(msg);
+            if (socket.send(payload.data(), payload.size(), serverIp, serverPort) != sf::Socket::Status::Done) {
+            std::cerr << "Erreur: impossible d'envoyer INPUT" << std::endl;
+        }
+    }
+        // Non-blocking receive for hub messages and snapshots
         {
-            std::array<char, 4096> recvBuf{};
-            std::size_t received = 0;
+            sf::Packet packet;
             sf::IpAddress sender;
             unsigned short senderPort = 0;
-            sf::Socket::Status status = socket.receive(recvBuf.data(), recvBuf.size(), received, sender, senderPort);
-            if (status == sf::Socket::Done && received > 0) {
-                const uint8_t* dataPtr = reinterpret_cast<const uint8_t*>(recvBuf.data());
-                size_t dataSize = received;
-                // If first byte is MessageType::SNAPSHOT (0x04), skip it
-                if (dataSize >= 1 && dataPtr[0] == static_cast<uint8_t>(4)) {
-                    dataPtr += 1;
-                    dataSize -= 1;
-                }
-                try {
-                    SnapshotParser parser(dataPtr, dataSize);
-                    currentSnapshot = parser.parse();
-                } catch (const std::exception& e) {
-                    std::cerr << "Snapshot parse error: " << e.what() << std::endl;
+            sf::Socket::Status status = socket.receive(packet, sender, senderPort);
+            
+            if (status == sf::Socket::Done) {
+                sf::Uint8 messageType;
+                if (packet >> messageType) {
+                    if (senderPort == hubPort) {
+                        switch (messageType) {
+                            case 0x02: { // HelloAck
+                                sf::Int32 assignedId;
+                                std::string playerName;
+                                if (packet >> assignedId >> playerName) {
+                                    std::cout << "Received hub HelloAck: assigned ID " << assignedId
+                                              << " with name " << playerName << std::endl;
+                                    this->playerId = assignedId;
+                                }
+                                break;
+                            }
+                            case 0x03: { // QueueUpdate
+                                sf::Uint32 position;
+                                if (packet >> position) {
+                                    std::cout << "Queue position update: " << position << std::endl;
+                                }
+                                break;
+                            }
+                            case 0x04: { // RoomAssignment
+                                sf::Int32 roomId;
+                                std::string hostAddress;
+                                sf::Uint16 hostPortValue;
+                                if (packet >> roomId >> hostAddress >> hostPortValue) {
+                                    std::cout << "Assigned to room " << roomId << " @ "
+                                              << hostAddress << ":" << hostPortValue << std::endl;
+                                    // TODO: Connect to game server with provided host/port
+                                }
+                                break;
+                            }
+                        }
+                        if (messageType == 0x02 && !heartbeatStarted) {
+                            heartbeatStarted = true;
+                            lastHeartbeat = std::chrono::steady_clock::now();
+                        }
+                    } else if (senderPort == serverPort) {
+                        auto msgType = static_cast<MessageType>(messageType);
+                        switch (msgType) {
+                            case MessageType::HELLO_ACK:
+                                std::cout << "Received game HELLO_ACK" << std::endl;
+                                break;
+                            case MessageType::SNAPSHOT: {
+                                std::array<char, 4096> recvBuf;
+                                std::size_t received = 0;
+
+                                const void* packetData = packet.getData();
+                                std::size_t packetSize = packet.getDataSize();
+                                if (packetSize > 1) {
+                                    std::memcpy(recvBuf.data(), static_cast<const char*>(packetData) + 1, packetSize - 1);
+                                    received = packetSize - 1;
+                                }
+
+                                try {
+                                    SnapshotParser parser(reinterpret_cast<const uint8_t*>(recvBuf.data()), received);
+                                    currentSnapshot = parser.parse();
+
+                                    updateScoreAndLivesDisplay();
+
+                                    if (currentSnapshot.gameState == 1) {
+                                        std::cout << "GAME OVER! Fermeture de la fenêtre..." << std::endl;
+                                        window.Handle().close();
+                                        running = false;
+                                    } else if (currentSnapshot.gameState == 2) {
+                                        std::cout << "VICTORY! Vous avez survécu 30 secondes! Fermeture de la fenêtre..." << std::endl;
+                                        window.Handle().close();
+                                        running = false;
+                                    }
+                                } catch (const std::exception& e) {
+                                    std::cerr << "Snapshot parse error: " << e.what() << std::endl;
+                                }
+                                break;
+                            }
+                            default:
+                                std::cout << "Received unexpected game message type "
+                                          << static_cast<int>(messageType) << std::endl;
+                                break;
+                        }
+                    } else {
+                        std::cout << "Received packet from unexpected port " << senderPort
+                                  << " (type=" << static_cast<int>(messageType) << ")" << std::endl;
+                    }
                 }
             }
         }
 
         window.clear();
-        window.Handle().draw(mapSprite);
-
-        // Draw players
+        if (mapSprite) {
+            window.Handle().draw(*mapSprite);
+        }
+        // Draw players avec sprite
         for (const auto& p : currentSnapshot.players) {
-            sf::CircleShape s(12.f);
-            s.setOrigin(12.f, 12.f);
-            s.setPosition(p.x + mapPos.x, p.y + mapPos.y);
-            s.setFillColor(sf::Color::Green);
-            // printf("Player %d at (%.2f, %.2f)\n", p.id, p.x, p.y);
+            sf::Sprite s(playerTexture);
+            s.setOrigin(sf::Vector2f{playerTexture.getSize().x / 2.f, playerTexture.getSize().y / 2.f});
+            s.setScale(sf::Vector2f{0.5f, 0.5f});
+            s.setPosition(sf::Vector2f{p.x, p.y});
             window.Handle().draw(s);
         }
-        // Draw enemies
+        // Draw enemies avec sprite
         for (const auto& e : currentSnapshot.enemies) {
-            sf::RectangleShape r(sf::Vector2f(28.f, 18.f));
-            r.setOrigin(14.f, 9.f);
-            r.setPosition(e.x + mapPos.x, e.y + mapPos.y);
-            r.setFillColor(sf::Color::Red);
-            // printf("Enemy %d at (%.2f, %.2f)\n", e.id, e.x, e.y);
+            sf::Sprite r(enemyTexture);
+            r.setOrigin(sf::Vector2f{enemyTexture.getSize().x / 2.f, enemyTexture.getSize().y / 2.f});
+            r.setScale(sf::Vector2f{0.5f, 0.5f});
+            r.setPosition(sf::Vector2f{e.x + mapPos.x, e.y + mapPos.y});
             window.Handle().draw(r);
         }
-        // Draw projectiles
+        // Draw projectiles avec sprite
         for (const auto& pr : currentSnapshot.projectiles) {
-            sf::CircleShape c(4.f);
-            c.setOrigin(4.f, 4.f);
-            c.setPosition(pr.x + mapPos.x, pr.y + mapPos.y);
-            c.setFillColor(sf::Color::Yellow);
-            // printf("Projectile %d at (%.2f, %.2f)\n", pr.id, pr.x, pr.y);
+            sf::Sprite c(missileTexture);
+            c.setOrigin(sf::Vector2f{missileTexture.getSize().x / 2.f, missileTexture.getSize().y / 2.f});
+            c.setScale(sf::Vector2f{0.5f, 0.5f});
+            c.setPosition(sf::Vector2f{pr.x + mapPos.x, pr.y + mapPos.y});
             window.Handle().draw(c);
         }
-        // Draw powerups
-        for (const auto& pu : currentSnapshot.powerups) {
-            sf::ConvexShape sh;
-            sh.setPointCount(4);
-            float size = 8.f;
-            sh.setPoint(0, sf::Vector2f(0.f, -size));
-            sh.setPoint(1, sf::Vector2f(size, 0.f));
-            sh.setPoint(2, sf::Vector2f(0.f, size));
-            sh.setPoint(3, sf::Vector2f(-size, 0.f));
-            sh.setPosition(pu.x + mapPos.x, pu.y + mapPos.y);
-            sh.setFillColor(sf::Color::Cyan);
-            // printf("Powerup %d at (%.2f, %.2f)\n", pu.id, pu.x, pu.y);
-            window.Handle().draw(sh);
+
+        // Afficher le score et les vies
+        if (scoreText) {
+            window.Handle().draw(*scoreText);
         }
+        if (livesText) {
+            window.Handle().draw(*livesText);
         }
+
         window.display();
         std::this_thread::sleep_for(std::chrono::milliseconds(8));
     }
-    audio.stopAllMusic();
+    // audio.stopAllMusic();  // Disabled for now
 }
 
+void GuiApp::updateScoreAndLivesDisplay() {
+    // Mettre à jour l'affichage du score et des vies avec les données du snapshot
+    if (scoreText && !currentSnapshot.playerScores.empty()) {
+        // Prendre le score du premier joueur (clientId = 1 généralement)
+        auto scoreIt = currentSnapshot.playerScores.begin();
+        scoreText->setString("Score: " + std::to_string(scoreIt->second));
+    }
+    
+    if (livesText && !currentSnapshot.playerLives.empty()) {
+        // Prendre les vies du premier joueur
+        auto livesIt = currentSnapshot.playerLives.begin();
+        livesText->setString("Lives: " + std::to_string(livesIt->second));
+    }
+}
 
+void GuiApp::renderVictoryScreen() {
+    if (!victoryTitle || !victorySubtitle || !nextLevelText) {
+        return;
+    }
+    // Animation pulsante pour le titre
+    float pulse = (std::sin(victoryAnimationTime * 3.0f) + 1.0f) / 2.0f;
+    std::uint8_t alpha = static_cast<std::uint8_t>(200.f + pulse * 55.f);
+    
+    victoryTitle->setFillColor(sf::Color(0, 255, 0, alpha));
+    
+    // Centrer les textes
+    sf::Vector2u windowSize = window.Handle().getSize();
+    float centerX = windowSize.x / 2.0f;
+    float centerY = windowSize.y / 2.0f;
+    
+    // Position du titre
+    sf::FloatRect titleBounds = victoryTitle->getLocalBounds();
+    victoryTitle->setPosition(sf::Vector2f(centerX - titleBounds.width / 2.0f, centerY - 100.0f));
+
+    // Position du sous-titre
+    sf::FloatRect subtitleBounds = victorySubtitle->getLocalBounds();
+    victorySubtitle->setPosition(sf::Vector2f(centerX - subtitleBounds.width / 2.0f, centerY - 30.0f));
+
+    // Position du texte de niveau suivant (apparaît après 2 secondes)
+    if (victoryAnimationTime > 2.0f) {
+        sf::FloatRect nextLevelBounds = nextLevelText->getLocalBounds();
+        nextLevelText->setPosition(sf::Vector2f(centerX - nextLevelBounds.width / 2.0f, centerY + 50.0f));
+
+        // Animation clignotante pour le texte de niveau suivant
+        float blink = std::sin(victoryAnimationTime * 4.0f);
+        if (blink > 0.0f) {
+            nextLevelText->setFillColor(sf::Color::Cyan);
+        } else {
+            nextLevelText->setFillColor(sf::Color(0, 255, 255, 100));
+        }
+    }
+
+    // Dessiner l'overlay et les textes
+    window.Handle().draw(victoryOverlay);
+    window.Handle().draw(*victoryTitle);
+    window.Handle().draw(*victorySubtitle);
+
+    if (victoryAnimationTime > 2.0f) {
+        window.Handle().draw(*nextLevelText);
+    }
+}
+
+void GuiApp::sendHello()
+{
+    const unsigned short localPort = socket.getLocalPort();
+    const std::string playerName = "Player";
+
+    // Send HELLO to hub for matchmaking/state tracking.
+    sf::Packet hubPacket;
+    hubPacket << static_cast<sf::Uint8>(0x01); // HubMessageType::Hello
+    hubPacket << playerName;
+    if (socket.send(hubPacket, serverIp, hubPort) != sf::Socket::Done) {
+        std::cerr << "[GuiApp] Failed to send HELLO to hub on port " << hubPort << std::endl;
+    } else {
+        std::cout << "[GuiApp] HELLO sent to hub on port " << hubPort
+                  << " from local port " << localPort << std::endl;
+    }
+
+    // Also send HELLO directly to the game server to keep current gameplay flow.
+    sf::Packet gamePacket;
+    gamePacket << static_cast<sf::Uint8>(MessageType::HELLO);
+    gamePacket << playerName;
+    if (socket.send(gamePacket, serverIp, serverPort) != sf::Socket::Done) {
+        std::cerr << "[GuiApp] Failed to send HELLO to game server on port " << serverPort << std::endl;
+    } else {
+        std::cout << "[GuiApp] HELLO sent to game server on port " << serverPort << std::endl;
+    }
+}

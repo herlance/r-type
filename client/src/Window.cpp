@@ -10,7 +10,9 @@
 #include <iostream>
 
 Window::Window(unsigned int width, unsigned int height, const std::string& title)
-    : window(sf::VideoMode(width, height), title){}
+    : window(sf::VideoMode(width, height), title)
+{
+}
 
 Window::~Window(){}
 
@@ -22,11 +24,17 @@ bool Window::isOpen() const
 void Window::pollEvents()
 {
     sf::Event event;
-    while (window.pollEvent(event)) {
-        if (event.type == sf::Event::Closed)
+    while (window.pollEvent(event))
+    {
+        if (event.type == sf::Event::Closed) {
             window.close();
-        if (event.type == sf::Event::KeyPressed && event.key.code == sf::Keyboard::Escape)
-            window.close();
+        }
+        
+        if (event.type == sf::Event::KeyPressed) {
+            if (event.key.code == sf::Keyboard::Escape) {
+                window.close();
+            }
+        }
     }
 }
 

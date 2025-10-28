@@ -189,6 +189,14 @@ public:
     void init();
 
     /**
+     * @brief Reset game environment for next level while keeping connected players
+     * 
+     * Clears enemies, bullets, and bonuses but preserves players and their scores.
+     * Used for level transitions without disconnecting players.
+     */
+    void resetLevel();
+
+    /**
      * @brief Advance game simulation by a delta time step
      * 
      * Updates ECS, synchronizes entity representations, and runs periodic ticks
@@ -295,6 +303,18 @@ public:
     int getScore(int clientId) const;
 
     /**
+     * @brief Add score to all active players
+     *
+     * @param points Points to add to active players
+     */
+    void addScoreToActivePlayer(int points);
+
+    /**
+     * @brief Decrease life for all active players
+     */
+    void decreaseLifeForActivePlayer();
+
+    /**
      * @brief Reduce player's remaining lives and handle game-over state
      *
      * @param clientId Target player identifier
@@ -392,6 +412,11 @@ public:
         return false;
     }
 
+    /**
+     * @brief Remove clients that have not sent any packet within the idle timeout
+     */
+    void pruneInactiveClients(float maxIdleSeconds = 5.0f);
+
 private:
     /**
      * @brief Send serialized snapshots to all registered clients
@@ -451,6 +476,7 @@ private:
 
     float gameTime;   ///< Accumulated game time in seconds
     float _uptime;    ///< Server uptime tracking (seconds)
+    float _victoryTime; ///< Time since victory was achieved (for next level transition)
     std::chrono::steady_clock::time_point lastTick; ///< Timestamp of last fixed tick
     int gameState;    ///< Current global game state flag
 
@@ -470,7 +496,6 @@ private:
      *
      * @param maxIdleSeconds Inactivity threshold before pruning
      */
-    void pruneInactiveClients(float maxIdleSeconds = 5.0f);
     ///@}
 public:
     /**

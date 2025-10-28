@@ -18,19 +18,24 @@
 int main(int ac, char* av[])
 {
     try {
-        std::string serverIp = "127.0.0.1";
-        if (ac != 2) {
-            std::cerr << "Usage: " << av[0] << " <server_port>" << std::endl;
+        if (ac != 3) {
+            std::cerr << "Usage: " << av[0] << " <server_ip> <server_port>" << std::endl;
             return 84;
         }
+        std::string serverIp = av[1];
         int serverPort = 0;
         try {
-            serverPort = std::stoi(std::string(av[1]));
+            serverPort = std::stoi(std::string(av[2]));
         } catch (...) {
-            std::cerr << "Invalid port: " << av[1] << std::endl;
+            std::cerr << "Invalid port: " << av[2] << std::endl;
             return 84;
         }
         std::cout << "Connexion au serveur " << serverIp << ":" << serverPort << "..." << std::endl;
+
+        if (serverPort > 65532) {
+            std::cerr << "Server port " << serverPort << " is too high to derive hub port" << std::endl;
+            return 84;
+        }
 
         Network net(serverIp, serverPort);
 
@@ -38,8 +43,9 @@ int main(int ac, char* av[])
             std::cerr << "Impossible de contacter le serveur, arrêt du client." << std::endl;
             return 84;
         }
-        unsigned short port = static_cast<unsigned short>(serverPort);
-        GuiApp app(2560, 1600, "R-Type - Client", port);
+    unsigned short gamePort = static_cast<unsigned short>(serverPort);
+    unsigned short hubPort = static_cast<unsigned short>(serverPort + 3);
+    GuiApp app(2560, 1600, "R-Type - Client", serverIp, gamePort, hubPort);
         app.run();
         return 0;
     } catch (const std::exception &e) {

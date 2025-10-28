@@ -39,8 +39,13 @@
 #include "../../engine/include/components/TagComponent.hpp"
 #include "../../engine/include/components/DamageComponent.hpp"
 #include "../../engine/include/components/WeaponComponent.hpp"
+#include "../../engine/include/components/PositionComponent.hpp"
+#include "../../engine/include/components/HealthComponent.hpp"
 
+<<<<<<< HEAD
 
+=======
+>>>>>>> d34d0709a16383a4cc1fd4c147ebca96ee31a7ee
 // Systèmes ECS
 #include "../../engine/include/systems/InputSystem.hpp"
 #include "../../engine/include/systems/PhysicsSystem.hpp"
@@ -81,6 +86,7 @@ GameState::GameState()
     , nextBonusId(1)
     , gameTime(0.0f)
     , _uptime(0.0f)
+    , _victoryTime(0.0f)
     , lastTick(std::chrono::steady_clock::now())
     , gameState(0)
 {
@@ -106,8 +112,23 @@ void GameState::setupEngineSystems()
         // Enregistrer les systèmes principaux côté serveur
         _engine->addSystem(std::make_shared<MovementSystem>());
         _engine->addSystem(std::make_shared<PhysicsSystem>());
-        _engine->addSystem(std::make_shared<CollisionSystem>());
-        _engine->addSystem(std::make_shared<HealthSystem>());
+        
+        // Configurer le CollisionSystem avec callback pour le score
+        auto collisionSystem = std::make_shared<CollisionSystem>();
+        collisionSystem->setEnemyKilledCallback([this](Entity /*enemy*/) {
+            // Augmenter le score du joueur de 10 points
+            this->addScoreToActivePlayer(10);
+        });
+        _engine->addSystem(collisionSystem);
+        
+        // Configurer le HealthSystem avec callback pour la mort du joueur
+        auto healthSystem = std::make_shared<HealthSystem>();
+        healthSystem->setPlayerDeathCallback([this](Entity /*player*/) {
+            // Le joueur perd une vie quand il meurt
+            this->decreaseLifeForActivePlayer();
+        });
+        _engine->addSystem(healthSystem);
+        
         _engine->addSystem(std::make_shared<WeaponSystem>());
         _engine->addSystem(std::make_shared<TimerSystem>());
         _engine->addSystem(std::make_shared<ScoreSystem>());
@@ -171,7 +192,14 @@ void GameState::syncEnemiesFromECS()
             //     if (hp) it->health = hp->getHealth();
             // For now skip synchronizing health to prevent compile errors.
             (void)hp;
-            it->active = true;
+            
+            // Check if enemy has moved off-screen to the left and deactivate it
+            if (it->x < -100.0f) { // Give some margin beyond screen left edge
+                it->active = false;
+                std::cout << "[GameState] Enemy " << enemyId << " moved off-screen (x=" << it->x << "), deactivating" << std::endl;
+            } else {
+                it->active = true;
+            }
         }
     }
 }
@@ -254,6 +282,7 @@ void GameState::init() {
 
     // Reset all game state variables to initial values
     gameTime = 0.0f;                    // Reset elapsed time
+    _victoryTime = 0.0f;                // Reset victory timer
     gameState = 0;                      // Set game state to running (0 = running)
     players.clear();                    // Remove all existing players
     enemies.clear();                    // Remove all existing enemies
@@ -311,6 +340,58 @@ void GameState::init() {
 }
 
 /**
+ * @brief Reset game environment for next level while keeping connected players
+ * 
+ * Clears enemies, bullets, and bonuses but preserves players and their scores.
+ * Used for level transitions without disconnecting players.
+ */
+void GameState::resetLevel() {
+    std::cout << "[GameState] Resetting level (keeping players)..." << std::endl;
+
+    // Clear only game entities, not players
+    enemies.clear();                    // Remove all existing enemies
+    bullets.clear();                    // Remove all existing bullets
+    bonuses.clear();                    // Remove all existing bonuses
+
+    // Clear ECS entities except players
+    _enemyEntities.clear();
+    _projectileEntities.clear();
+    _bonusEntities.clear();
+    // Note: _playerEntities are kept to preserve connected players
+
+    // Reset all players to starting position for new level
+    for (auto& player : players) {
+        player.x = 100.0f;              // Reset to starting X position
+        player.y = 400.0f;              // Reset to starting Y position
+        player.active = true;           // Make sure player is active
+    }
+
+    // Synchronize ECS player positions with reset positions
+    if (_engine) {
+        auto& reg = _engine->getRegistry();
+        for (auto& [playerId, entity] : _playerEntities) {
+            if (auto pos = reg.getComponent<PositionComponent>(entity)) {
+                pos->setX(100.0f);
+                pos->setY(400.0f);
+            }
+        }
+    }
+
+    // Reset game timing but keep scores and lives
+    gameTime = 0.0f;                    // Reset elapsed time for new level
+    _victoryTime = 0.0f;                // Reset victory timer
+    gameState = 0;                      // Set game state to running
+
+    // Reset only enemy/bullet/bonus ID counters, keep player IDs
+    nextEnemyId = 1;                    // Reset enemy ID counter
+    nextBulletId = 1;                   // Reset bullet ID counter
+    nextBonusId = 1;                    // Reset bonus ID counter
+    // Note: nextPlayerId is NOT reset to preserve player connections
+
+    std::cout << "[GameState] Level reset complete, game ready for next level" << std::endl;
+}
+
+/**
  * @brief Advance simulation by the provided delta time.
  *
  * Updates ECS systems, synchronizes legacy caches, and triggers fixed ticks when players are
@@ -322,6 +403,12 @@ void GameState::update(float deltaTime) {
     }
     // Accumulate total game time for time-based calculations
     gameTime += deltaTime;
+
+        // Check for victory condition (survive for 30 seconds)
+    if (gameTime >= 30.0f && gameState == 0) {
+        std::cout << "[GameState] VICTORY! Players survived 30 seconds!" << std::endl;
+        gameState = 2;              // Set game state to victory
+    }
 
     // Mise à jour ECS uniquement (fallback legacy supprimé)
     _engine->update(deltaTime);
@@ -362,16 +449,37 @@ void GameState::tick() {
     static int tickCounter = 0;
     tickCounter++;
 
-    // Every 3 seconds (180 ticks), spawn a wave of enemies
-    if (tickCounter % 180 == 0) {
-        // Spawn 3-5 enemies in different positions
-        int enemyCount = 3 + (rand() % 3); // 3 to 5 enemies
+    // Spawn initial wave immediately on first few ticks
+    if (tickCounter == 30) { // After 0.5 seconds
+        int enemyCount = 2; // Reduced from 4 to 2
         for (int i = 0; i < enemyCount; i++) {
-            float x = 850.0f + (i * 100); // Right side of screen
-            float y = 50.0f + (rand() % 500); // Random height
+            // Rapprocher les ennemis du viewport initial (~x=1000..1400)
+            float x = 1200.0f + (i * 80); // More structured spacing, visible sooner
+            float y = 300.0f + (i * 200); // Better vertical spacing
             spawnEnemy(x, y);
         }
-        std::cout << "[GameState] Enemy wave spawned: " << enemyCount << " enemies" << std::endl;
+        std::cout << "[GameState] Initial enemy wave spawned: " << enemyCount << " enemies (near viewport)" << std::endl;
+    }
+
+    // Spawn a second early wave to ensure enemies appear quickly
+    if (tickCounter == 90) { // After 1.5 seconds
+        //int enemyCount = 1;
+        float x = 1300.0f; // visible plus tôt
+        float y = 500.0f;
+        spawnEnemy(x, y);
+        std::cout << "[GameState] Early enemy spawned (near viewport)" << std::endl;
+    }
+
+    // Every 2 seconds (120 ticks), spawn a wave of enemies
+    if (tickCounter % 120 == 0) {
+        // Spawn 2-4 enemies in different positions
+        int enemyCount = 2 + (rand() % 3); // 2 to 4 enemies (reduced from 5-8)
+        for (int i = 0; i < enemyCount; i++) {
+            float x = 1350.0f + (i * 60); // Closer to viewport for immediate visibility
+            float y = 200.0f + (rand() % 800); // Reduced height range (200-1000)
+            spawnEnemy(x, y);
+        }
+        std::cout << "[GameState] Enemy wave spawned: " << enemyCount << " enemies (near viewport)" << std::endl;
     }
 
     // 2. INCREASE DIFFICULTY OVER TIME
@@ -426,7 +534,7 @@ void GameState::tick() {
     if (eventTimer >= 120.0f) { // 2 minutes
         // Boss event: spawn multiple enemies at once
         for (int i = 0; i < 10; i++) {
-            float x = 900.0f + (i * 50);
+            float x = 1500.0f + (i * 30); // Closer so boss wave is visible
             float y = 100.0f + (i * 40) % 400;
             spawnEnemy(x, y);
         }
@@ -557,7 +665,7 @@ void GameState::processInput(int clientId, InputType input) {
     }
     // Keep player within screen boundaries
     // Define screen dimensions (should match client viewport)
-    const float SCREEN_WIDTH = 1920;
+    const float SCREEN_WIDTH = 2560; // Match client resolution
     const float SCREEN_HEIGHT = 1080;
 
     // Horizontal boundary checking
@@ -589,7 +697,7 @@ void GameState::spawnEnemy(float x, float y) {
     enemy.id = nextEnemyId++;           // Assign unique ID
     enemy.x = x;                        // Set spawn position X
     enemy.y = y;                        // Set spawn position Y
-    enemy.speed = 20.0f;                // Set movement speed (leftward)
+    enemy.speed = 35.0f;                // Set movement speed (leftward) - balanced speed
     enemy.health = 1;                   // Set initial health
     enemy.active = true;                // Mark as active
 
@@ -699,6 +807,27 @@ int GameState::getScore(int clientId) const {
     return (it != _scores.end()) ? it->second : 0;
 }
 
+// Add score to all active players
+void GameState::addScoreToActivePlayer(int points) {
+    // Ajouter les points à tous les joueurs actifs
+    for (const auto& player : players) {
+        if (player.active) {
+            addScore(player.clientId, points);
+            std::cout << "[GameState] Enemy killed! +10 points for player " << player.clientId << std::endl;
+        }
+    }
+}
+
+void GameState::decreaseLifeForActivePlayer() {
+    // Diminuer une vie à tous les joueurs actifs
+    for (const auto& player : players) {
+        if (player.active) {
+            decreaseLife(player.clientId);
+            std::cout << "[GameState] Player " << player.clientId << " died! Life decreased" << std::endl;
+        }
+    }
+}
+
 // Decrease a player's life count
 // Handles game over condition when lives reach zero
 void GameState::decreaseLife(int clientId) {
@@ -759,10 +888,56 @@ GameSnapshot GameState::buildSnapshot() const {
     snapshot.gameTime = _uptime;
     snapshot.gameState = gameState;
 
-    if (false) {
-        // TODO: Réactiver la sérialisation ECS lorsque Entity exposera un identifiant stable.
+    // Use ECS directly instead of legacy collections to ensure sync
+    if (_engine) {
+        // Build snapshot from ECS entities (synchronized with CollisionSystem kills)
+        for (Entity entity : _engine->getRegistry().getAliveEntities()) {
+            auto pos = _engine->getRegistry().getComponent<PositionComponent>(entity);
+            auto tag = _engine->getRegistry().getComponent<TagComponent>(entity);
+            auto health = _engine->getRegistry().getComponent<HealthComponent>(entity);
+            
+            if (!pos || !tag) continue;
+
+            EntitySnapshot entitySnap{};
+            entitySnap.id = static_cast<int>(entity);
+            entitySnap.x = pos->getX();
+            entitySnap.y = pos->getY();
+            entitySnap.health = health ? health->health : 1;
+            entitySnap.visible = true;
+
+            // Map ECS tags to legacy types and set visibility
+            entitySnap.visible = true; // Par défaut, toutes les entités sont visibles
+            
+            if (tag->tag == "Player") {
+                entitySnap.type = 0;
+                entitySnap.spriteId = 1;
+                printf("Player %d at (%.2f, %.2f)\n", static_cast<int>(entity), pos->getX(), pos->getY());
+            } else if (tag->tag == "Enemy") {
+                entitySnap.type = 1;
+                entitySnap.spriteId = 2;
+                printf("Enemy %d at (%.2f, %.2f)\n", static_cast<int>(entity), pos->getX(), pos->getY());
+            } else if (tag->tag == "player_projectile" || tag->tag == "missile") {
+                entitySnap.type = 2;
+                entitySnap.spriteId = 3;
+            } else {
+                continue; // Skip unknown entities
+            }
+
+            snapshot.entities.push_back(entitySnap);
+        }
+        
+        // Always include all active player scores and lives in snapshot
+        for (const auto& player : players) {
+            if (player.active) {
+                // Use _scores and _lives tracking instead of player struct values
+                snapshot.playerScores[player.clientId] = getScore(player.clientId);
+                snapshot.playerLives[player.clientId] = getLives(player.clientId);
+                printf("[Score] Player %d (clientId=%d) score: %d, lives: %d\n", 
+                       player.id, player.clientId, getScore(player.clientId), getLives(player.clientId));
+            }
+        }
     } else {
-        // Fallback legacy snapshot building
+        // Fallback legacy snapshot building (should not be used now)
         for (const auto& player : players) {
             if (!player.active)
                 continue;
@@ -777,49 +952,7 @@ GameSnapshot GameState::buildSnapshot() const {
             snapshot.entities.push_back(entitySnap);
             snapshot.playerScores[player.clientId] = player.score;
             snapshot.playerLives[player.clientId] = player.lives;
-            printf("Player %d at (%.2f, %.2f)...............................................................................\n", player.id, player.x, player.y);
-        }
-
-        for (const auto& enemy : enemies) {
-            if (!enemy.active)
-                continue;
-            EntitySnapshot entitySnap{};
-            entitySnap.id = enemy.id;
-            entitySnap.type = 1;
-            entitySnap.x = enemy.x;
-            entitySnap.y = enemy.y;
-            entitySnap.health = enemy.health;
-            entitySnap.spriteId = 2;
-            entitySnap.visible = enemy.active;
-            snapshot.entities.push_back(entitySnap);
-        }
-
-        for (const auto& bullet : bullets) {
-            if (!bullet.active)
-                continue;
-            EntitySnapshot entitySnap{};
-            entitySnap.id = bullet.id;
-            entitySnap.type = 2;
-            entitySnap.x = bullet.x;
-            entitySnap.y = bullet.y;
-            entitySnap.health = 1;
-            entitySnap.spriteId = 3;
-            entitySnap.visible = bullet.active;
-            snapshot.entities.push_back(entitySnap);
-        }
-
-        for (const auto& bonus : bonuses) {
-            if (!bonus.active)
-                continue;
-            EntitySnapshot entitySnap{};
-            entitySnap.id = bonus.id;
-            entitySnap.type = 3;
-            entitySnap.x = bonus.x;
-            entitySnap.y = bonus.y;
-            entitySnap.health = 1;
-            entitySnap.spriteId = 4 + bonus.type;
-            entitySnap.visible = bonus.active;
-            snapshot.entities.push_back(entitySnap);
+            printf("[Score] Player score: %d\n", player.score);
         }
     }
 
@@ -864,6 +997,9 @@ void GameState::sendSnapshotToClients() {
     SnapshotMsg netSnap;
     netSnap.entities = snapshot.entities;
     netSnap.entityCount = static_cast<uint8_t>(std::min<std::size_t>(netSnap.entities.size(), 255));
+    netSnap.gameState = snapshot.gameState;
+    netSnap.playerScores = snapshot.playerScores;
+    netSnap.playerLives = snapshot.playerLives;
 
     for (const auto& c : _clients) {
         // Envoi unicast à chaque client enregistré
@@ -882,8 +1018,10 @@ void GameState::registerClient(const sockaddr_in& addr, socklen_t addrLen) {
     });
     if (it == _clients.end()) {
         _clients.push_back(ClientEndpoint{addr, addrLen, std::chrono::steady_clock::now()});
+        char ip_str[INET_ADDRSTRLEN];
+        inet_ntop(AF_INET, &addr.sin_addr, ip_str, INET_ADDRSTRLEN);
         std::cout << "[GameState] Client enregistré pour snapshots: "
-                  << inet_ntoa(addr.sin_addr) << ":" << ntohs(addr.sin_port) << std::endl;
+                  << ip_str << ":" << ntohs(addr.sin_port) << std::endl;
     }
 }
 

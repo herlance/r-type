@@ -43,12 +43,14 @@
     #include <ws2tcpip.h>
     #pragma comment(lib, "ws2_32.lib")
     typedef SOCKET socket_t; ///< Type pour les sockets Windows
+    typedef int socklen_t;   ///< Type pour la longueur des adresses sur Windows
 #else
     #include <sys/socket.h>
     #include <netinet/in.h>
     #include <arpa/inet.h>
     #include <unistd.h>
     typedef int socket_t; ///< Type pour les sockets Linux/Unix
+    typedef uint16_t u_short; ///< Type pour les ports sur Unix/Linux
 #endif
 
 #include "NetMessage.hpp"       ///< Définition du protocole réseau

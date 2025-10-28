@@ -18,6 +18,7 @@
 #include "../../engine/include/network/NetMessage.hpp"
 #include "../../engine/include/network/serialisation.hpp"
 
+#include <atomic>
 #include <chrono>
 #include <iostream>
 #include <thread>
@@ -29,22 +30,41 @@
 static constexpr std::uint16_t HUB_DEFAULT_PORT = 4243;
 // static constexpr std::uint16_t GAME_DEFAULT_PORT = 12347;
 
-int main(int ac, char** av) {
+namespace {
+std::atomic<bool> g_shouldStop {false};
+
+void handleShutdownSignal(int)
+{
+    g_shouldStop.store(true, std::memory_order_relaxed);
+}
+} // namespace
+
+static int runServer(int ac, char** av)
+{
     try {
+    g_shouldStop.store(false, std::memory_order_relaxed);
     // Évite que le processus soit tué si la sortie standard est fermée (ex: `| head`)
     if (ac != 2) {
         std::cerr << "Usage: " << av[0] << " <server_port>" << std::endl;
         throw Error("Invalid arguments");
-    } else if (std::atoi(av[1]) == 4242 || std::atoi(av[1]) < 1024 || std::atoi(av[1]) > 65535) {
+    }
+
+    const int requestedPort = std::atoi(av[1]);
+    if (requestedPort == 4242 || requestedPort < 1024 || requestedPort > 65535) {
         throw Error("Invalid port number");
     }
+    std::signal(SIGINT, handleShutdownSignal);
+    std::signal(SIGTERM, handleShutdownSignal);
+#ifndef _WIN32
     std::signal(SIGPIPE, SIG_IGN);
-        // Start the hub that tracks rooms and players
-        rtype::hub::HubServer hub(HUB_DEFAULT_PORT);
+#endif
+    // Start the hub that tracks rooms and players
+    rtype::hub::HubServer hub(HUB_DEFAULT_PORT);
+    hub.setGamePort(static_cast<unsigned short>(requestedPort));
         hub.start();
 
         // Create the UDP game server
-        Server gameServer(std::atoi(av[1]));
+    Server gameServer(requestedPort);
 
         GameState gameState;
         gameState.init();
@@ -58,15 +78,19 @@ int main(int ac, char** av) {
         };
         std::unordered_map<std::string, ClientInfo> endpointMap;
         auto endpointKey = [](const sockaddr_in& a) {
-            return std::string(inet_ntoa(a.sin_addr)) + ":" + std::to_string(ntohs(a.sin_port));
+            char ip_str[INET_ADDRSTRLEN];
+            inet_ntop(AF_INET, &a.sin_addr, ip_str, INET_ADDRSTRLEN);
+            return std::string(ip_str) + ":" + std::to_string(ntohs(a.sin_port));
         };
 
     gameServer.setOnClientHello([&hub, &gameState, &endpointMap, &endpointKey](const sockaddr_in& addr, socklen_t addrLen) {
             (void)addrLen;
             const auto key = endpointKey(addr);
             if (endpointMap.find(key) != endpointMap.end()) {
+                char ip_str[INET_ADDRSTRLEN];
+                inet_ntop(AF_INET, &addr.sin_addr, ip_str, INET_ADDRSTRLEN);
                 std::cout << "[Server] HELLO ignored for already-registered client "
-                          << inet_ntoa(addr.sin_addr) << ":" << ntohs(addr.sin_port) << std::endl;
+                          << ip_str << ":" << ntohs(addr.sin_port) << std::endl;
                 gameState.touchClient(addr);
                 gameState.registerClient(addr, addrLen);
                 return;
@@ -76,8 +100,10 @@ int main(int ac, char** av) {
                 return entry.second.addr.sin_addr.s_addr == addr.sin_addr.s_addr;
             });
             if (existingIt != endpointMap.end()) {
+                char ip_str[INET_ADDRSTRLEN];
+                inet_ntop(AF_INET, &addr.sin_addr, ip_str, INET_ADDRSTRLEN);
                 std::cout << "[Server] HELLO port update for client " << existingIt->second.clientId
-                          << " (" << inet_ntoa(addr.sin_addr) << ":" << ntohs(existingIt->second.addr.sin_port)
+                          << " (" << ip_str << ":" << ntohs(existingIt->second.addr.sin_port)
                           << " -> " << ntohs(addr.sin_port) << ")" << std::endl;
                 ClientInfo info = existingIt->second;
                 endpointMap.erase(existingIt);
@@ -88,16 +114,12 @@ int main(int ac, char** av) {
                 return;
             }
 
-            std::cout << "[Server] New client from " << inet_ntoa(addr.sin_addr) << ":" << ntohs(addr.sin_port) << std::endl;
+            char ip_str[INET_ADDRSTRLEN];
+            inet_ntop(AF_INET, &addr.sin_addr, ip_str, INET_ADDRSTRLEN);
+            std::cout << "[Server] New client from " << ip_str << ":" << ntohs(addr.sin_port) << std::endl;
             static int fakeClientId = 1;
             int assignedClientId = fakeClientId++;
             gameState.createPlayer(assignedClientId);
-
-
-            rtype::hub::PlayerSession session;
-            session.playerId = std::to_string(assignedClientId);
-            session.displayName = "Player" + session.playerId;
-            hub.upsertPlayer(std::move(session));
 
             // Enregistrer ce client pour les diffusions périodiques
             gameState.registerClient(addr, addrLen);
@@ -111,7 +133,6 @@ int main(int ac, char** av) {
         auto cleanupEndpoint = [&](const sockaddr_in& addr) {
             auto key = endpointKey(addr);
             if (auto it = endpointMap.find(key); it != endpointMap.end()) {
-                hub.removePlayer(it->second.playerId);
                 gameState.removePlayer(it->second.clientId);
                 endpointMap.erase(it);
                 std::cout << "[Server] Client cleanup done for " << key << std::endl;
@@ -170,13 +191,20 @@ int main(int ac, char** av) {
             gameServer.run();
         });
 
-        while (true) {
+        while (!g_shouldStop.load(std::memory_order_relaxed)) {
             auto now = std::chrono::steady_clock::now();
             float dt = std::chrono::duration<float>(now - last).count();
             last = now;
             accum += dt;
+
+            // Nettoyer les clients inactifs pour éviter l'envoi de snapshots fantômes
+            gameState.pruneInactiveClients(3.0f);
+
             // Update logique à 60 FPS
             while (accum >= tickDt) {
+                if (g_shouldStop.load(std::memory_order_relaxed)) {
+                    break;
+                }
                 // Ne pas avancer la logique si aucun client connecté
                 if (!gameState.hasClients()) {
                     accum -= tickDt;
@@ -192,8 +220,13 @@ int main(int ac, char** av) {
                     }
                 }
             }
+            if (g_shouldStop.load(std::memory_order_relaxed)) {
+                break;
+            }
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
+
+        gameServer.stop();
 
         netThread.join();
 
@@ -206,4 +239,9 @@ int main(int ac, char** av) {
         std::cerr << "Server fatal error: unknown" << std::endl;
         return 84;
     }
+}
+
+int main(int ac, char** av)
+{
+    return runServer(ac, av);
 }

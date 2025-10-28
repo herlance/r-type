@@ -20,11 +20,16 @@ void HealthSystem::update(float /*deltaTime*/, Registry& registry) {
             auto tag = registry.getComponent<TagComponent>(entity);
             std::string tagStr = tag ? tag->tag : "none";
             
-            // Ne pas tuer les joueurs - les laisser avec 1 HP et ajouter invincibilité temporaire
+            // Ne pas tuer les joueurs - les respawn avec pleine santé
             if (tagStr == "Player") {
-                std::cout << "[HealthSystem] Player died but respawning with 1 HP (entity=" << static_cast<int>(entity) << ")" << std::endl;
-                health->health = 1;  // Respawn avec 1 HP
+                std::cout << "[HealthSystem] Player died, respawning with full health (entity=" << static_cast<int>(entity) << ")" << std::endl;
+                health->health = health->maxHealth;  // Respawn avec pleine santé
                 // TODO: Ajouter invincibilité temporaire ici si nécessaire
+                
+                // Notifier le GameState que le joueur a perdu une vie (via callback)
+                if (_onPlayerDeath) {
+                    _onPlayerDeath(entity);
+                }
             } else {
                 std::cout << "[HealthSystem] Killing entity " << static_cast<int>(entity) 
                           << " (tag=" << tagStr << ", health=" << health->health << ")" << std::endl;
