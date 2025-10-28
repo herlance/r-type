@@ -6,6 +6,10 @@ file(GLOB_RECURSE SERVER_HEADERS CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/include/*.hpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/include/*.h")
 
+# Exclude legacy network layer (replaced by hub implementation)
+list(FILTER SERVER_SOURCES EXCLUDE REGEX "${CMAKE_CURRENT_SOURCE_DIR}/src/network/.*")
+list(FILTER SERVER_HEADERS EXCLUDE REGEX "${CMAKE_CURRENT_SOURCE_DIR}/include/network/.*")
+
 add_executable(r-type_server ${SERVER_SOURCES} ${SERVER_HEADERS})
 
 # Include directories for headers
@@ -16,6 +20,7 @@ target_link_libraries(r-type_server PRIVATE engine)
 
 # Use Conan-provided spdlog
 target_link_libraries(r-type_server PRIVATE spdlog::spdlog)
+target_link_libraries(r-type_server PRIVATE sfml::sfml)
 
 # Define default server options (compile-time)
 target_compile_definitions(r-type_server PRIVATE RTYPE_SERVER=1)

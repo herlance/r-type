@@ -219,18 +219,8 @@ SnapshotMsg Serializer::deserializeSnapshot(const std::vector<uint8_t>& buf)
 
     msg.entities.reserve(msg.entityCount);
 
-    // Calculer la taille d'une entité et afficher les détails
+    // Calculer la taille d'une entité
     const size_t entitySize = sizeof(int) + sizeof(int) + sizeof(float) * 2 + sizeof(int) + sizeof(int) + sizeof(bool);
-    std::cout << "[Deserializer] DEBUG: Buffer total size: " << buf.size() << " bytes" << std::endl;
-    std::cout << "[Deserializer] DEBUG: Expected size per entity: " << entitySize << " bytes" << std::endl;
-    std::cout << "[Deserializer] DEBUG: Entity count: " << static_cast<int>(msg.entityCount) << std::endl;
-    std::cout << "[Deserializer] DEBUG: Component sizes: "
-              << "id=" << sizeof(int) << ", "
-              << "type=" << sizeof(int) << ", "
-              << "pos=" << sizeof(float) * 2 << ", "
-              << "health=" << sizeof(int) << ", "
-              << "spriteId=" << sizeof(int) << ", "
-              << "visible=" << sizeof(bool) << std::endl;
 
     // 3. Lire chaque entité avec vérifications de bounds
     for (uint8_t i = 0; i < msg.entityCount; ++i) {
@@ -293,9 +283,7 @@ SnapshotMsg Serializer::deserializeSnapshot(const std::vector<uint8_t>& buf)
         }
     }
 
-    std::cout << "[Deserializer] SUCCESS: Deserialized snapshot with " 
-              << static_cast<int>(msg.entityCount) << " entities, used " 
-              << offset << "/" << buf.size() << " bytes" << std::endl;
+    // Désérialisation réussie
 
     return msg;
 }

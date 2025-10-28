@@ -28,6 +28,7 @@
     #include <SFML/Audio.hpp>
     #include <SFML/OpenGL.hpp>
     #include <SFML/Main.hpp>
+    #include <optional>
     #include <cmath>
     #include <unordered_map>
     #include <chrono>
@@ -44,7 +45,7 @@
 
 class GuiApp {
 public:
-    GuiApp(unsigned int width, unsigned int height, const std::string& title, unsigned short port);
+    GuiApp(unsigned int width, unsigned int height, const std::string& title, const std::string& serverIp, unsigned short gamePort, unsigned short hubPort);
     ~GuiApp();
     void run();
 
@@ -56,7 +57,7 @@ private:
     // AudioManager audio;  // Disabled for now
     InputManager input;
     sf::Texture mapTexture;
-    sf::Sprite mapSprite;
+    std::optional<sf::Sprite> mapSprite;
     // Textures pour les entités
     sf::Texture playerTexture;
     sf::Texture enemyTexture;
@@ -67,19 +68,25 @@ private:
     sf::UdpSocket socket;
     sf::IpAddress serverIp;
     unsigned short serverPort;
+    unsigned short hubPort;
     GameSnapshot currentSnapshot;
     sf::Font debugFont;
-    sf::Text debugText;
-    sf::Text scoreText;
-    sf::Text livesText;
+    std::optional<sf::Text> debugText;
+    std::optional<sf::Text> scoreText;
+    std::optional<sf::Text> livesText;
     
     // Interface de fin de niveau
     bool showingVictoryScreen;
     float victoryAnimationTime;
-    sf::Text victoryTitle;
-    sf::Text victorySubtitle;
-    sf::Text nextLevelText;
+    std::optional<sf::Text> victoryTitle;
+    std::optional<sf::Text> victorySubtitle;
+    std::optional<sf::Text> nextLevelText;
     sf::RectangleShape victoryOverlay;
+    
+    // Hub connection state
+    int playerId = -1;
+    bool heartbeatStarted = false;
+    std::chrono::steady_clock::time_point lastHeartbeat;
     // (debug toggles removed - not used in current build)
 };
 
