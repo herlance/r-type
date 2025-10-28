@@ -27,7 +27,6 @@
 #include <cstdarg>
 #include <cstdint>
 #include <functional>
-#include <atomic>
 
 /**
  * @brief Includes pour sockets cross-platform
@@ -77,7 +76,6 @@ private:
     std::function<void(const sockaddr_in&, socklen_t)> _onClientHello;       ///< Callback HELLO
     std::function<void(const sockaddr_in&, socklen_t)> _onClientDisconnect;  ///< Callback DISCONNECT
     std::function<void(const sockaddr_in&, socklen_t, const InputMsg&)> _onClientInput; ///< Callback INPUT
-    std::atomic<bool> _running {false};              ///< Control flag for main loop
 
 public:
     /**
@@ -100,8 +98,6 @@ public:
      * @brief Stoppe le serveur et ferme le socket
      */
     void stop();
-
-    bool isRunning() const noexcept { return _running.load(std::memory_order_relaxed); }
 
     /**
      * @brief Envoie un message de bienvenue à un client spécifique

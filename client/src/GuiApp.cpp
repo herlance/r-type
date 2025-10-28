@@ -20,11 +20,11 @@
 
 
 GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title,
-           const std::string& ipAddress, unsigned short gamePort, unsigned short hubPortValue)
+           const std::string& /*ipAddress*/, unsigned short gamePort, unsigned short /*hubPortValue*/)
     : window(width, height, title),
       running(true),
       serverIp("0.0.0.0"),
-      serverPort(port)
+      serverPort(gamePort)
 {
     if (auto status = socket.bind(sf::Socket::AnyPort); status != sf::Socket::Status::Done) {
         std::cerr << "Client UDP bind failed" << std::endl;
