@@ -102,7 +102,6 @@ Server::Server(int po) : port(po)
     }
 #endif
 
-    _running.store(true, std::memory_order_relaxed);
     std::cout << "Server started on port " << port << std::endl;
 }
 
@@ -130,7 +129,6 @@ Server::~Server() {
  * Ferme le socket si celui-ci est encore ouvert.
  */
 void Server::stop() {
-    _running.store(false, std::memory_order_relaxed);
 #ifdef _WIN32
     if (sock != INVALID_SOCKET) {
         close_socket(sock);
@@ -151,8 +149,8 @@ void Server::stop() {
  * selon le type de message reçu (HELLO, INPUT, DISCONNECT...).
  */
 void Server::run() {
-    _running.store(true, std::memory_order_relaxed);
-    while (_running.load(std::memory_order_relaxed)) {
+    bool running = true;
+    while (running) {
         sockaddr_in client_addr{};
         socklen_t addr_len = sizeof(client_addr);
         char buffer[1024];
@@ -163,9 +161,6 @@ void Server::run() {
 
         // Si le délai d’attente est dépassé, on recommence la boucle
         if (bytes_received < 0) {
-            if (!_running.load(std::memory_order_relaxed)) {
-                break;
-            }
             continue;
         }
 
