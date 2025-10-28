@@ -82,12 +82,6 @@ private:
     std::optional<sf::Text> victorySubtitle;
     std::optional<sf::Text> nextLevelText;
     sf::RectangleShape victoryOverlay;
-    
-    // Hub connection state
-    int playerId = -1;
-    bool heartbeatStarted = false;
-    std::chrono::steady_clock::time_point lastHeartbeat;
-    // (debug toggles removed - not used in current build)
 };
 
 #endif

@@ -74,8 +74,15 @@ Network::~Network()
 
 void Network::sendCommand()
 {
-    uint8_t message = 0x01;
-    int sentBytes = sendto(sock, (const char*)&message, sizeof(message), 0,
+    // Créer un message HELLO avec le protocole correct
+    HelloMsg helloMsg;
+    helloMsg.playerName = "Player";
+    helloMsg.version = 1;
+
+    // Sérialiser le message HELLO
+    std::vector<uint8_t> message = Serializer::serializeHello(helloMsg);
+
+    int sentBytes = sendto(sock, (const char*)message.data(), message.size(), 0,
                             (struct sockaddr*)&serverAddr, sizeof(serverAddr));
 #ifdef _WIN32
     if (sentBytes == SOCKET_ERROR)
@@ -118,7 +125,7 @@ bool Network::handler()
                              (struct sockaddr*)&serverAddr, &addrLen);
 
     if (recvBytes > 0) {
-        if (static_cast<uint8_t>(buffer[0]) == 0x02) { // WELCOME
+        if (static_cast<uint8_t>(buffer[0]) == static_cast<uint8_t>(MessageType::HELLO_ACK)) { // HELLO_ACK = 0x02
             std::cout << "Serveur trouvé. Handler réussi" << std::endl;
             return true;
         } else {

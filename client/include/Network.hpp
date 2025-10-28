@@ -48,6 +48,7 @@
     #include "../include/Window.hpp"
     #include <SFML/Graphics.hpp>
     #include <SFML/Window.hpp>
+    #include "../../engine/include/network/serialisation.hpp"
 
 class Network {
     public:

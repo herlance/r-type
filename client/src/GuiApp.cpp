@@ -23,11 +23,8 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
            const std::string& ipAddress, unsigned short gamePort, unsigned short hubPortValue)
     : window(width, height, title),
       running(true),
-    serverIp(sf::IpAddress(ipAddress)),
-    serverPort(gamePort),
-    hubPort(hubPortValue),
-    showingVictoryScreen(false),
-    victoryAnimationTime(0.0f)
+      serverIp("0.0.0.0"),
+      serverPort(port)
 {
     if (auto status = socket.bind(sf::Socket::AnyPort); status != sf::Socket::Status::Done) {
         std::cerr << "Client UDP bind failed" << std::endl;
@@ -81,6 +78,11 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
     // Chargement des textures pour les sprites
     if (!playerTexture.loadFromFile("ressources/player.png")) {
         std::cerr << "cannot load ressources/player.png" << std::endl;
+    }
+    if (!enemyTexture.loadFromFile("ressources/ennemi.png")) {
+        std::cerr << "cannot load ressources/ennemi.png" << std::endl;
+    } else {
+        std::cout << "Successfully loaded enemy texture" << std::endl;
     }
     if (!enemyTexture.loadFromFile("ressources/ennemi.png")) {
         std::cerr << "cannot load ressources/ennemi.png" << std::endl;
