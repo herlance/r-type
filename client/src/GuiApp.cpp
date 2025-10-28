@@ -18,11 +18,6 @@
 #include "../../engine/include/network/serialisation.hpp"
 #include "../../engine/include/network/NetMessage.hpp"
 
-// Intégration ECS (moteur maison)
-//#include "../../engine/include/engine/Engine.hpp"
-#include "../../engine/include/engine/Entity.hpp"
-#include "../../engine/include/components/VelocityComponent.hpp"
-#include "../../engine/include/systems/MovementSystem.hpp"
 
 GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title,
            const std::string& ipAddress, unsigned short gamePort, unsigned short hubPortValue)
@@ -98,35 +93,18 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
     // if (!audio.loadMusic("bgm", "ressources/sounds/sound.ogg")) {
     //     std::cerr << "cannot load ressources/sounds/sound.ogg" << std::endl;
     // } else {
-<<<<<<< HEAD
-    //    // audio.playMusic("bgm", true, 70.f);
-    // }
-    if (!audio.loadMusic("bgm", "ressources/sounds/sound.ogg")) {
-        std::cerr << "cannot load ressources/sounds/sound.ogg" << std::endl;
-    } else {
-        audio.playMusic("bgm", true, 20.f);
-    }
-=======
     //     audio.playMusic("bgm", true, 20.f);
     // }
->>>>>>> 0b4aa0d29150aceeea595400b6aa34a82ada2a5e
 }
 
 GuiApp::~GuiApp()
 {
     running = false;
-<<<<<<< HEAD
-    try {
-        // audio.stopAllMusic();  // Audio disabled
-    } catch (...) {
-    }
-=======
     // Audio disabled for now
     // try {
     //     audio.stopAllMusic();
     // } catch (...) {
     // }
->>>>>>> 0b4aa0d29150aceeea595400b6aa34a82ada2a5e
 }
 
 void GuiApp::run()
@@ -135,10 +113,6 @@ void GuiApp::run()
     while (running && window.isOpen()) {
     float dt = clock.restart().asSeconds();
         window.pollEvents();
-<<<<<<< HEAD
-        // audio.update();  // Audio disabled
-        rtype::manageViewMap(mapSprite, mapPos, mapSpeed, dt);
-=======
         // audio.update();  // Disabled for now
         if (mapSprite) {
             rtype::manageViewMap(*mapSprite, mapPos, mapSpeed, dt);
@@ -157,7 +131,6 @@ void GuiApp::run()
                 lastHeartbeat = now;
             }
         }
->>>>>>> 0b4aa0d29150aceeea595400b6aa34a82ada2a5e
 
     {
     auto actions = input.poll();
@@ -322,11 +295,7 @@ void GuiApp::run()
         window.display();
         std::this_thread::sleep_for(std::chrono::milliseconds(8));
     }
-<<<<<<< HEAD
-    // audio.stopAllMusic();  // Audio disabled
-=======
     // audio.stopAllMusic();  // Disabled for now
->>>>>>> 0b4aa0d29150aceeea595400b6aa34a82ada2a5e
 }
 
 void GuiApp::updateScoreAndLivesDisplay() {
