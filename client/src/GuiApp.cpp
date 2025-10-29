@@ -25,11 +25,12 @@
 #include "../../engine/include/systems/MovementSystem.hpp"
 
 GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title,
-           const std::string& /*ipAddress*/, unsigned short gamePort, unsigned short /*hubPortValue*/)
+           const std::string& ipAddress, unsigned short gamePort, unsigned short hubPortValue)
     : window(width, height, title),
       running(true),
-      serverIp("0.0.0.0"),
-      serverPort(gamePort)
+      serverIp(sf::IpAddress(ipAddress)),
+      serverPort(gamePort),
+      hubPort(hubPortValue)
 {
     if (auto status = socket.bind(sf::Socket::AnyPort); status != sf::Socket::Status::Done) {
         std::cerr << "Client UDP bind failed" << std::endl;
@@ -102,16 +103,26 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
     // } else {
     //     audio.playMusic("bgm", true, 20.f);
     // }
-}
+        InputMsg msg{};
+        msg.playerId = 0;
+        msg.shoot = shoot;
+        msg.dx = dx;
+        msg.dy = dy;
 
-GuiApp::~GuiApp()
-{
-    running = false;
-    // Audio disabled for now
-    // try {
-    //     audio.stopAllMusic();
-    // } catch (...) {
-    // }
+        auto payload = Serializer::serializeInput(msg);
+        auto sendStatus = socket.send(payload.data(), payload.size(), serverIp, serverPort);
+        static int inputSendCounter = 0;
+        if (sendStatus != sf::Socket::Status::Done) {
+            std::cerr << "Erreur: impossible d'envoyer INPUT" << std::endl;
+        } else {
+            // Log one out of N sends to avoid spamming the console
+            if ((++inputSendCounter % 60) == 0) {
+                std::cout << "INPUT envoyé (sample) dx=" << static_cast<int>(dx)
+                          << " dy=" << static_cast<int>(dy)
+                          << " shoot=" << static_cast<int>(shoot)
+                          << " to " << serverIp << ":" << serverPort << std::endl;
+            }
+        }
 }
 
 void GuiApp::run()
