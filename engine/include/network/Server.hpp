@@ -27,6 +27,7 @@
 #include <cstdarg>
 #include <cstdint>
 #include <functional>
+#include <atomic>
 
 /**
  * @brief Includes pour sockets cross-platform
@@ -71,6 +72,7 @@ private:
     socket_t sock;             ///< Socket UDP
     Protocol protocol;         ///< Protocole pour gérer les types de messages
     int port;                  ///< Port sur lequel le serveur écoute
+    std::atomic<bool> _running {false}; ///< Indique si la boucle réseau est active
 
     // Callbacks pour les événements clients
     std::function<void(const sockaddr_in&, socklen_t)> _onClientHello;       ///< Callback HELLO

@@ -128,18 +128,27 @@ Server::~Server() {
  *
  * Ferme le socket si celui-ci est encore ouvert.
  */
-void Server::stop() {
+void Server::stop()
+{
+    const bool wasRunning = _running.exchange(false);
+
 #ifdef _WIN32
     if (sock != INVALID_SOCKET) {
+        shutdown(sock, SD_BOTH);
         close_socket(sock);
         sock = INVALID_SOCKET;
     }
 #else
     if (sock != -1) {
+        shutdown(sock, SHUT_RDWR);
         close_socket(sock);
         sock = -1;
     }
 #endif
+
+    if (!wasRunning) {
+        return;
+    }
 }
 
 /**
@@ -148,9 +157,14 @@ void Server::stop() {
  * Écoute en permanence les messages entrants des clients et réagit
  * selon le type de message reçu (HELLO, INPUT, DISCONNECT...).
  */
-void Server::run() {
-    bool running = true;
-    while (running) {
+void Server::run()
+{
+    if (_running.exchange(true)) {
+        std::cerr << "Server::run() called while already running" << std::endl;
+        return;
+    }
+
+    while (_running.load(std::memory_order_acquire)) {
         sockaddr_in client_addr{};
         socklen_t addr_len = sizeof(client_addr);
         char buffer[1024];
@@ -161,6 +175,9 @@ void Server::run() {
 
         // Si le délai d’attente est dépassé, on recommence la boucle
         if (bytes_received < 0) {
+            if (!_running.load(std::memory_order_acquire)) {
+                break;
+            }
             continue;
         }
 
@@ -212,6 +229,8 @@ void Server::run() {
             }
         }
     }
+
+    _running.store(false, std::memory_order_release);
 }
 
 /**
