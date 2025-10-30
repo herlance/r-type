@@ -388,15 +388,55 @@ void GuiApp::run()
 void GuiApp::updateScoreAndLivesDisplay() {
     // Mettre à jour l'affichage du score et des vies avec les données du snapshot
     if (scoreText && !currentSnapshot.playerScores.empty()) {
-        // Prendre le score du premier joueur (clientId = 1 généralement)
-        auto scoreIt = currentSnapshot.playerScores.begin();
-        scoreText->setString("Score: " + std::to_string(scoreIt->second));
+        // Prefer the local player's score if available
+        if (playerId >= 0) {
+            auto it = currentSnapshot.playerScores.find(playerId);
+            if (it != currentSnapshot.playerScores.end()) {
+                scoreText->setString("Score: " + std::to_string(it->second));
+            } else {
+                // Fallback to first entry
+                auto scoreIt = currentSnapshot.playerScores.begin();
+                scoreText->setString("Score: " + std::to_string(scoreIt->second));
+            }
+        } else {
+            auto scoreIt = currentSnapshot.playerScores.begin();
+            scoreText->setString("Score: " + std::to_string(scoreIt->second));
+        }
     }
-    
+
     if (livesText && !currentSnapshot.playerLives.empty()) {
-        // Prendre les vies du premier joueur
-        auto livesIt = currentSnapshot.playerLives.begin();
-        livesText->setString("Lives: " + std::to_string(livesIt->second));
+        // Prefer the local player's lives if available
+        if (playerId >= 0) {
+            auto it = currentSnapshot.playerLives.find(playerId);
+            if (it != currentSnapshot.playerLives.end()) {
+                livesText->setString("Lives: " + std::to_string(it->second));
+            } else {
+                auto livesIt = currentSnapshot.playerLives.begin();
+                livesText->setString("Lives: " + std::to_string(livesIt->second));
+            }
+        } else {
+            auto livesIt = currentSnapshot.playerLives.begin();
+            livesText->setString("Lives: " + std::to_string(livesIt->second));
+        }
+    }
+
+    // Diagnostic: if player's id not found, print map contents once every second to help debugging
+    static int debugCounter = 0;
+    if ((++debugCounter % 60) == 0) {
+        if (playerId >= 0) {
+            auto itS = currentSnapshot.playerScores.find(playerId);
+            auto itL = currentSnapshot.playerLives.find(playerId);
+            if (itS == currentSnapshot.playerScores.end() || itL == currentSnapshot.playerLives.end()) {
+                std::cout << "[GuiApp] Debug: playerId=" << playerId << " not found in snapshot maps. Scores map contains:" << std::endl;
+                for (const auto &kv : currentSnapshot.playerScores) {
+                    std::cout << "  clientId=" << kv.first << " score=" << kv.second << std::endl;
+                }
+                std::cout << "[GuiApp] Lives map contains:" << std::endl;
+                for (const auto &kv : currentSnapshot.playerLives) {
+                    std::cout << "  clientId=" << kv.first << " lives=" << kv.second << std::endl;
+                }
+            }
+        }
     }
 }
 
