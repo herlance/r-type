@@ -42,10 +42,6 @@
 #include "../../engine/include/components/PositionComponent.hpp"
 #include "../../engine/include/components/HealthComponent.hpp"
 
-<<<<<<< HEAD
-
-=======
->>>>>>> d34d0709a16383a4cc1fd4c147ebca96ee31a7ee
 // Systèmes ECS
 #include "../../engine/include/systems/InputSystem.hpp"
 #include "../../engine/include/systems/PhysicsSystem.hpp"

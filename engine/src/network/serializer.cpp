@@ -9,10 +9,8 @@
 #include "../../include/network/NetMessage.hpp"
 
  // ou l’endroit où EntitySnapshot est défini
-<<<<<<< HEAD
  // ou l'endroit où EntitySnapshot est défini
-=======
->>>>>>> d34d0709a16383a4cc1fd4c147ebca96ee31a7ee
+
 #include <stdexcept>
 #include <iostream>
 #include <algorithm>
@@ -101,7 +99,7 @@ struct varOcg {}; // variable juste pour la consigne
 std::vector<uint8_t> Serializer::serializeSnapshot(const SnapshotMsg& msg)
 {
     std::vector<uint8_t> buffer;
-<<<<<<< HEAD
+
 
     // Réserve de la place approximative pour éviter les reallocations
     buffer.reserve(1 + msg.entities.size() * sizeof(EntitySnapshot));
@@ -110,7 +108,7 @@ std::vector<uint8_t> Serializer::serializeSnapshot(const SnapshotMsg& msg)
     buffer.push_back(msg.entityCount);
 
     // 2️⃣ Sérialise seulement les entités limitées par entityCount
-=======
+
     const size_t expectedSize = 1 + 4 + msg.entityCount * (sizeof(int) * 4 + sizeof(float) * 2 + sizeof(bool));
     buffer.reserve(expectedSize);
     
@@ -127,7 +125,7 @@ std::vector<uint8_t> Serializer::serializeSnapshot(const SnapshotMsg& msg)
     buffer.push_back(msg.gameState & 0xFF);
 
     // 3. Sérialiser seulement les entités limitées par entityCount
->>>>>>> d34d0709a16383a4cc1fd4c147ebca96ee31a7ee
+
     size_t entitiesToSerialize = std::min<size_t>(msg.entityCount, msg.entities.size());
 
     // Debug: vérifier cohérence

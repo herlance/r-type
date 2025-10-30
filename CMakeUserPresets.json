@@ -4,6 +4,6 @@
         "conan": {}
     },
     "include": [
-        "build/CMakePresets.json"
+        "/home/sezananne/G-CPP-500-COT-5-1-rtype-4/build/CMakePresets.json"
     ]
 }

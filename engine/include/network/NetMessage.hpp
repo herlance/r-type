@@ -63,6 +63,10 @@ enum class MessageType : uint8_t {
     INPUT = 0x03,       ///< Message d'entrée utilisateur (input)
     SNAPSHOT = 0x04,    ///< Snapshot de l'état du jeu
     DISCONNECT = 0x05   ///< Message de déconnexion
+    PING = 0x06,
+    PONG = 0x07,
+    RECONNECT_REQUEST = 0x08,
+    RECONNECT_ACK = 0x09,
 };
 
 /**
@@ -72,6 +76,19 @@ enum class MessageType : uint8_t {
 struct MessageSpec {
     std::string name;   ///< Nom du message
     uint16_t size;      ///< Taille fixe du message en octets (si applicable)
+};
+
+struct ReconnectRequestMsg {
+    MessageType type = MessageType::RECONNECT_REQUEST;
+    uint32_t playerId;
+};
+
+struct ReconnectAckMsg {
+    MessageType type = MessageType::RECONNECT_ACK;
+    uint32_t playerId;
+    uint32_t roomId;
+    float posX;
+    float posY;
 };
 
 /**
