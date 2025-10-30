@@ -27,6 +27,7 @@
 #include <cstdarg>
 #include <cstdint>
 #include <functional>
+#include <atomic>
 
 /**
  * @brief Includes pour sockets cross-platform
@@ -71,6 +72,7 @@ private:
     socket_t sock;             ///< Socket UDP
     Protocol protocol;         ///< Protocole pour gérer les types de messages
     int port;                  ///< Port sur lequel le serveur écoute
+    std::atomic<bool> _running {false}; ///< Indique si la boucle réseau est active
 
     // Callbacks pour les événements clients
     std::function<void(const sockaddr_in&, socklen_t)> _onClientHello;       ///< Callback HELLO
@@ -100,11 +102,12 @@ public:
     void stop();
 
     /**
-     * @brief Envoie un message de bienvenue à un client spécifique
+     * @brief Envoie un message de bienvenue à un client spécifique avec son clientId assigné
      * @param client_addr Adresse du client
      * @param addr_len Taille de la structure sockaddr_in
+     * @param clientId ID unique assigné au client par le serveur
      */
-    void sendWelcome(sockaddr_in& client_addr, socklen_t addr_len);
+    void sendWelcome(sockaddr_in& client_addr, socklen_t addr_len, int clientId);
 
     /**
      * @brief Envoie un snapshot sérialisé à un client spécifique (UDP)

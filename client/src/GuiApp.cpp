@@ -20,11 +20,12 @@
 
 
 GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title,
-           const std::string& /*ipAddress*/, unsigned short gamePort, unsigned short /*hubPortValue*/)
+           const std::string& ipAddress, unsigned short gamePort, unsigned short hubPortValue)
     : window(width, height, title),
       running(true),
-      serverIp("0.0.0.0"),
-      serverPort(gamePort)
+    serverIp(sf::IpAddress::None),
+      serverPort(gamePort),
+      hubPort(hubPortValue)
 {
     if (auto status = socket.bind(sf::Socket::AnyPort); status != sf::Socket::Status::Done) {
         std::cerr << "Client UDP bind failed" << std::endl;
@@ -32,6 +33,24 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
     unsigned short localPort = socket.getLocalPort();
     std::cout << "Client UDP bound to local port: " << localPort << std::endl;
     socket.setBlocking(false);
+
+    if (ipAddress.empty()) {
+        serverIp = sf::IpAddress::LocalHost;
+    } else {
+        serverIp = sf::IpAddress(ipAddress);
+        if (serverIp == sf::IpAddress::None) {
+            std::cerr << "[GuiApp] Warning: invalid server IP '" << ipAddress
+                      << "', defaulting to localhost" << std::endl;
+            serverIp = sf::IpAddress::LocalHost;
+        }
+    }
+
+    std::cout << "[GuiApp] Target server @ " << serverIp.toString()
+              << ":" << serverPort;
+    if (hubPort != 0) {
+        std::cout << " (hub " << hubPort << ")";
+    }
+    std::cout << std::endl;
     sendHello();
     
     mapPos = {0.f, 0.f};
@@ -152,10 +171,19 @@ void GuiApp::run()
         }
         
         InputMsg msg{};
-        msg.playerId = 0;
+        msg.playerId = static_cast<uint8_t>(playerId >= 0 ? playerId : 0); // Utiliser le clientId reçu
         msg.shoot = shoot;
         msg.dx = dx;
         msg.dy = dy;
+
+        // Debug: log les inputs envoyés toutes les 60 frames
+        static int inputLogCounter = 0;
+        if ((++inputLogCounter % 60) == 0 && (dx != 0 || dy != 0 || shoot != 0)) {
+            std::cout << "[Client] Sending INPUT with playerId=" << static_cast<int>(msg.playerId)
+                      << " dx=" << static_cast<int>(dx)
+                      << " dy=" << static_cast<int>(dy)
+                      << " shoot=" << static_cast<int>(shoot) << std::endl;
+        }
 
         auto payload = Serializer::serializeInput(msg);
             if (socket.send(payload.data(), payload.size(), serverIp, serverPort) != sf::Socket::Status::Done) {
@@ -210,9 +238,22 @@ void GuiApp::run()
                     } else if (senderPort == serverPort) {
                         auto msgType = static_cast<MessageType>(messageType);
                         switch (msgType) {
-                            case MessageType::HELLO_ACK:
-                                std::cout << "Received game HELLO_ACK" << std::endl;
+                            case MessageType::HELLO_ACK: {
+                                // Recevoir le clientId du serveur (4 bytes après le type)
+                                if (packet.getDataSize() >= 5) {
+                                    const char* data = static_cast<const char*>(packet.getData());
+                                    int receivedClientId;
+                                    std::memcpy(&receivedClientId, data + 1, sizeof(receivedClientId));
+                                    playerId = receivedClientId;
+                                    std::cout << "========================================" << std::endl;
+                                    std::cout << "[CLIENT] Received HELLO_ACK from game server" << std::endl;
+                                    std::cout << "[CLIENT] My assigned clientId = " << playerId << std::endl;
+                                    std::cout << "========================================" << std::endl;
+                                } else {
+                                    std::cout << "Received game HELLO_ACK (legacy, no clientId)" << std::endl;
+                                }
                                 break;
+                            }
                             case MessageType::SNAPSHOT: {
                                 std::array<char, 4096> recvBuf;
                                 std::size_t received = 0;
@@ -261,6 +302,16 @@ void GuiApp::run()
         if (mapSprite) {
             window.Handle().draw(*mapSprite);
         }
+        
+        // Debug: log player count every 60 frames
+        static int debugFrameCounter = 0;
+        if ((++debugFrameCounter % 60) == 0 && !currentSnapshot.players.empty()) {
+            std::cout << "[Client] Drawing " << currentSnapshot.players.size() << " players:" << std::endl;
+            for (const auto& p : currentSnapshot.players) {
+                std::cout << "  Player ID " << p.id << " at (" << p.x << ", " << p.y << ")" << std::endl;
+            }
+        }
+        
         // Draw players avec sprite
         for (const auto& p : currentSnapshot.players) {
             sf::Sprite s(playerTexture);

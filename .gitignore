@@ -3,3 +3,7 @@ actions-runner/
 .vscode
 a
 b
+*.sh
+MULTI_CLIENT_SYNC.md
+log
+.gitignore

@@ -128,18 +128,27 @@ Server::~Server() {
  *
  * Ferme le socket si celui-ci est encore ouvert.
  */
-void Server::stop() {
+void Server::stop()
+{
+    const bool wasRunning = _running.exchange(false);
+
 #ifdef _WIN32
     if (sock != INVALID_SOCKET) {
+        shutdown(sock, SD_BOTH);
         close_socket(sock);
         sock = INVALID_SOCKET;
     }
 #else
     if (sock != -1) {
+        shutdown(sock, SHUT_RDWR);
         close_socket(sock);
         sock = -1;
     }
 #endif
+
+    if (!wasRunning) {
+        return;
+    }
 }
 
 /**
@@ -148,9 +157,14 @@ void Server::stop() {
  * Écoute en permanence les messages entrants des clients et réagit
  * selon le type de message reçu (HELLO, INPUT, DISCONNECT...).
  */
-void Server::run() {
-    bool running = true;
-    while (running) {
+void Server::run()
+{
+    if (_running.exchange(true)) {
+        std::cerr << "Server::run() called while already running" << std::endl;
+        return;
+    }
+
+    while (_running.load(std::memory_order_acquire)) {
         sockaddr_in client_addr{};
         socklen_t addr_len = sizeof(client_addr);
         char buffer[1024];
@@ -158,7 +172,15 @@ void Server::run() {
         int bytes_received = recvfrom(sock, buffer, sizeof(buffer), 0,
                                       (struct sockaddr*)&client_addr, &addr_len);
 
+<<<<<<< HEAD
         if (bytes_received < 0)
+=======
+        // Si le délai d’attente est dépassé, on recommence la boucle
+        if (bytes_received < 0) {
+            if (!_running.load(std::memory_order_acquire)) {
+                break;
+            }
+>>>>>>> fb106166614f59d26ae58e28a05c2992cb0a0a7c
             continue;
 
         if (bytes_received > 0) {
@@ -168,8 +190,16 @@ void Server::run() {
             switch(type) {
 
                 case MessageType::HELLO:
+<<<<<<< HEAD
                     sendWelcome(client_addr, addr_len);
                     if (_onClientHello)
+=======
+                    /**
+                     * Appelle le callback `_onClientHello` si défini.
+                     * Le callback doit appeler sendWelcome() lui-même avec le clientId assigné.
+                     */
+                    if (_onClientHello) {
+>>>>>>> fb106166614f59d26ae58e28a05c2992cb0a0a7c
                         _onClientHello(client_addr, addr_len);
                     break;
 
@@ -247,6 +277,8 @@ void Server::run() {
             }
         }
     }
+
+    _running.store(false, std::memory_order_release);
 }
 
 /**
@@ -257,21 +289,25 @@ void Server::run() {
  * @param client_addr Adresse du client.
  * @param addr_len Taille de la structure d’adresse.
  */
-void Server::sendWelcome(sockaddr_in& client_addr, socklen_t addr_len) {
-    char response[1];
+void Server::sendWelcome(sockaddr_in& client_addr, socklen_t addr_len, int clientId) {
+    // Message format: [HELLO_ACK (1 byte)][clientId (4 bytes)]
+    char response[5];
     response[0] = static_cast<char>(MessageType::HELLO_ACK);
+    // Copier clientId en little-endian
+    std::memcpy(&response[1], &clientId, sizeof(clientId));
+    
 #ifdef _WIN32
-    int result = sendto(sock, response, 1, 0, (struct sockaddr*)&client_addr, addr_len);
+    int result = sendto(sock, response, 5, 0, (struct sockaddr*)&client_addr, addr_len);
     if (result == SOCKET_ERROR) {
         std::cerr << "sendto failed: " << WSAGetLastError() << std::endl;
     }
 #else
-    ssize_t result = sendto(sock, response, 1, 0, (struct sockaddr*)&client_addr, addr_len);
+    ssize_t result = sendto(sock, response, 5, 0, (struct sockaddr*)&client_addr, addr_len);
     if (result < 0) {
         std::perror("sendto failed");
     }
 #endif
-    std::cout << "HELLO_ACK envoyé" << std::endl;
+    std::cout << "HELLO_ACK envoyé avec clientId=" << clientId << std::endl;
 }
 
 /**
