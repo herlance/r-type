@@ -118,8 +118,15 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
     // }
 }
 
-GuiApp::~GuiApp() {
-    // Destructor implementation
+GuiApp::~GuiApp()
+{
+    // Ensure run loop stops when the GUI is destroyed.
+    running = false;
+    // Audio currently disabled; keep the stop logic commented for now.
+    // try {
+    //     audio.stopAllMusic();
+    // } catch (...) {
+    // }
 }
 
 void GuiApp::run()
@@ -352,7 +359,7 @@ void GuiApp::run()
             sf::Sprite r(enemyTexture);
             r.setOrigin(sf::Vector2f{enemyTexture.getSize().x / 2.f, enemyTexture.getSize().y / 2.f});
             r.setScale(sf::Vector2f{0.5f, 0.5f});
-            r.setPosition(sf::Vector2f{e.x + mapPos.x, e.y + mapPos.y});
+            r.setPosition(sf::Vector2f{e.x, e.y});
             window.Handle().draw(r);
         }
         // Draw projectiles avec sprite
@@ -360,7 +367,7 @@ void GuiApp::run()
             sf::Sprite c(missileTexture);
             c.setOrigin(sf::Vector2f{missileTexture.getSize().x / 2.f, missileTexture.getSize().y / 2.f});
             c.setScale(sf::Vector2f{0.5f, 0.5f});
-            c.setPosition(sf::Vector2f{pr.x + mapPos.x, pr.y + mapPos.y});
+            c.setPosition(sf::Vector2f{pr.x, pr.y});
             window.Handle().draw(c);
         }
 
