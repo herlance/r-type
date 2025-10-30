@@ -27,7 +27,7 @@ Protocol::Protocol() {
     _messages[MessageType::DISCONNECT] = {"DISCONNECT", 1};
 
 
-    /* ✅ Heartbeat messages */
+    /* Heartbeat messages */
     // PING : Server → Client
     // type(1) + playerId(4) + timestamp(8)
     _messages[MessageType::PING] = {"PING", 1 + 4 + 8};
@@ -37,7 +37,7 @@ Protocol::Protocol() {
     _messages[MessageType::PONG] = {"PONG", 1 + 4 + 8};
 
 
-    /* ✅ Reconnexion auto */
+    /* Reconnexion auto */
     // RECONNECT_REQUEST : Client → Serveur
     // type(1) + playerId(4)
     _messages[MessageType::RECONNECT_REQUEST] = {"RECONNECT_REQUEST", 1 + 4};

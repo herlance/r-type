@@ -155,60 +155,95 @@ void Server::run() {
         socklen_t addr_len = sizeof(client_addr);
         char buffer[1024];
 
-        // Réception d’un message UDP
         int bytes_received = recvfrom(sock, buffer, sizeof(buffer), 0,
-                                        (struct sockaddr*)&client_addr, &addr_len);
+                                      (struct sockaddr*)&client_addr, &addr_len);
 
-        // Si le délai d’attente est dépassé, on recommence la boucle
-        if (bytes_received < 0) {
+        if (bytes_received < 0)
             continue;
-        }
 
         if (bytes_received > 0) {
-            // Récupération du type de message
+
             MessageType type = static_cast<MessageType>(buffer[0]);
 
             switch(type) {
+
                 case MessageType::HELLO:
-                    /**
-                     * Répond par un HELLO_ACK pour compléter le handshake,
-                     * puis appelle le callback `_onClientHello` si défini.
-                     */
                     sendWelcome(client_addr, addr_len);
-                    if (_onClientHello) {
+                    if (_onClientHello)
                         _onClientHello(client_addr, addr_len);
-                    }
                     break;
 
                 case MessageType::DISCONNECT:
-                    /**
-                     * Notification de déconnexion du client.
-                     */
                     std::cout << "Client déconnecté" << std::endl;
-                    if (_onClientDisconnect) {
+                    if (_onClientDisconnect)
                         _onClientDisconnect(client_addr, addr_len);
-                    }
                     break;
 
                 case MessageType::INPUT:
-                    /**
-                     * Message d’entrée du joueur (déplacements, tir, etc.).
-                     * On désérialise le message pour obtenir les données de commande.
-                     */
                     if (_onClientInput) {
                         try {
-                            std::cout << "INPUT reçu" << std::endl;
                             std::vector<uint8_t> payload(buffer, buffer + bytes_received);
                             InputMsg msg = Serializer::deserializeInput(payload);
                             _onClientInput(client_addr, addr_len, msg);
                         } catch (const std::exception& e) {
-                            std::cerr << "Erreur de désérialisation INPUT: " << e.what() << std::endl;
+                            std::cerr << "Erreur INPUT: " << e.what() << std::endl;
                         }
                     }
                     break;
 
+
+                /* Heartbeat : serveur → client */
+                case MessageType::PING: {
+                    HeartbeatPacket ping;
+                    memcpy(&ping, buffer, sizeof(HeartbeatPacket));
+
+                    HeartbeatPacket pong;
+                    pong.type = MessageType::PONG;
+                    pong.playerId = ping.playerId;  // déjà en network order
+                    pong.timestamp = ping.timestamp;
+
+                    sendto(sock, (char*)&pong, sizeof(pong), 0,
+                          (struct sockaddr*)&client_addr, addr_len);
+
+                    break;
+                }
+
+                /* Heartbeat : réponse du client */
+                case MessageType::PONG:
+                    // TODO: mettre à jour l’activité du joueur (latence, missedPongs = 0)
+                    std::cout << "PONG reçu" << std::endl;
+                    break;
+
+
+                /* Reconnexion Auto */
+                case MessageType::RECONNECT_REQUEST: {
+                    uint32_t pid;
+                    memcpy(&pid, buffer + 1, sizeof(uint32_t));
+                    pid = ntohl(pid);
+
+                    SavedPlayerState st;
+                    if (!reconnectManager.restorePlayer(pid, st)) {
+                        std::cerr << "Reconnexion ratée : joueur inconnu " << pid << std::endl;
+                        break;
+                    }
+
+                    ReconnectAckMsg ack;
+                    ack.type = MessageType::RECONNECT_ACK;
+                    ack.playerId = htonl(pid);
+                    ack.roomId = htonl(st.roomId);
+                    ack.posX = htonf(st.x);
+                    ack.posY = htonf(st.y);
+
+                    sendto(sock, (char*)&ack, sizeof(ack), 0,
+                          (struct sockaddr*)&client_addr, addr_len);
+
+                    std::cout << "Joueur " << pid << " reconnecté !" << std::endl;
+                    break;
+                }
+
+
                 default:
-                    std::cout << "Message inconnu reçu" << std::endl;
+                    std::cout << "Message inconnu reçu: " << (int)type << std::endl;
             }
         }
     }
