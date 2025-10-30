@@ -1013,6 +1013,30 @@ void GameState::sendSnapshotToClients() {
     netSnap.playerScores = snapshot.playerScores;
     netSnap.playerLives = snapshot.playerLives;
 
+    // Print snapshot info
+    printf("[SNAPSHOT] Sending snapshot with %d entities, gameState=%d\n", 
+           netSnap.entityCount, netSnap.gameState);
+    printf("[SNAPSHOT] Player scores: ");
+    for (size_t i = 0; i < netSnap.playerScores.size() && i < 4; i++) {
+        printf("P%zu=%d ", i, netSnap.playerScores[i]);
+    }
+    printf("\n[SNAPSHOT] Player lives: ");
+    for (size_t i = 0; i < netSnap.playerLives.size() && i < 4; i++) {
+        printf("P%zu=%d ", i, netSnap.playerLives[i]);
+    }
+    printf("\n");
+    
+    // Print first 5 entities for debugging
+    int entitiesToShow = std::min(5, (int)netSnap.entities.size());
+    for (int i = 0; i < entitiesToShow; i++) {
+        const auto& e = netSnap.entities[i];
+        printf("[SNAPSHOT] Entity %d: id=%d type=%d pos=(%.1f,%.1f) health=%d sprite=%d visible=%d\n",
+               i, e.id, e.type, e.x, e.y, e.health, e.spriteId, e.visible);
+    }
+    if (netSnap.entities.size() > 5) {
+        printf("[SNAPSHOT] ... and %zu more entities\n", netSnap.entities.size() - 5);
+    }
+
     for (const auto& c : _clients) {
         // Envoi unicast à chaque client enregistré
         _netServer->sendSnapshot(const_cast<sockaddr_in&>(c.addr), c.addrLen, netSnap);

@@ -83,7 +83,8 @@ static int runServer(int ac, char** av)
             return std::string(ip_str) + ":" + std::to_string(ntohs(a.sin_port));
         };
 
-    gameServer.setOnClientHello([&hub, &gameState, &endpointMap, &endpointKey, &gameServer](const sockaddr_in& addr, socklen_t addrLen) {
+    gameServer.setOnClientHello([&gameServer, &gameState, &endpointMap, &endpointKey](const sockaddr_in& addr, socklen_t addrLen) {
+            (void)addrLen;
             const auto key = endpointKey(addr);
             
             // Si ce endpoint (IP:port) est déjà enregistré, renvoyer juste le HELLO_ACK

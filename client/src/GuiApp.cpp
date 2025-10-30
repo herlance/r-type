@@ -116,18 +116,10 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
     // } else {
     //     audio.playMusic("bgm", true, 20.f);
     // }
-        InputMsg msg{};
-        // Audio disabled for now
-            std::cerr << "Erreur: impossible d'envoyer INPUT" << std::endl;
-        } else {
-            // Log one out of N sends to avoid spamming the console
-            if ((++inputSendCounter % 60) == 0) {
-                std::cout << "INPUT envoyé (sample) dx=" << static_cast<int>(dx)
-                          << " dy=" << static_cast<int>(dy)
-                          << " shoot=" << static_cast<int>(shoot)
-                          << " to " << serverIp << ":" << serverPort << std::endl;
-            }
-        }
+}
+
+GuiApp::~GuiApp() {
+    // Destructor implementation
 }
 
 void GuiApp::run()
