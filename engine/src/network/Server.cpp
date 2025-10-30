@@ -39,6 +39,9 @@
     #define close_socket close
 #endif
 
+    #include <cerrno>
+    #include <cstring>
+
 /**
  * @brief Constructeur du serveur.
  *
@@ -281,6 +284,15 @@ void Server::sendSnapshot(sockaddr_in& client_addr, socklen_t addr_len, const Sn
     }
 
     // 3. Envoi via UDP
+#if !defined(_WIN32)
+    // Debug: log destination before send
+    {
+        char ip_debug[INET_ADDRSTRLEN];
+        inet_ntop(AF_INET, &client_addr.sin_addr, ip_debug, INET_ADDRSTRLEN);
+        std::cout << "Sending SNAPSHOT to " << ip_debug << ":" << ntohs(client_addr.sin_port)
+                  << " (" << payload.size() << " bytes)" << std::endl;
+    }
+#endif
 #ifdef _WIN32
     int sent = sendto(sock, reinterpret_cast<const char*>(payload.data()), static_cast<int>(payload.size()), 0,
                       (struct sockaddr*)&client_addr, addr_len);
@@ -292,9 +304,12 @@ void Server::sendSnapshot(sockaddr_in& client_addr, socklen_t addr_len, const Sn
     // 4. Vérification
     if (sent < 0) {
 #ifdef _WIN32
-        std::cerr << "sendto snapshot failed: " << WSAGetLastError() << std::endl;
+        std::cerr << "sendto snapshot failed (winapi): " << WSAGetLastError() << std::endl;
 #else
-        std::perror("sendto snapshot failed");
+        char ip_err[INET_ADDRSTRLEN];
+        inet_ntop(AF_INET, &client_addr.sin_addr, ip_err, INET_ADDRSTRLEN);
+        std::cerr << "sendto snapshot failed to " << ip_err << ":" << ntohs(client_addr.sin_port)
+                  << " errno=" << errno << " (" << std::strerror(errno) << ")" << std::endl;
 #endif
     } else {
         std::cout << "SNAPSHOT envoyé (" << sent << " bytes, entities="
