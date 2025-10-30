@@ -103,31 +103,27 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
     // } else {
     //     audio.playMusic("bgm", true, 20.f);
     // }
-        InputMsg msg{};
-        msg.playerId = 0;
-        msg.shoot = shoot;
-        msg.dx = dx;
-        msg.dy = dy;
+}
 
-        auto payload = Serializer::serializeInput(msg);
-        auto sendStatus = socket.send(payload.data(), payload.size(), serverIp, serverPort);
-        static int inputSendCounter = 0;
-        if (sendStatus != sf::Socket::Status::Done) {
-            std::cerr << "Erreur: impossible d'envoyer INPUT" << std::endl;
-        } else {
-            // Log one out of N sends to avoid spamming the console
-            if ((++inputSendCounter % 60) == 0) {
-                std::cout << "INPUT envoyé (sample) dx=" << static_cast<int>(dx)
-                          << " dy=" << static_cast<int>(dy)
-                          << " shoot=" << static_cast<int>(shoot)
-                          << " to " << serverIp << ":" << serverPort << std::endl;
-            }
-        }
+GuiApp::~GuiApp()
+{
+    running = false;
+    // Audio disabled for now; nothing else to clean up.
 }
 
 void GuiApp::run()
 {
     sf::Clock clock;
+    auto statusToString = [](sf::Socket::Status status) {
+        switch (status) {
+            case sf::Socket::Done: return "Done";
+            case sf::Socket::NotReady: return "NotReady";
+            case sf::Socket::Partial: return "Partial";
+            case sf::Socket::Disconnected: return "Disconnected";
+            case sf::Socket::Error: return "Error";
+        }
+        return "Unknown";
+    };
     while (running && window.isOpen()) {
     float dt = clock.restart().asSeconds();
         window.pollEvents();
@@ -143,8 +139,18 @@ void GuiApp::run()
                 sf::Packet heartbeat;
                 heartbeat << static_cast<sf::Uint8>(0x05); // HubMessageType::Heartbeat
                 heartbeat << static_cast<sf::Int32>(playerId);
-                if (socket.send(heartbeat, serverIp, hubPort) == sf::Socket::Done) {
+                auto heartbeatStatus = socket.send(heartbeat, serverIp, hubPort);
+                static int heartbeatErrors = 0;
+                if (heartbeatStatus == sf::Socket::Done) {
                     std::cout << "Sent heartbeat for player " << playerId << std::endl;
+                    heartbeatErrors = 0;
+                } else {
+                    heartbeatErrors++;
+                    std::cerr << "[GuiApp] Heartbeat send failed status="
+                              << statusToString(heartbeatStatus)
+                              << " localPort=" << socket.getLocalPort()
+                              << " target=" << serverIp << ":" << hubPort
+                              << " consecutiveFailures=" << heartbeatErrors << std::endl;
                 }
                 lastHeartbeat = now;
             }
@@ -174,8 +180,21 @@ void GuiApp::run()
         msg.dy = dy;
 
         auto payload = Serializer::serializeInput(msg);
-            if (socket.send(payload.data(), payload.size(), serverIp, serverPort) != sf::Socket::Status::Done) {
-            std::cerr << "Erreur: impossible d'envoyer INPUT" << std::endl;
+        auto sendStatus = socket.send(payload.data(), payload.size(), serverIp, serverPort);
+        static int inputSendCounter = 0;
+        static int consecutiveInputErrors = 0;
+        if (sendStatus != sf::Socket::Status::Done) {
+            consecutiveInputErrors++;
+            std::cerr << "[GuiApp] INPUT send failed status=" << statusToString(sendStatus)
+                      << " localPort=" << socket.getLocalPort()
+                      << " target=" << serverIp << ":" << serverPort
+                      << " consecutiveFailures=" << consecutiveInputErrors << std::endl;
+        } else if ((++inputSendCounter % 60) == 0) {
+            consecutiveInputErrors = 0;
+            std::cout << "INPUT envoyé (sample) dx=" << static_cast<int>(dx)
+                      << " dy=" << static_cast<int>(dy)
+                      << " shoot=" << static_cast<int>(shoot)
+                      << " to " << serverIp << ":" << serverPort << std::endl;
         }
     }
         // Non-blocking receive for hub messages and snapshots
