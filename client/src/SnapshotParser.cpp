@@ -16,7 +16,7 @@ SnapshotParser::SnapshotParser(const uint8_t* data, size_t size)
 GameSnapshot SnapshotParser::parse()
 {
     GameSnapshot out{};
-    // Convert incoming raw buffer to engine SnapshotMsg then map to client GameSnapshot
+
     std::vector<uint8_t> buf(buffer, buffer + buffer_size);
     SnapshotMsg msg = Serializer::deserializeSnapshot(buf);
 
@@ -36,7 +36,6 @@ GameSnapshot SnapshotParser::parse()
                 p.health = static_cast<float>(e.health);
                 p.score = 0;
                 out.players.push_back(p);
-                //std::cout << " [Player] " << p.id << " at (" << p.x << ", " << p.y << ")" << std::endl;
             } break;
             case 1: { // enemy
                 EnemySnapshot en{};
