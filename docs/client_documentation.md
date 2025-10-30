@@ -1,582 +1,284 @@
-# Documentation Client R-Type
+R-Type Client - Technical Documentation 
 
-## Présentation
+   Overview 
 
-Le client R-Type est l'interface utilisateur du jeu R-Type, un shoot'em up spatial classique. Développé en C++ avec SFML, il gère l'affichage graphique, les entrées utilisateur, les animations et la communication réseau avec le serveur. Cette documentation détaille l'architecture, l'implémentation et l'utilisation du client.
+   The R-Type client is a graphical application built with SFML that communicates with a game server via UDP. It handles game display, user input, audio, and network synchronization. 
 
-## Structure du dossier client
+Architecture 
 
-```
-client/
-├── CMakeLists.txt        # Configuration de build pour le client
-├── README.md             # Documentation rapide du client
-├── include/              # Fichiers d'en-tête (.hpp)
-│   ├── AudioManager.hpp  # Gestion des sons et musiques
-│   ├── Error.hpp         # Gestion des erreurs et exceptions
-│   ├── GuiApp.hpp        # Application principale avec SFML
-│   ├── HUD.hpp           # Interface utilisateur en jeu (score, vie, etc.)
-│   ├── InputManager.hpp  # Gestion des entrées utilisateur
-│   ├── Network.hpp       # Communication réseau UDP
-│   ├── SnapshotParser.hpp# Analyse des données reçues
-│   ├── SnapshotStruct.hpp# Structures de données pour les snapshots
-│   ├── SpriteAnimation.hpp# Animation des sprites
-│   └── Window.hpp        # Gestion de la fenêtre SFML
-└── src/                  # Fichiers source (.cpp)
-    ├── AudioManager.cpp  # Implémentation de la gestion audio
-    ├── GuiApp.cpp        # Boucle principale du jeu
-    ├── HUD.cpp           # Affichage des informations en jeu
-    ├── InputManager.cpp  # Traitement des entrées
-    ├── Network.cpp       # Implémentation réseau
-    ├── SnapshotParser.cpp# Analyse des données reçues du serveur
-    ├── SpriteAnimation.cpp# Gestion des animations
-    ├── Window.cpp        # Gestion de la fenêtre
-    └── main.cpp          # Point d'entrée du programme
-```
+Main Components 
 
-## Fonctionnalités principales
+  1. GuiApp (Main Application) 
 
-### Rendu graphique
-- Moteur de rendu basé sur SFML Graphics
-- Support des spritesheets et animations
-- Gestion des calques de rendu (arrière-plan, entités, HUD)
-- Effets visuels (explosions, particules, etc.)
-- Optimisation du rendu avec view culling
+Entry point of the application that orchestrates all systems. 
 
-### Audio
-- Système audio complet avec SFML Audio
-- Gestion des effets sonores (tirs, explosions, power-ups)
-- Musiques de fond avec transitions
-- Mixage audio et contrôle du volume
+Responsibilities: 
 
-### Réseau
-- Communication UDP non bloquante avec le serveur
-- Protocole binaire optimisé pour les jeux temps réel
-- Gestion des pertes de paquets et latence
-- Synchronisation d'état via snapshots
-
-### Entrées
-- Capture et traitement des entrées clavier/souris
-- Configuration des contrôles
-- Gestion des événements SFML
-- Envoi des inputs au serveur
-
-### Snapshots
-- Réception et désérialisation des snapshots
-- Interpolation entre états pour fluidité visuelle
-- Structures de données optimisées pour le jeu
-- Gestion des entités (joueurs, ennemis, projectiles, power-ups)
-
-### Simulation locale
-- Mode de développement sans serveur
-- Génération de snapshots fictifs
-- Animation automatique des entités
-- Outils de débogage visuel
-
-## Compilation et exécution
-
-### Prérequis
-- CMake ≥ 3.22
-- Conan v2
-- Compilateur C++20 compatible (gcc 11+, clang 12+, MSVC 2022)
-- Dépendances : SFML, asio, spdlog (gérées par Conan)
-
-### Installation des dépendances
-```bash
-# Depuis la racine du projet
-conan install . --output-folder=build --build=missing -s compiler.cppstd=20
-```
-
-### Compilation
-```bash
-# Configuration
-cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=build/conan_toolchain.cmake -DCMAKE_BUILD_TYPE=Release
-
-# Compilation du client uniquement
-cmake --build build --target r-type_client --config Release -j
-```
-
-### Exécution
-```bash
-./build/bin/r-type_client 8080
-```
-le client se connectera au serveur sur le port spécifié (ici 8080).
-
-## Contrôles en jeu
-
-### Contrôles de base
-- **Flèches directionnelles** : Déplacement du vaisseau
-- **Espace** : Tir
-- **Échap** : Quitter le jeu
-
-### Contrôles de développement
-- **1** : Afficher/masquer les joueurs
-- **2** : Afficher/masquer les ennemis
-- **3** : Afficher/masquer les projectiles
-- **4** : Afficher/masquer les power-ups
-- **F1** : Afficher/masquer les informations de débogage
-- **F2** : Activer/désactiver la simulation locale
-- **F3** : Réinjecter un snapshot fictif
-
-## Architecture technique
-
-### Flux d'exécution
-1. **Initialisation** (`main.cpp`)
-   - Parsing des arguments de ligne de commande
-   - Création de l'instance GuiApp
-   - Configuration de la connexion réseau
-
-2. **Boucle principale** (`GuiApp::run()`)
-   - Gestion des événements SFML
-   - Mise à jour de l'état du jeu
-   - Réception et traitement des snapshots
-   - Rendu des entités et de l'interface
-   - Gestion audio
-
-3. **Communication réseau** (`Network::update()`)
-   - Envoi des inputs du joueur au serveur
-   - Réception des snapshots du serveur
-   - Gestion des timeouts et reconnexions
-
-4. **Traitement des snapshots** (`SnapshotParser::parse()`)
-   - Désérialisation des données binaires
-   - Mise à jour des entités du jeu
-   - Déclenchement des événements associés
-
-### Composants principaux
-
-#### GuiApp
-La classe principale qui gère la boucle de jeu, le rendu et la logique client.
-```cpp
-class GuiApp {
-public:
-    GuiApp(const std::string& serverPort);
-    ~GuiApp();
+    Window, audio, and network initialization 
+    Main game loop 
+    Server snapshot reception and processing 
+    Entity rendering (players, enemies, projectiles) 
+    Game state management (running, game over, victory)
     
-    void run();
-    
-private:
-    void processEvents();
-    void update(float deltaTime);
-    void render();
-    void processSnapshot(const GameSnapshot& snapshot);
-    void injectFakeSnapshot();
-    void updateFakeSimulation(float deltaTime);
-    
-    // Membres...
-};
-```
+Key Attributes: 
 
-Responsabilités :
-- Initialisation de la fenêtre SFML et des ressources
-- Gestion de la boucle principale (events, update, render)
-- Traitement des snapshots reçus du serveur
-- Coordination des différents systèmes (audio, input, réseau)
+.cpp 
+     Windowwindow; // SFML window 
+     AudioManager audio ; // Audio manager 
+     InputManager input ; // Input manager 
+    sf::UdpSocket socket; // UDP socket for communication 
+   GameSnapshot currentSnapshot; // Game state received from server 
+ 
+Main Methods: 
+    GuiApp(width, height, title, port) : Initializes the application and connects to the server 
+    run() : Main game loop (polling, update, render) 
+    updateScoreAndLivesDisplay() : Updates score/lives display 
+    renderVictoryScreen() : Displays victory screen 
+    sendHello() : Sends HELLO message to server 
 
-#### Network
-Gère la communication réseau avec le serveur.
-```cpp
-class Network {
-public:
-    Network(const std::string& serverPort);
-    ~Network();
-    
-    void update();
-    void sendInput(const PlayerInput& input);
-    bool hasNewSnapshot() const;
-    GameSnapshot getLatestSnapshot();
-    
-private:
-    void receiveSnapshots();
-    void handleTimeout();
-    
-    // Membres...
-};
-```
+   2. Network (Network Communication) 
 
-Responsabilités :
-- Établissement et maintien de la connexion UDP
-- Envoi des inputs du joueur
-- Réception des snapshots du serveur
-- Gestion des timeouts et reconnexions
+Manages initial connection with the server and HELLO message sending. 
 
-#### SnapshotParser
-Analyse les données binaires reçues du serveur.
-```cpp
-class SnapshotParser {
-public:
-    static GameSnapshot parse(const std::vector<uint8_t>& buffer);
-    static std::vector<uint8_t> serialize(const GameSnapshot& snapshot);
-    
-private:
-    static PlayerSnapshot parsePlayer(const uint8_t* data, size_t& offset);
-    static EnemySnapshot parseEnemy(const uint8_t* data, size_t& offset);
-    static ProjectileSnapshot parseProjectile(const uint8_t* data, size_t& offset);
-    static PowerUpSnapshot parsePowerUp(const uint8_t* data, size_t& offset);
-};
-```
+  Responsibilities: 
 
-Responsabilités :
-- Désérialisation des snapshots binaires
-- Conversion des données en structures utilisables
-- Vérification de l'intégrité des données
+    UDP connection establishment 
+    Initial HELLO message sending 
+    Server HELLO_ACK response verification 
 
-#### SpriteAnimation
-Gère l'animation des sprites dans le jeu.
-```cpp
-class SpriteAnimation {
-public:
-    SpriteAnimation(const std::string& texturePath, int frameWidth, int frameHeight);
-    
-    void update(float deltaTime);
-    void setAnimation(int row, int frameCount, float frameDuration);
-    void draw(sf::RenderWindow& window, float x, float y, float rotation = 0.0f);
-    
-private:
-    sf::Texture texture;
-    sf::Sprite sprite;
-    int currentFrame;
-    int frameCount;
-    int frameWidth;
-    int frameHeight;
-    int row;
-    float frameDuration;
-    float elapsedTime;
-};
-```
+  Methods: 
 
-Responsabilités :
-- Chargement et gestion des spritesheets
-- Animation des sprites selon leur état
-- Optimisation du rendu des animations
+    Network(ip, port) : Creates socket and configures server address 
+    sendCommand() : Sends HELLO message to server 
+    handler() : Waits for HELLO_ACK confirmation (2s timeout) 
 
-## Mode simulation
+  Protocol: 
 
-Le client intègre un mode de simulation locale pour faciliter le développement sans serveur :
+    Client → Server: HELLO (0x01) + HelloMsg 
+    Server → Client: HELLO_ACK (0x02) 
 
-```cpp
-// Dans GuiApp.cpp
-void GuiApp::injectFakeSnapshot() {
-    GameSnapshot snapshot;
-    
-    // Création d'un joueur fictif
-    PlayerSnapshot player;
-    player.id = 1;
-    player.x = 100.0f;
-    player.y = 300.0f;
-    player.rotation = 0.0f;
-    player.health = 100;
-    player.score = 0;
-    player.state = 0;
-    snapshot.players.push_back(player);
-    
-    // Création d'ennemis fictifs
-    for (int i = 0; i < 5; ++i) {
-        EnemySnapshot enemy;
-        enemy.id = 100 + i;
-        enemy.x = 600.0f + i * 100.0f;
-        enemy.y = 200.0f + (i % 3) * 100.0f;
-        enemy.rotation = 180.0f;
-        enemy.health = 50;
-        enemy.type = i % 3;
-        enemy.state = 0;
-        snapshot.enemies.push_back(enemy);
-    }
-    
-    // Création de projectiles fictifs
-    for (int i = 0; i < 3; ++i) {
-        ProjectileSnapshot projectile;
-        projectile.id = 200 + i;
-        projectile.x = 200.0f + i * 150.0f;
-        projectile.y = 300.0f;
-        projectile.rotation = 0.0f;
-        projectile.type = 0;
-        projectile.ownerId = 1;
-        snapshot.projectiles.push_back(projectile);
-    }
-    
-    // Création d'un power-up fictif
-    PowerUpSnapshot powerUp;
-    powerUp.id = 300;
-    powerUp.x = 400.0f;
-    powerUp.y = 400.0f;
-    powerUp.type = 0;
-    snapshot.powerUps.push_back(powerUp);
-    
-    // Traitement du snapshot
-    processSnapshot(snapshot);
-}
-```
+   3. Window (Window Management) 
 
-Pour activer la simulation automatique :
-```cpp
-// Dans GuiApp.cpp
-bool simulateSnapshots = true; // Active l'animation automatique des entités
+Encapsulates SFML window and handles system events. 
 
-void GuiApp::updateFakeSimulation(float deltaTime) {
-    if (!simulateSnapshots) return;
-    
-    // Animation des entités
-    for (auto& enemy : currentSnapshot.enemies) {
-        enemy.x -= 100.0f * deltaTime; // Déplacement vers la gauche
-    }
-    
-    for (auto& projectile : currentSnapshot.projectiles) {
-        projectile.x += 300.0f * deltaTime; // Déplacement vers la droite
-    }
-    
-    // Suppression des entités hors écran
-    // ...
-    
-    // Ajout aléatoire de nouveaux ennemis
-    // ...
-}
-```
+  Methods: 
 
-## Outils de développement
+    pollEvents() :  Processes events (close, ESC) 
+    clear() : Clears screen to black 
+    display() : Displays buffer 
+    Handle() : Direct access to sf::RenderWindow 
 
-### send_snapshot
-Un utilitaire pour tester le client sans serveur :
-```bash
-# Compilation
-g++ -std=c++17 tools/send_snapshot.cpp -o build/send_snapshot
+   4. InputManager (Input Management) 
 
-# Envoi d'un snapshot de test
-./build/send_snapshot 127.0.0.1 8080
-```
+Captures keyboard inputs and converts them into game actions. 
 
-Code source simplifié :
-```cpp
-// tools/send_snapshot.cpp
-#include <iostream>
-#include <vector>
-#include <cstring>
-#include <sys/socket.h>
-#include <netinet/in.h>
-#include <arpa/inet.h>
-#include <unistd.h>
+Supported Actions: 
 
-int main(int argc, char* argv[]) {
-    if (argc != 3) {
-        std::cerr << "Usage: " << argv[0] << " <ip> <port>\n";
-        return 1;
-    }
-    
-    // Création du socket UDP
-    int sockfd = socket(AF_INET, SOCK_DGRAM, 0);
-    if (sockfd < 0) {
-        std::cerr << "Erreur création socket\n";
-        return 1;
-    }
-    
-    // Configuration de l'adresse de destination
-    struct sockaddr_in servaddr;
-    memset(&servaddr, 0, sizeof(servaddr));
-    servaddr.sin_family = AF_INET;
-    servaddr.sin_port = htons(std::stoi(argv[2]));
-    inet_pton(AF_INET, argv[1], &servaddr.sin_addr);
-    
-    // Création d'un snapshot de test
-    std::vector<uint8_t> buffer;
-    
-    // En-tête (tick, timestamp, scroll_position, wave)
-    uint32_t tick = 1234;
-    uint64_t timestamp = 123456789;
-    float scroll = 0.5f;
-    uint32_t wave = 3;
-    
-    // Ajout des données à la buffer
-    buffer.resize(sizeof(tick) + sizeof(timestamp) + sizeof(scroll) + sizeof(wave));
-    memcpy(buffer.data(), &tick, sizeof(tick));
-    memcpy(buffer.data() + sizeof(tick), &timestamp, sizeof(timestamp));
-    memcpy(buffer.data() + sizeof(tick) + sizeof(timestamp), &scroll, sizeof(scroll));
-    memcpy(buffer.data() + sizeof(tick) + sizeof(timestamp) + sizeof(scroll), &wave, sizeof(wave));
-    
-    // Envoi du snapshot
-    sendto(sockfd, buffer.data(), buffer.size(), 0, 
-           (struct sockaddr*)&servaddr, sizeof(servaddr));
-    
-    std::cout << "Snapshot envoyé à " << argv[1] << ":" << argv[2] << "\n";
-    
-    close(sockfd);
-    return 0;
-}
-```
+    LEFT (0x03) - Left arrow 
+    RIGHT (0x04) - Right arrow 
+    UP (0x06) - Up arrow 
+    DOWN (0x07) - Down arrow 
+    SHOOT (0x05) - Space bar 
 
-## Format des snapshots
+Method: 
 
-Les snapshots utilisent un format binaire structuré pour optimiser la taille des paquets réseau :
+    poll() : Returns a vector of InputType for the current frame 
 
-### En-tête
-- **tick** (uint32_t) : Numéro de séquence du snapshot
-- **timestamp** (uint64_t) : Horodatage du snapshot
-- **scroll_position** (float) : Position de défilement du niveau
-- **current_wave** (uint32_t) : Vague d'ennemis actuelle
+   5. AudioManager (Audio Management) 
 
-### Corps
-Chaque section commence par un compteur (uint32_t) suivi des structures POD :
+    Manages sound effects and background music. 
 
-#### PlayerSnapshot
-```cpp
-struct PlayerSnapshot {
-    uint32_t id;        // Identifiant unique du joueur
-    float x;            // Position X
-    float y;            // Position Y
-    float rotation;     // Rotation en degrés
-    uint32_t health;    // Points de vie
-    uint32_t score;     // Score du joueur
-    uint32_t state;     // État (0=normal, 1=invincible, 2=mort)
-};
-```
+  Features: 
 
-#### EnemySnapshot
-```cpp
-struct EnemySnapshot {
-    uint32_t id;        // Identifiant unique de l'ennemi
-    float x;            // Position X
-    float y;            // Position Y
-    float rotation;     // Rotation en degrés
-    uint32_t health;    // Points de vie
-    uint32_t type;      // Type d'ennemi (0=normal, 1=boss, etc.)
-    uint32_t state;     // État (0=normal, 1=attaque, 2=mort)
-};
-```
+    Sound buffer and music loading 
+    Sound playback (with volume) 
+    Music playback (loop, volume) 
+    Master volume and mute 
+    Automatic cleanup of finished sounds 
 
-#### ProjectileSnapshot
-```cpp
-struct ProjectileSnapshot {
-    uint32_t id;        // Identifiant unique du projectile
-    float x;            // Position X
-    float y;            // Position Y
-    float rotation;     // Rotation en degrés
-    uint32_t type;      // Type de projectile (0=normal, 1=laser, etc.)
-    uint32_t ownerId;   // ID du propriétaire (joueur ou ennemi)
-};
-```
+   Main Methods: 
 
-#### PowerUpSnapshot
-```cpp
-struct PowerUpSnapshot {
-    uint32_t id;        // Identifiant unique du power-up
-    float x;            // Position X
-    float y;            // Position Y
-    uint32_t type;      // Type de power-up (0=vie, 1=bouclier, etc.)
-};
-```
+    loadSoundBuffer(id, filepath) : Loads a sound effect 
+    loadMusic(id, filepath) : Loads music 
+    playSound(id, volume) : Plays a sound 
+    playMusic(id, loop, volume) : Plays music 
+    update() : Cleans up finished sounds 
 
-### Exemple de désérialisation
-```cpp
-GameSnapshot SnapshotParser::parse(const std::vector<uint8_t>& buffer) {
-    GameSnapshot snapshot;
-    size_t offset = 0;
-    
-    // Lecture de l'en-tête
-    memcpy(&snapshot.tick, buffer.data() + offset, sizeof(uint32_t));
-    offset += sizeof(uint32_t);
-    
-    memcpy(&snapshot.timestamp, buffer.data() + offset, sizeof(uint64_t));
-    offset += sizeof(uint64_t);
-    
-    memcpy(&snapshot.scrollPosition, buffer.data() + offset, sizeof(float));
-    offset += sizeof(float);
-    
-    memcpy(&snapshot.currentWave, buffer.data() + offset, sizeof(uint32_t));
-    offset += sizeof(uint32_t);
-    
-    // Lecture des joueurs
-    uint32_t playerCount;
-    memcpy(&playerCount, buffer.data() + offset, sizeof(uint32_t));
-    offset += sizeof(uint32_t);
-    
-    for (uint32_t i = 0; i < playerCount; ++i) {
-        snapshot.players.push_back(parsePlayer(buffer.data(), offset));
-    }
-    
-    // Lecture des ennemis, projectiles et power-ups...
-    // ...
-    
-    return snapshot;
-}
-```
+   6. SnapshotParser (Server Data Parsing) 
 
-## Dépannage
+    Deserializes network snapshots into game structures. 
 
-### Problèmes courants
+GameSnapshot Structure: 
 
-#### Erreurs de compilation
-- **SFML/*.hpp file not found** :
-  - Vérifier que Conan a bien installé les dépendances
-  - Exécuter `conan install . --output-folder=build --build=missing` depuis la racine
-  - Reconfigurer CMake avec le bon build_type
+.cpp 
+    struct GameSnapshot {  
+    uint32_t tick;  
+    uint64_t timestamp;  
+    float scroll_position; 
+    float scroll_position;  
+    uint32_t current_wave; 
+    int gameState; // 0=running, 1=game over, 2=victory  
+    std::vector players;  
+    std::vector enemies; 
+    std::vector projectiles; 
+    std::vector powerups;  
+    std::unordered_map<int, int> playerScores;  
+    std::unordered_map<int, int> playerLives ; 
+    };
 
-- **CMake cherchant xorg / libudev sur macOS** :
-  - Le CMakeLists principal est conditionnel et ne cherche ces paquets que sur Linux
-  - Vérifier que CMake a bien été relancé après modification
+Method: 
 
-#### Erreurs d'exécution
-- **Impossible de se connecter au serveur** :
-  - Vérifier que le serveur est en cours d'exécution
-  - Vérifier que le port spécifié est correct et disponible
-  - Vérifier les règles de pare-feu
+    parse() - Converts raw data into GameSnapshot
 
-- **Textures ou sons manquants** :
-  - Vérifier que les assets sont présents dans le répertoire correct
-  - Vérifier les chemins d'accès dans le code
+   7. MapManager (Map Scrolling) 
 
-- **Performances faibles** :
-  - Activer les optimisations de compilation (Release)
-  - Réduire la résolution ou les effets visuels
-  - Vérifier la présence de fuites mémoire
+    Manages automatic scrolling of the background map. 
 
-### Solutions avancées
+Function: 
 
-#### Débogage réseau
-Pour déboguer les problèmes réseau, utilisez l'outil Wireshark pour capturer et analyser les paquets UDP :
-```bash
-# Capture des paquets sur le port 8080
-sudo tcpdump -i any -n udp port 8080 -X
-```
+.cpp 
+     void manageViewMap(sf::Sprite &sprite_bg, sf::Vector2f &map_pos, float speed, float dt, float minX = -14000.1f); 
 
-#### Profilage des performances
-Pour identifier les goulots d'étranglement :
-```bash
-# Compilation avec symboles de débogage
-cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=build/conan_toolchain.cmake -DCMAKE_BUILD_TYPE=RelWithDebInfo
+    Moves the map to the left at constant speed 
+    Limits scrolling to minX 
 
-# Profilage avec perf (Linux)
-perf record -g ./build/bin/r-type_client 8080
-perf report
-```
+Communication Flow 
 
-## Contribuer au développement
+  1. Initial Connection 
 
-### Modifier la simulation
-- Pour changer le snapshot initial, éditer `injectFakeSnapshot()` dans `client/src/GuiApp.cpp`
-- Pour animer davantage (ex: ennemis qui tirent), modifier `updateFakeSimulation(dt)`
+    . Client creates UDP socket (random port) 
+    . Client sends HELLO (0x01) to server 
+    . Network::handler() waits for HELLO_ACK (timeout 2s) 
+    . If HELLO_ACK received → connection established 
 
-### Ajouter de nouveaux types d'entités
-1. Définir la structure dans `SnapshotStruct.hpp`
-2. Mettre à jour le parser dans `SnapshotParser.cpp`
-3. Ajouter le rendu dans `GuiApp.cpp`
-4. Créer les sprites et animations nécessaires
+  2. Game Loop 
 
-### Bonnes pratiques
-- Suivre le style de code existant
-- Documenter les nouvelles fonctionnalités
-- Écrire des tests unitaires
-- Optimiser les performances critiques
+For each frame: 
+    . Event polling (Window) 
+    . Input capture (InputManager) 
+    . Input serialization (dx, dy, shoot) 
+    . Send INPUT to server (non-blocking) 
+    . Receive SNAPSHOT from server (non-blocking) 
+    . Snapshot parsing 
+    . Display update 
+    . Entity rendering 
+    . Game state check 
+     . Sleep 8ms (~120 FPS max) 
 
-## Ressources additionnelles
+  3. Message Format 
 
-### Documentation SFML
-- [Site officiel SFML](https://www.sfml-dev.org/documentation/2.5.1/)
-- [Tutoriels SFML](https://www.sfml-dev.org/tutorials/2.5/)
+INPUT (Client → Server): 
 
-### Outils recommandés
-- Visual Studio Code avec extensions C++
-- CMake Tools
-- Valgrind (Linux) pour la détection de fuites mémoire
-- GDB/LLDB pour le débogage
+.cpp 
+    struct InputMsg { 
+        uint32_t playerId; 
+        uint8_t shoot;  // 0 or 2 
+        int8_t dx;      // -1, 0, 1 
+        int8_t dy;      // -1, 0, 1 
+    }; 
 
-### Références
-- Protocole réseau pour jeux temps réel (https://gafferongames.com/post/udp_vs_tcp/)
-- Techniques d'interpolation pour jeux en ligne (https://www.gabrielgambetta.com/client-server-game-architecture.html)
+SNAPSHOT (Server → Client): 
+
+.cpp 
+   MessageType::SNAPSHOT (0x04) + SnapshotMsg 
+
+Rendering 
+
+Render Pipeline 
+
+    . Clear (black) 
+    . Draw map sprite (with offset mapPos) 
+    . Draw players (absolute position, no offset) 
+    . Draw enemies (position + mapPos offset) 
+    . Draw projectiles (position + mapPos offset) 
+    . Draw UI (score, lives) 
+    . Draw victory screen (if gameState == 2) 
+    . Display 
+
+Game States 
+
+gameState 
+
+    0 (Running): Game in progress 
+    1 (Game Over): Defeat → close window 
+    2 (Victory): Victory → display victory screen then close 
+   Victory Screen 
+
+Displays: 
+
+    Title "LEVEL COMPLETE!" (with pulsing animation) 
+    Subtitle "Congratulations!" 
+    Text "Preparing for the next level..." (after 2s, flashing) 
+    Semi-transparent black overlay (alpha 150) 
+
+Configuration and Resources 
+
+Required Files 
+
+    resources/ 
+    ├── map.png           # Background map 
+    ├── player.png        # Player sprite 
+    ├── enemy.png         # Enemy sprite 
+    ├── missile.png       # Projectile sprite 
+    ├── font.ttf          # Font 
+    └── sounds/ 
+        └── sound.ogg     # Background music 
+
+Error Handling 
+
+Fatal Errors (exit 84) 
+
+    Invalid arguments (usage: ./client <ip> <port>) 
+    Invalid port 
+    Network::handler() fails (no HELLO_ACK) 
+    Uncaught exception 
+
+Non-Fatal Errors (stderr logs) 
+
+    Texture/sound loading failure → continue without the resource 
+    Snapshot parsing error → ignore and continue 
+    Input sending failure → log error and continue 
+    Socket receive timeout → normal, continue 
+
+Important Notes 
+
+Synchronization 
+
+    The client is "dumb" : it displays what the server sends 
+    No client-side prediction 
+    Positions are authoritative (server)
+
+Cross-platform 
+
+    Windows and Linux support 
+    Winsock2 management for Windows
+
+Compilation 
+
+Requirements: 
+
+    SFML 2.5+ 
+    C++17 Compiler 
+    System libraries (winsock2 on Windows) 
+
+Execution 
+
+    ./r-type_client <server_ip> <server_port> 
+
+Controls 
+
+    Arrow keys : Movement 
+    Space : Shoot 
+    ESC : Exit 
+    Dependencies 
+
+External 
+
+    SFML (Graphics, Window, System, Network, Audio) 
+    System socket libraries 
+
+Internal (engine) 
+
+    serialisation.hpp - Message serialization/deserialization 
+    ECS Components (VelocityComponent, MovementSystem) - Imported but currently unused 
+ 
