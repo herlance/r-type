@@ -115,6 +115,23 @@ void GameState::setupEngineSystems()
             // Augmenter le score du joueur de 10 points
             this->addScoreToActivePlayer(10);
         });
+        // When a player collides with an enemy, reduce that specific player's lives by 1
+        collisionSystem->setPlayerHitCallback([this](Entity playerEntity) {
+            // Find the clientId that maps to this ECS entity
+            int foundClientId = -1;
+            for (const auto& pair : _playerEntities) {
+                if (pair.second == playerEntity) {
+                    foundClientId = pair.first;
+                    break;
+                }
+            }
+            if (foundClientId != -1) {
+                std::cout << "[GameState] Player entity hit -> decreasing life for client " << foundClientId << std::endl;
+                this->decreaseLife(foundClientId);
+            } else {
+                std::cout << "[GameState] Player entity hit but clientId not found for entity " << static_cast<int>(playerEntity) << std::endl;
+            }
+        });
         _engine->addSystem(collisionSystem);
         
         // Configurer le HealthSystem avec callback pour la mort du joueur
@@ -416,7 +433,7 @@ void GameState::update(float deltaTime) {
     gameTime += deltaTime;
 
         // Check for victory condition (survive for 30 seconds)
-    if (gameTime >= 30.0f && gameState == 0) {
+    if (gameTime >= 120.0f && gameState == 0) {
         std::cout << "[GameState] VICTORY! Players survived 30 seconds!" << std::endl;
         gameState = 2;              // Set game state to victory
     }
@@ -1017,12 +1034,17 @@ void GameState::sendSnapshotToClients() {
     printf("[SNAPSHOT] Sending snapshot with %d entities, gameState=%d\n", 
            netSnap.entityCount, netSnap.gameState);
     printf("[SNAPSHOT] Player scores: ");
-    for (size_t i = 0; i < netSnap.playerScores.size() && i < 4; i++) {
-        printf("P%zu=%d ", i, netSnap.playerScores[i]);
+    // Iterate map entries to avoid creating entries via operator[] (which would mutate the map)
+    int shown = 0;
+    for (const auto& kv : netSnap.playerScores) {
+        printf("P%d=%d ", kv.first, kv.second);
+        if (++shown >= 4) break;
     }
     printf("\n[SNAPSHOT] Player lives: ");
-    for (size_t i = 0; i < netSnap.playerLives.size() && i < 4; i++) {
-        printf("P%zu=%d ", i, netSnap.playerLives[i]);
+    shown = 0;
+    for (const auto& kv : netSnap.playerLives) {
+        printf("P%d=%d ", kv.first, kv.second);
+        if (++shown >= 4) break;
     }
     printf("\n");
     
