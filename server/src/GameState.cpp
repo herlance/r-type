@@ -150,16 +150,25 @@ void GameState::syncPlayersFromECS()
 {
     if (!_engine) return;
     auto& reg = _engine->getRegistry();
-    for (auto& [playerId, e] : _playerEntities) {
+    // _playerEntities is indexed by clientId
+    for (auto& pair : _playerEntities) {
+        int clientId = pair.first;
+        Entity e = pair.second;
         auto pos = reg.getComponent<PositionComponent>(e);
         if (!pos) continue;
-        if (auto it = std::find_if(players.begin(), players.end(), [playerId](const Player& p) { return p.id == playerId; }); it != players.end()) {
+        // Find player by clientId, not by player.id
+        auto it = std::find_if(players.begin(), players.end(), 
+            [clientId](const Player& p) { return p.clientId == clientId; });
+        if (it != players.end()) {
             it->x = pos->getX();
             it->y = pos->getY();
             it->active = true;
         }
     }
-    printf("Sync Player position x = %f, y = %f\n", players[0].x, players[0].y);
+    if (!players.empty()) {
+        printf("Sync Player[0] (clientId=%d) position x = %f, y = %f\n", 
+               players[0].clientId, players[0].x, players[0].y);
+    }
 }
 
 
@@ -175,11 +184,14 @@ void GameState::syncEnemiesFromECS()
 {
     if (!_engine) return;
     auto& reg = _engine->getRegistry();
-    for (auto& [enemyId, e] : _enemyEntities) {
+    for (auto& pair : _enemyEntities) {
+        int enemyId = pair.first;
+        Entity e = pair.second;
         auto pos = reg.getComponent<PositionComponent>(e);
         auto hp = reg.getComponent<HealthComponent>(e);
         if (!pos) continue;
-        auto it = std::find_if(enemies.begin(), enemies.end(), [enemyId](const Enemy& en) { return en.id == enemyId; });
+        auto it = std::find_if(enemies.begin(), enemies.end(), 
+            [enemyId](const Enemy& en) { return en.id == enemyId; });
         if (it != enemies.end()) {
             it->x = pos->getX();
             it->y = pos->getY();
@@ -210,10 +222,13 @@ void GameState::syncProjectilesFromECS()
 {
     if (!_engine) return;
     auto& reg = _engine->getRegistry();
-    for (auto& [bulletId, e] : _projectileEntities) {
+    for (auto& pair : _projectileEntities) {
+        int bulletId = pair.first;
+        Entity e = pair.second;
         auto pos = reg.getComponent<PositionComponent>(e);
         if (!pos) continue;
-        auto it = std::find_if(bullets.begin(), bullets.end(), [bulletId](const Bullet& b) { return b.id == bulletId; });
+        auto it = std::find_if(bullets.begin(), bullets.end(), 
+            [bulletId](const Bullet& b) { return b.id == bulletId; });
         if (it != bullets.end()) {
             it->x = pos->getX();
             it->y = pos->getY();
@@ -672,8 +687,9 @@ void GameState::processInput(int clientId, InputType input) {
     if (player->y < 0) player->y = 0;                           // Top boundary
     if (player->y > SCREEN_HEIGHT - 32) player->y = SCREEN_HEIGHT - 32; // Bottom boundary
 
+    // Synchronize legacy player position back to ECS entity (indexed by clientId)
     if (_engine) {
-        auto entityIt = _playerEntities.find(player->id);
+        auto entityIt = _playerEntities.find(clientId);
         if (entityIt != _playerEntities.end()) {
             auto& reg = _engine->getRegistry();
             if (auto pos = reg.getComponent<PositionComponent>(entityIt->second)) {

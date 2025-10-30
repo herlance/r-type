@@ -188,10 +188,9 @@ void Server::run()
             switch(type) {
                 case MessageType::HELLO:
                     /**
-                     * Répond par un HELLO_ACK pour compléter le handshake,
-                     * puis appelle le callback `_onClientHello` si défini.
+                     * Appelle le callback `_onClientHello` si défini.
+                     * Le callback doit appeler sendWelcome() lui-même avec le clientId assigné.
                      */
-                    sendWelcome(client_addr, addr_len);
                     if (_onClientHello) {
                         _onClientHello(client_addr, addr_len);
                     }
@@ -241,21 +240,25 @@ void Server::run()
  * @param client_addr Adresse du client.
  * @param addr_len Taille de la structure d’adresse.
  */
-void Server::sendWelcome(sockaddr_in& client_addr, socklen_t addr_len) {
-    char response[1];
+void Server::sendWelcome(sockaddr_in& client_addr, socklen_t addr_len, int clientId) {
+    // Message format: [HELLO_ACK (1 byte)][clientId (4 bytes)]
+    char response[5];
     response[0] = static_cast<char>(MessageType::HELLO_ACK);
+    // Copier clientId en little-endian
+    std::memcpy(&response[1], &clientId, sizeof(clientId));
+    
 #ifdef _WIN32
-    int result = sendto(sock, response, 1, 0, (struct sockaddr*)&client_addr, addr_len);
+    int result = sendto(sock, response, 5, 0, (struct sockaddr*)&client_addr, addr_len);
     if (result == SOCKET_ERROR) {
         std::cerr << "sendto failed: " << WSAGetLastError() << std::endl;
     }
 #else
-    ssize_t result = sendto(sock, response, 1, 0, (struct sockaddr*)&client_addr, addr_len);
+    ssize_t result = sendto(sock, response, 5, 0, (struct sockaddr*)&client_addr, addr_len);
     if (result < 0) {
         std::perror("sendto failed");
     }
 #endif
-    std::cout << "HELLO_ACK envoyé" << std::endl;
+    std::cout << "HELLO_ACK envoyé avec clientId=" << clientId << std::endl;
 }
 
 /**
