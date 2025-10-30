@@ -83,37 +83,24 @@ static int runServer(int ac, char** av)
             return std::string(ip_str) + ":" + std::to_string(ntohs(a.sin_port));
         };
 
-    gameServer.setOnClientHello([&hub, &gameState, &endpointMap, &endpointKey](const sockaddr_in& addr, socklen_t addrLen) {
-            (void)addrLen;
+    gameServer.setOnClientHello([&hub, &gameState, &endpointMap, &endpointKey, &gameServer](const sockaddr_in& addr, socklen_t addrLen) {
             const auto key = endpointKey(addr);
+            
+            // Si ce endpoint (IP:port) est déjà enregistré, renvoyer juste le HELLO_ACK
             if (endpointMap.find(key) != endpointMap.end()) {
                 char ip_str[INET_ADDRSTRLEN];
                 inet_ntop(AF_INET, &addr.sin_addr, ip_str, INET_ADDRSTRLEN);
-                std::cout << "[Server] HELLO ignored for already-registered client "
+                std::cout << "[Server] HELLO re-received from already-registered client "
                           << ip_str << ":" << ntohs(addr.sin_port) << std::endl;
                 gameState.touchClient(addr);
                 gameState.registerClient(addr, addrLen);
+                // Renvoyer le clientId existant
+                int existingClientId = endpointMap[key].clientId;
+                gameServer.sendWelcome(const_cast<sockaddr_in&>(addr), addrLen, existingClientId);
                 return;
             }
 
-            auto existingIt = std::find_if(endpointMap.begin(), endpointMap.end(), [&](const auto& entry) {
-                return entry.second.addr.sin_addr.s_addr == addr.sin_addr.s_addr;
-            });
-            if (existingIt != endpointMap.end()) {
-                char ip_str[INET_ADDRSTRLEN];
-                inet_ntop(AF_INET, &addr.sin_addr, ip_str, INET_ADDRSTRLEN);
-                std::cout << "[Server] HELLO port update for client " << existingIt->second.clientId
-                          << " (" << ip_str << ":" << ntohs(existingIt->second.addr.sin_port)
-                          << " -> " << ntohs(addr.sin_port) << ")" << std::endl;
-                ClientInfo info = existingIt->second;
-                endpointMap.erase(existingIt);
-                info.addr = addr;
-                endpointMap[key] = info;
-                gameState.registerClient(addr, addrLen);
-                gameState.touchClient(addr);
-                return;
-            }
-
+            // Nouveau client : même si l'IP existe déjà, un port différent = nouveau joueur
             char ip_str[INET_ADDRSTRLEN];
             inet_ntop(AF_INET, &addr.sin_addr, ip_str, INET_ADDRSTRLEN);
             std::cout << "[Server] New client from " << ip_str << ":" << ntohs(addr.sin_port) << std::endl;
@@ -128,6 +115,10 @@ static int runServer(int ac, char** av)
             // Mémoriser le mapping pour la déconnexion
             ClientInfo info{assignedClientId, std::to_string(assignedClientId), addr};
             endpointMap[key] = info;
+            
+            // Envoyer HELLO_ACK avec le clientId assigné
+            std::cout << "[Server] Assigned clientId=" << assignedClientId << " to " << ip_str << ":" << ntohs(addr.sin_port) << std::endl;
+            gameServer.sendWelcome(const_cast<sockaddr_in&>(addr), addrLen, assignedClientId);
         });
 
         auto cleanupEndpoint = [&](const sockaddr_in& addr) {
@@ -161,6 +152,12 @@ static int runServer(int ac, char** av)
             auto key = endpointKey(addr);
             if (auto it = endpointMap.find(key); it != endpointMap.end()) {
                 int clientId = it->second.clientId;
+                
+                // Debug: vérifier que le msg.playerId correspond au clientId
+                if (msg.playerId != clientId) {
+                    std::cout << "[Server] WARNING: INPUT from clientId=" << clientId
+                              << " but msg.playerId=" << static_cast<int>(msg.playerId) << std::endl;
+                }
 
                 if (msg.dx < 0)
                     gameState.processInput(clientId, InputType::LEFT);
