@@ -12,6 +12,7 @@
 #include <string>
 #include <array>
 #include <cmath>
+#include <algorithm>
 #include "../include/MapManager.hpp"
 #include "../include/InputManager.hpp"
 #include "../include/SnapshotParser.hpp"
@@ -69,15 +70,10 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
         debugText->setFillColor(sf::Color::White);
         debugText->setPosition(sf::Vector2f{8.f, 8.f});
         
-        // Create score text
-        scoreText = sf::Text("Score: 0", debugFont, 20U);
-        scoreText->setFillColor(sf::Color::Yellow);
-        scoreText->setPosition(sf::Vector2f{10.f, 40.f});
-        
-        // Create lives text
-        livesText = sf::Text("Lives: 3", debugFont, 20U);
-        livesText->setFillColor(sf::Color::Red);
-        livesText->setPosition(sf::Vector2f{10.f, 70.f});
+        // Create stats title
+        statsTitle = sf::Text("Players", debugFont, 20U);
+        statsTitle->setFillColor(sf::Color::White);
+        statsTitle->setPosition(sf::Vector2f{10.f, 40.f});
         
         showingVictoryScreen = false;
         victoryAnimationTime = 0.0f;
@@ -371,12 +367,12 @@ void GuiApp::run()
             window.Handle().draw(c);
         }
 
-        // Afficher le score et les vies
-        if (scoreText) {
-            window.Handle().draw(*scoreText);
-        }
-        if (livesText) {
-            window.Handle().draw(*livesText);
+        // Afficher les scores et vies de tous les joueurs
+        if (statsTitle) {
+            window.Handle().draw(*statsTitle);
+            for (const auto& text : playerStatTexts) {
+                window.Handle().draw(text);
+            }
         }
 
         window.display();
@@ -386,56 +382,70 @@ void GuiApp::run()
 }
 
 void GuiApp::updateScoreAndLivesDisplay() {
-    // Mettre à jour l'affichage du score et des vies avec les données du snapshot
-    if (scoreText && !currentSnapshot.playerScores.empty()) {
-        // Prefer the local player's score if available
-        if (playerId >= 0) {
-            auto it = currentSnapshot.playerScores.find(playerId);
-            if (it != currentSnapshot.playerScores.end()) {
-                scoreText->setString("Score: " + std::to_string(it->second));
-            } else {
-                // Fallback to first entry
-                auto scoreIt = currentSnapshot.playerScores.begin();
-                scoreText->setString("Score: " + std::to_string(scoreIt->second));
-            }
-        } else {
-            auto scoreIt = currentSnapshot.playerScores.begin();
-            scoreText->setString("Score: " + std::to_string(scoreIt->second));
+    if (!statsTitle) {
+        playerStatTexts.clear();
+        return;
+    }
+
+    std::vector<int> playerIds;
+    playerIds.reserve(currentSnapshot.playerScores.size() + currentSnapshot.playerLives.size());
+
+    for (const auto& [id, _] : currentSnapshot.playerScores) {
+        playerIds.push_back(id);
+    }
+    for (const auto& [id, _] : currentSnapshot.playerLives) {
+        if (std::find(playerIds.begin(), playerIds.end(), id) == playerIds.end()) {
+            playerIds.push_back(id);
         }
     }
 
-    if (livesText && !currentSnapshot.playerLives.empty()) {
-        // Prefer the local player's lives if available
-        if (playerId >= 0) {
-            auto it = currentSnapshot.playerLives.find(playerId);
-            if (it != currentSnapshot.playerLives.end()) {
-                livesText->setString("Lives: " + std::to_string(it->second));
-            } else {
-                auto livesIt = currentSnapshot.playerLives.begin();
-                livesText->setString("Lives: " + std::to_string(livesIt->second));
-            }
+    std::sort(playerIds.begin(), playerIds.end());
+
+    const std::size_t playerCount = playerIds.size();
+    statsTitle->setString("Players (" + std::to_string(playerCount) + ")");
+
+    playerStatTexts.clear();
+    playerStatTexts.reserve(playerCount);
+
+    const float baseX = statsTitle->getPosition().x;
+    const float baseY = statsTitle->getPosition().y + 24.f;
+
+    std::size_t index = 0;
+    for (int id : playerIds) {
+        const auto scoreIt = currentSnapshot.playerScores.find(id);
+        const auto livesIt = currentSnapshot.playerLives.find(id);
+
+        const std::string scoreStr = scoreIt != currentSnapshot.playerScores.end()
+            ? std::to_string(scoreIt->second)
+            : std::string("-");
+        const std::string livesStr = livesIt != currentSnapshot.playerLives.end()
+            ? std::to_string(livesIt->second)
+            : std::string("-");
+
+        sf::Text line;
+        line.setFont(debugFont);
+        line.setCharacterSize(18U);
+        line.setPosition(sf::Vector2f{baseX, baseY + static_cast<float>(index) * 22.f});
+        line.setString("Player " + std::to_string(id) + " | Score: " + scoreStr + " | Lives: " + livesStr);
+
+        if (playerId >= 0 && id == playerId) {
+            line.setFillColor(sf::Color::Yellow);
         } else {
-            auto livesIt = currentSnapshot.playerLives.begin();
-            livesText->setString("Lives: " + std::to_string(livesIt->second));
+            line.setFillColor(sf::Color::White);
         }
+
+        playerStatTexts.push_back(line);
+        ++index;
     }
 
-    // Diagnostic: if player's id not found, print map contents once every second to help debugging
+    // Diagnostic: si le joueur local est absent des données, log toutes les secondes pour faciliter le debug
     static int debugCounter = 0;
-    if ((++debugCounter % 60) == 0) {
-        if (playerId >= 0) {
-            auto itS = currentSnapshot.playerScores.find(playerId);
-            auto itL = currentSnapshot.playerLives.find(playerId);
-            if (itS == currentSnapshot.playerScores.end() || itL == currentSnapshot.playerLives.end()) {
-                std::cout << "[GuiApp] Debug: playerId=" << playerId << " not found in snapshot maps. Scores map contains:" << std::endl;
-                for (const auto &kv : currentSnapshot.playerScores) {
-                    std::cout << "  clientId=" << kv.first << " score=" << kv.second << std::endl;
-                }
-                std::cout << "[GuiApp] Lives map contains:" << std::endl;
-                for (const auto &kv : currentSnapshot.playerLives) {
-                    std::cout << "  clientId=" << kv.first << " lives=" << kv.second << std::endl;
-                }
-            }
+    if ((++debugCounter % 60) == 0 && playerId >= 0) {
+        const bool hasScore = currentSnapshot.playerScores.count(playerId) != 0;
+        const bool hasLives = currentSnapshot.playerLives.count(playerId) != 0;
+        if (!hasScore || !hasLives) {
+            std::cout << "[GuiApp] Debug: playerId=" << playerId << " absent des données (score="
+                      << hasScore << ", lives=" << hasLives << ")" << std::endl;
         }
     }
 }
