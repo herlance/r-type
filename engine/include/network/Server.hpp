@@ -102,11 +102,12 @@ public:
     void stop();
 
     /**
-     * @brief Envoie un message de bienvenue à un client spécifique
+     * @brief Envoie un message de bienvenue à un client spécifique avec son clientId assigné
      * @param client_addr Adresse du client
      * @param addr_len Taille de la structure sockaddr_in
+     * @param clientId ID unique assigné au client par le serveur
      */
-    void sendWelcome(sockaddr_in& client_addr, socklen_t addr_len);
+    void sendWelcome(sockaddr_in& client_addr, socklen_t addr_len, int clientId);
 
     /**
      * @brief Envoie un snapshot sérialisé à un client spécifique (UDP)
