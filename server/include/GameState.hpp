@@ -73,6 +73,7 @@ enum class InputType {
 struct Player {
     int id;                                         ///< Unique player identifier (game-wide)
     int clientId;                                   ///< Network client identifier for communication
+    std::string name;                               ///< Display name chosen by the player
     float x, y;                                     ///< Player position coordinates on screen
     int lives;                                      ///< Number of lives remaining (game over at 0)
     int score;                                      ///< Current accumulated score points
@@ -151,6 +152,7 @@ struct GameSnapshot {
     std::vector<EntitySnapshot> entities;           ///< Serialized ECS/entity data for rendering
     std::unordered_map<int, int> playerScores;      ///< Score per client ID for UI updates
     std::unordered_map<int, int> playerLives;       ///< Lives per client ID to display HUD info
+    std::unordered_map<int, std::string> playerNames; ///< Display name per client ID
     int gameState;                                  ///< Global state (0=running,1=game over,2=victory)
     float gameTime;                                 ///< Accumulated simulation time in seconds
 };
@@ -217,9 +219,10 @@ public:
      * @brief Create and register a new player for a network client
      * 
      * @param clientId Identifier associated with the network client
+     * @param playerName Display name requested by the client (fallback applied if empty)
      * @return int Game-specific player ID
      */
-    int createPlayer(int clientId);
+    int createPlayer(int clientId, const std::string& playerName);
 
     /**
      * @brief Remove a player and associated entities from the game
@@ -468,6 +471,7 @@ private:
 
     std::unordered_map<int, int> _scores; ///< Score per player ID
     std::unordered_map<int, int> _lives;  ///< Lives per player ID
+    std::unordered_map<int, std::string> _playerNames; ///< Display name per player ID
 
     int nextPlayerId; ///< Next unique player identifier to assign
     int nextEnemyId;  ///< Next unique enemy identifier to assign

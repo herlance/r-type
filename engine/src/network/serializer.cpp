@@ -16,6 +16,7 @@
 #include <iostream>
 #include <cstdint>
 #include <cstring>
+#include <limits>
 
 
 // Sérialise un message HELLO (envoyé par le client au serveur au démarrage)
@@ -186,6 +187,24 @@ std::vector<uint8_t> Serializer::serializeSnapshot(const SnapshotMsg& msg)
                       reinterpret_cast<const uint8_t*>(&lives) + sizeof(lives));
     }
 
+    // 5. Sérialiser les noms des joueurs
+    uint8_t nameCount = static_cast<uint8_t>(msg.playerNames.size());
+    buffer.push_back(nameCount);
+    for (const auto& [clientId, name] : msg.playerNames) {
+        const std::string& safeName = name;
+        uint16_t nameLen = static_cast<uint16_t>(std::min<std::size_t>(safeName.size(), std::numeric_limits<uint16_t>::max()));
+
+        buffer.insert(buffer.end(),
+                      reinterpret_cast<const uint8_t*>(&clientId),
+                      reinterpret_cast<const uint8_t*>(&clientId) + sizeof(clientId));
+        buffer.insert(buffer.end(),
+                      reinterpret_cast<const uint8_t*>(&nameLen),
+                      reinterpret_cast<const uint8_t*>(&nameLen) + sizeof(nameLen));
+        buffer.insert(buffer.end(),
+                      reinterpret_cast<const uint8_t*>(safeName.data()),
+                      reinterpret_cast<const uint8_t*>(safeName.data()) + nameLen);
+    }
+
     return buffer;
 }
 
@@ -280,6 +299,32 @@ SnapshotMsg Serializer::deserializeSnapshot(const std::vector<uint8_t>& buf)
             std::memcpy(&clientId, &buf[offset], sizeof(clientId)); offset += sizeof(clientId);
             std::memcpy(&lives, &buf[offset], sizeof(lives)); offset += sizeof(lives);
             msg.playerLives[clientId] = lives;
+        }
+    }
+
+    // 5. Lire les noms des joueurs
+    if (offset + sizeof(uint8_t) <= buf.size()) {
+        uint8_t nameCount = buf[offset];
+        offset += sizeof(uint8_t);
+
+        for (uint8_t i = 0; i < nameCount; ++i) {
+            if (offset + sizeof(int) + sizeof(uint16_t) > buf.size()) {
+                std::cout << "[Deserializer] ERROR: Buffer too small for player name header" << std::endl;
+                break;
+            }
+            int clientId;
+            uint16_t nameLen;
+            std::memcpy(&clientId, &buf[offset], sizeof(clientId)); offset += sizeof(clientId);
+            std::memcpy(&nameLen, &buf[offset], sizeof(nameLen)); offset += sizeof(nameLen);
+
+            if (offset + nameLen > buf.size()) {
+                std::cout << "[Deserializer] ERROR: Buffer too small for player name body" << std::endl;
+                break;
+            }
+
+            std::string name(reinterpret_cast<const char*>(&buf[offset]), nameLen);
+            offset += nameLen;
+            msg.playerNames[clientId] = std::move(name);
         }
     }
 

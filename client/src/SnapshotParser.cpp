@@ -34,7 +34,22 @@ GameSnapshot SnapshotParser::parse()
                 p.x = e.x;
                 p.y = e.y;
                 p.health = static_cast<float>(e.health);
-                p.score = 0;
+                const int clientId = static_cast<int>(p.id);
+                if (auto itScore = msg.playerScores.find(clientId); itScore != msg.playerScores.end()) {
+                    p.score = static_cast<uint32_t>(itScore->second);
+                } else {
+                    p.score = 0;
+                }
+                if (auto itLives = msg.playerLives.find(clientId); itLives != msg.playerLives.end()) {
+                    p.lives = itLives->second;
+                } else {
+                    p.lives = 0;
+                }
+                if (auto itName = msg.playerNames.find(clientId); itName != msg.playerNames.end()) {
+                    p.name = itName->second;
+                } else {
+                    p.name = "Player " + std::to_string(clientId + 1);
+                }
                 out.players.push_back(p);
             } break;
             case 1: { // enemy
@@ -76,9 +91,10 @@ GameSnapshot SnapshotParser::parse()
         }
     }
 
-    // Extraire les scores et vies des joueurs
+    // Extraire les scores, vies et noms des joueurs
     out.playerScores = msg.playerScores;
     out.playerLives = msg.playerLives;
+    out.playerNames = msg.playerNames;
 
     return out;
 }

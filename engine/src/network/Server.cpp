@@ -192,10 +192,16 @@ void Server::run()
                 case MessageType::HELLO:
                     /**
                      * Appelle le callback `_onClientHello` si défini.
-                     * Le callback doit appeler sendWelcome() lui-même avec le clientId assigné.
+                     * Le callback reçoit aussi le HelloMsg désérialisé (nom, version).
                      */
                     if (_onClientHello) {
-                        _onClientHello(client_addr, addr_len);
+                        try {
+                            std::vector<uint8_t> payload(buffer, buffer + bytes_received);
+                            HelloMsg hello = Serializer::deserializeHello(payload);
+                            _onClientHello(client_addr, addr_len, hello);
+                        } catch (const std::exception& e) {
+                            std::cerr << "Erreur de désérialisation HELLO: " << e.what() << std::endl;
+                        }
                     }
                     break;
 

@@ -320,6 +320,7 @@ void GameState::init() {
     // Clear score and lives tracking
     _scores.clear();                    // Clear player scores
     _lives.clear();                     // Clear player lives
+    _playerNames.clear();               // Clear player names
 
     // Reset ID counters for new game session
     nextPlayerId = 1;                   // Reset player ID counter
@@ -573,11 +574,16 @@ void GameState::tick() {
 
 // Create a new player entity
 // Called when a new client connects to the game server
-int GameState::createPlayer(int clientId) {
+int GameState::createPlayer(int clientId, const std::string& playerName) {
     // Create new player with default starting values
     Player player;                      // Create player instance
     player.id = nextPlayerId++;         // Assign unique ID and increment counter
     player.clientId = clientId;         // Link to network client
+    std::string resolvedName = playerName;
+    if (resolvedName.empty() || resolvedName == "Player") {
+        resolvedName = "Player " + std::to_string(player.id);
+    }
+    player.name = resolvedName;
     player.x = 100;                     // Starting X position (left side of screen)
     player.y = 300;                     // Starting Y position (center of screen)
     player.lives = 3;                   // Start with 3 lives
@@ -597,10 +603,11 @@ int GameState::createPlayer(int clientId) {
     // Initialize score and lives tracking for this client
     _scores[clientId] = 0;              // Initialize score tracking
     _lives[clientId] = 3;               // Initialize lives tracking
+    _playerNames[clientId] = player.name;
 
     // Log player creation for debugging
     std::cout << "[GameState] Player created for client " << clientId
-              << " (Player ID: " << player.id << ")" << std::endl;
+              << " (Player ID: " << player.id << ", name=\"" << player.name << "\")" << std::endl;
 
     return player.id;                   // Return the new player's ID
 }
@@ -625,6 +632,7 @@ void GameState::removePlayer(int clientId) {
 
         players.erase(it);              // Remove player from vector
     }
+    _playerNames.erase(clientId);
     // Note: Score and lives tracking will be cleaned up by cleanupEntities()
 }
 
@@ -940,7 +948,18 @@ GameSnapshot GameState::buildSnapshot() const {
             if (tag->tag == "Player") {
                 entitySnap.type = 0;
                 entitySnap.spriteId = 1;
-                printf("Player %d at (%.2f, %.2f)\n", static_cast<int>(entity), pos->getX(), pos->getY());
+                int mappedClientId = -1;
+                for (const auto& [clientId, mappedEntity] : _playerEntities) {
+                    if (mappedEntity == entity) {
+                        mappedClientId = clientId;
+                        break;
+                    }
+                }
+                if (mappedClientId != -1) {
+                    entitySnap.id = mappedClientId;
+                }
+                printf("Player entity %d (clientId=%d) at (%.2f, %.2f)\n",
+                       static_cast<int>(entity), mappedClientId, pos->getX(), pos->getY());
             } else if (tag->tag == "Enemy") {
                 entitySnap.type = 1;
                 entitySnap.spriteId = 2;
@@ -961,6 +980,9 @@ GameSnapshot GameState::buildSnapshot() const {
                 // Use _scores and _lives tracking instead of player struct values
                 snapshot.playerScores[player.clientId] = getScore(player.clientId);
                 snapshot.playerLives[player.clientId] = getLives(player.clientId);
+                auto itName = _playerNames.find(player.clientId);
+                const std::string& displayName = (itName != _playerNames.end()) ? itName->second : player.name;
+                snapshot.playerNames[player.clientId] = displayName;
                 printf("[Score] Player %d (clientId=%d) score: %d, lives: %d\n", 
                        player.id, player.clientId, getScore(player.clientId), getLives(player.clientId));
             }
@@ -971,7 +993,7 @@ GameSnapshot GameState::buildSnapshot() const {
             if (!player.active)
                 continue;
             EntitySnapshot entitySnap{};
-            entitySnap.id = player.id;
+            entitySnap.id = player.clientId;
             entitySnap.type = 0;
             entitySnap.x = player.x;
             entitySnap.y = player.y;
@@ -981,6 +1003,7 @@ GameSnapshot GameState::buildSnapshot() const {
             snapshot.entities.push_back(entitySnap);
             snapshot.playerScores[player.clientId] = player.score;
             snapshot.playerLives[player.clientId] = player.lives;
+            snapshot.playerNames[player.clientId] = player.name;
             printf("[Score] Player score: %d\n", player.score);
         }
     }
@@ -1029,6 +1052,7 @@ void GameState::sendSnapshotToClients() {
     netSnap.gameState = snapshot.gameState;
     netSnap.playerScores = snapshot.playerScores;
     netSnap.playerLives = snapshot.playerLives;
+    netSnap.playerNames = snapshot.playerNames;
 
     // Print snapshot info
     printf("[SNAPSHOT] Sending snapshot with %d entities, gameState=%d\n", 

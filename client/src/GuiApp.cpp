@@ -342,13 +342,38 @@ void GuiApp::run()
             }
         }
         
-        // Draw players avec sprite
+        const bool fontReady = statsTitle.has_value();
+
+        // Draw players avec sprite et afficher leur nom au-dessus du vaisseau
         for (const auto& p : currentSnapshot.players) {
             sf::Sprite s(playerTexture);
             s.setOrigin(sf::Vector2f{playerTexture.getSize().x / 2.f, playerTexture.getSize().y / 2.f});
             s.setScale(sf::Vector2f{0.5f, 0.5f});
             s.setPosition(sf::Vector2f{p.x, p.y});
             window.Handle().draw(s);
+
+            if (fontReady) {
+                std::string displayName = !p.name.empty() ? p.name : ("Player " + std::to_string(static_cast<int>(p.id) + 1));
+
+                sf::Text nameText;
+                nameText.setFont(debugFont);
+                nameText.setCharacterSize(16U);
+                nameText.setString(displayName);
+                nameText.setFillColor((playerId >= 0 && static_cast<int>(p.id) == playerId)
+                    ? sf::Color::Yellow
+                    : sf::Color::White);
+                nameText.setOutlineThickness(1.f);
+                nameText.setOutlineColor(sf::Color::Black);
+
+                const float scaleFactor = 0.5f;
+                const float spriteHalfHeight = static_cast<float>(playerTexture.getSize().y) * 0.5f * scaleFactor;
+                const sf::Vector2f labelPos{p.x, p.y - spriteHalfHeight - 12.f};
+                sf::FloatRect bounds = nameText.getLocalBounds();
+                nameText.setOrigin(bounds.left + bounds.width / 2.f, bounds.top + bounds.height);
+                nameText.setPosition(labelPos);
+
+                window.Handle().draw(nameText);
+            }
         }
         // Draw enemies avec sprite
         for (const auto& e : currentSnapshot.enemies) {
@@ -422,11 +447,16 @@ void GuiApp::updateScoreAndLivesDisplay() {
             ? std::to_string(livesIt->second)
             : std::string("-");
 
+        const auto nameIt = currentSnapshot.playerNames.find(id);
+        const std::string displayName = (nameIt != currentSnapshot.playerNames.end() && !nameIt->second.empty())
+            ? nameIt->second
+            : ("Player " + std::to_string(id + 1));
+
         sf::Text line;
         line.setFont(debugFont);
         line.setCharacterSize(18U);
         line.setPosition(sf::Vector2f{baseX, baseY + static_cast<float>(index) * 22.f});
-        line.setString("Player " + std::to_string(id) + " | Score: " + scoreStr + " | Lives: " + livesStr);
+        line.setString(displayName + " | Score: " + scoreStr + " | Lives: " + livesStr);
 
         if (playerId >= 0 && id == playerId) {
             line.setFillColor(sf::Color::Yellow);
@@ -513,11 +543,12 @@ void GuiApp::sendHello()
                   << " from local port " << localPort << std::endl;
     }
 
-    // Also send HELLO directly to the game server to keep current gameplay flow.
-    sf::Packet gamePacket;
-    gamePacket << static_cast<sf::Uint8>(MessageType::HELLO);
-    gamePacket << playerName;
-    if (socket.send(gamePacket, serverIp, serverPort) != sf::Socket::Done) {
+    // Also send HELLO directly to the game server using the shared serializer.
+    HelloMsg helloMsg{};
+    helloMsg.playerName = playerName;
+    helloMsg.version = 1;
+    auto payload = Serializer::serializeHello(helloMsg);
+    if (socket.send(payload.data(), payload.size(), serverIp, serverPort) != sf::Socket::Done) {
         std::cerr << "[GuiApp] Failed to send HELLO to game server on port " << serverPort << std::endl;
     } else {
         std::cout << "[GuiApp] HELLO sent to game server on port " << serverPort << std::endl;
