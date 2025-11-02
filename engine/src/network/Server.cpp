@@ -39,6 +39,9 @@
     #define close_socket close
 #endif
 
+    #include <cerrno>
+    #include <cstring>
+
 /**
  * @brief Constructeur du serveur.
  *
@@ -172,15 +175,12 @@ void Server::run()
         int bytes_received = recvfrom(sock, buffer, sizeof(buffer), 0,
                                       (struct sockaddr*)&client_addr, &addr_len);
 
-<<<<<<< HEAD
         if (bytes_received < 0)
-=======
         // Si le délai d’attente est dépassé, on recommence la boucle
         if (bytes_received < 0) {
             if (!_running.load(std::memory_order_acquire)) {
                 break;
             }
->>>>>>> fb106166614f59d26ae58e28a05c2992cb0a0a7c
             continue;
 
         if (bytes_received > 0) {
@@ -190,17 +190,22 @@ void Server::run()
             switch(type) {
 
                 case MessageType::HELLO:
-<<<<<<< HEAD
                     sendWelcome(client_addr, addr_len);
                     if (_onClientHello)
-=======
                     /**
                      * Appelle le callback `_onClientHello` si défini.
-                     * Le callback doit appeler sendWelcome() lui-même avec le clientId assigné.
+                     * Le callback reçoit aussi le HelloMsg désérialisé (nom, version).
                      */
                     if (_onClientHello) {
->>>>>>> fb106166614f59d26ae58e28a05c2992cb0a0a7c
                         _onClientHello(client_addr, addr_len);
+                        try {
+                            std::vector<uint8_t> payload(buffer, buffer + bytes_received);
+                            HelloMsg hello = Serializer::deserializeHello(payload);
+                            _onClientHello(client_addr, addr_len, hello);
+                        } catch (const std::exception& e) {
+                            std::cerr << "Erreur de désérialisation HELLO: " << e.what() << std::endl;
+                        }
+                    }
                     break;
 
                 case MessageType::DISCONNECT:
@@ -333,6 +338,15 @@ void Server::sendSnapshot(sockaddr_in& client_addr, socklen_t addr_len, const Sn
     }
 
     // 3. Envoi via UDP
+#if !defined(_WIN32)
+    // Debug: log destination before send
+    {
+        char ip_debug[INET_ADDRSTRLEN];
+        inet_ntop(AF_INET, &client_addr.sin_addr, ip_debug, INET_ADDRSTRLEN);
+        std::cout << "Sending SNAPSHOT to " << ip_debug << ":" << ntohs(client_addr.sin_port)
+                  << " (" << payload.size() << " bytes)" << std::endl;
+    }
+#endif
 #ifdef _WIN32
     int sent = sendto(sock, reinterpret_cast<const char*>(payload.data()), static_cast<int>(payload.size()), 0,
                       (struct sockaddr*)&client_addr, addr_len);
@@ -344,9 +358,12 @@ void Server::sendSnapshot(sockaddr_in& client_addr, socklen_t addr_len, const Sn
     // 4. Vérification
     if (sent < 0) {
 #ifdef _WIN32
-        std::cerr << "sendto snapshot failed: " << WSAGetLastError() << std::endl;
+        std::cerr << "sendto snapshot failed (winapi): " << WSAGetLastError() << std::endl;
 #else
-        std::perror("sendto snapshot failed");
+        char ip_err[INET_ADDRSTRLEN];
+        inet_ntop(AF_INET, &client_addr.sin_addr, ip_err, INET_ADDRSTRLEN);
+        std::cerr << "sendto snapshot failed to " << ip_err << ":" << ntohs(client_addr.sin_port)
+                  << " errno=" << errno << " (" << std::strerror(errno) << ")" << std::endl;
 #endif
     } else {
         std::cout << "SNAPSHOT envoyé (" << sent << " bytes, entities="

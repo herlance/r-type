@@ -73,7 +73,7 @@ static int runServer(int ac, char** av)
         // Association endpoint -> player info pour nettoyage correct à la déconnexion
         struct ClientInfo {
             int clientId;
-            std::string playerId;
+            std::string playerName;
             sockaddr_in addr;
         };
         std::unordered_map<std::string, ClientInfo> endpointMap;
@@ -83,7 +83,8 @@ static int runServer(int ac, char** av)
             return std::string(ip_str) + ":" + std::to_string(ntohs(a.sin_port));
         };
 
-    gameServer.setOnClientHello([&hub, &gameState, &endpointMap, &endpointKey, &gameServer](const sockaddr_in& addr, socklen_t addrLen) {
+    gameServer.setOnClientHello([&gameServer, &gameState, &endpointMap, &endpointKey](const sockaddr_in& addr, socklen_t addrLen, const HelloMsg& hello) {
+            (void)addrLen;
             const auto key = endpointKey(addr);
             
             // Si ce endpoint (IP:port) est déjà enregistré, renvoyer juste le HELLO_ACK
@@ -92,6 +93,9 @@ static int runServer(int ac, char** av)
                 inet_ntop(AF_INET, &addr.sin_addr, ip_str, INET_ADDRSTRLEN);
                 std::cout << "[Server] HELLO re-received from already-registered client "
                           << ip_str << ":" << ntohs(addr.sin_port) << std::endl;
+                if (!hello.playerName.empty()) {
+                    endpointMap[key].playerName = hello.playerName;
+                }
                 gameState.touchClient(addr);
                 gameState.registerClient(addr, addrLen);
                 // Renvoyer le clientId existant
@@ -106,14 +110,14 @@ static int runServer(int ac, char** av)
             std::cout << "[Server] New client from " << ip_str << ":" << ntohs(addr.sin_port) << std::endl;
             static int fakeClientId = 1;
             int assignedClientId = fakeClientId++;
-            gameState.createPlayer(assignedClientId);
+            gameState.createPlayer(assignedClientId, hello.playerName);
 
             // Enregistrer ce client pour les diffusions périodiques
             gameState.registerClient(addr, addrLen);
             gameState.touchClient(addr);
 
             // Mémoriser le mapping pour la déconnexion
-            ClientInfo info{assignedClientId, std::to_string(assignedClientId), addr};
+            ClientInfo info{assignedClientId, hello.playerName, addr};
             endpointMap[key] = info;
             
             // Envoyer HELLO_ACK avec le clientId assigné

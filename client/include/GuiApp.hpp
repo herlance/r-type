@@ -31,6 +31,7 @@
     #include <optional>
     #include <cmath>
     #include <unordered_map>
+    #include <vector>
     #include <chrono>
     #include <string>
     #include <iostream>
@@ -72,8 +73,8 @@ private:
     GameSnapshot currentSnapshot;
     sf::Font debugFont;
     std::optional<sf::Text> debugText;
-    std::optional<sf::Text> scoreText;
-    std::optional<sf::Text> livesText;
+    std::optional<sf::Text> statsTitle;
+    std::vector<sf::Text> playerStatTexts;
     
     // Interface de fin de niveau
     bool showingVictoryScreen;

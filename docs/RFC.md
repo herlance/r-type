@@ -1,10 +1,6 @@
-<<<<<<< HEAD
-<<<<<<< HEAD
 # RFC – R-Type Network Protocol
-=======
 <Esc>
 :wq# RFC – Protocole réseau R-Type
->>>>>>> d34d0709a16383a4cc1fd4c147ebca96ee31a7ee
 
 ## 1. Introduction
 This document describes the communication protocol between the R-Type game client and server. It defines the message types, packet formats, and exchange sequences.
@@ -68,7 +64,6 @@ struct Message {
 ## 7. Changes
 
 Any changes to the protocol must be documented in this RFC file and synchronized with the source code.
-=======
 Documentation du Protocole RFC 
 
 1. Introduction 
@@ -336,4 +331,3 @@ Maximum 4 joueurs par partie. Maximum 1000 entités simultanées dans le monde. 
 Ports réseau 
 
 Port UDP principal : 4242 (configurable via fichier de configuration). Un port TCP optionnel 4243 peut être utilisé pour des fonctionnalités spécifiques (chat, lobby) mais doit être justifié.
->>>>>>> 12e6950783e15b61c804616b0cc2d902e296bb31

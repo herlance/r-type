@@ -12,6 +12,7 @@
 #include <string>
 #include <array>
 #include <cmath>
+#include <algorithm>
 #include "../include/MapManager.hpp"
 #include "../include/InputManager.hpp"
 #include "../include/SnapshotParser.hpp"
@@ -69,15 +70,10 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
         debugText->setFillColor(sf::Color::White);
         debugText->setPosition(sf::Vector2f{8.f, 8.f});
         
-        // Create score text
-        scoreText = sf::Text("Score: 0", debugFont, 20U);
-        scoreText->setFillColor(sf::Color::Yellow);
-        scoreText->setPosition(sf::Vector2f{10.f, 40.f});
-        
-        // Create lives text
-        livesText = sf::Text("Lives: 3", debugFont, 20U);
-        livesText->setFillColor(sf::Color::Red);
-        livesText->setPosition(sf::Vector2f{10.f, 70.f});
+        // Create stats title
+        statsTitle = sf::Text("Players", debugFont, 20U);
+        statsTitle->setFillColor(sf::Color::White);
+        statsTitle->setPosition(sf::Vector2f{10.f, 40.f});
         
         showingVictoryScreen = false;
         victoryAnimationTime = 0.0f;
@@ -120,8 +116,9 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
 
 GuiApp::~GuiApp()
 {
+    // Ensure run loop stops when the GUI is destroyed.
     running = false;
-    // Audio disabled for now
+    // Audio currently disabled; keep the stop logic commented for now.
     // try {
     //     audio.stopAllMusic();
     // } catch (...) {
@@ -131,6 +128,16 @@ GuiApp::~GuiApp()
 void GuiApp::run()
 {
     sf::Clock clock;
+    auto statusToString = [](sf::Socket::Status status) {
+        switch (status) {
+            case sf::Socket::Done: return "Done";
+            case sf::Socket::NotReady: return "NotReady";
+            case sf::Socket::Partial: return "Partial";
+            case sf::Socket::Disconnected: return "Disconnected";
+            case sf::Socket::Error: return "Error";
+        }
+        return "Unknown";
+    };
     while (running && window.isOpen()) {
     float dt = clock.restart().asSeconds();
         window.pollEvents();
@@ -146,8 +153,18 @@ void GuiApp::run()
                 sf::Packet heartbeat;
                 heartbeat << static_cast<sf::Uint8>(0x05); // HubMessageType::Heartbeat
                 heartbeat << static_cast<sf::Int32>(playerId);
-                if (socket.send(heartbeat, serverIp, hubPort) == sf::Socket::Done) {
+                auto heartbeatStatus = socket.send(heartbeat, serverIp, hubPort);
+                static int heartbeatErrors = 0;
+                if (heartbeatStatus == sf::Socket::Done) {
                     std::cout << "Sent heartbeat for player " << playerId << std::endl;
+                    heartbeatErrors = 0;
+                } else {
+                    heartbeatErrors++;
+                    std::cerr << "[GuiApp] Heartbeat send failed status="
+                              << statusToString(heartbeatStatus)
+                              << " localPort=" << socket.getLocalPort()
+                              << " target=" << serverIp << ":" << hubPort
+                              << " consecutiveFailures=" << heartbeatErrors << std::endl;
                 }
                 lastHeartbeat = now;
             }
@@ -186,8 +203,21 @@ void GuiApp::run()
         }
 
         auto payload = Serializer::serializeInput(msg);
-            if (socket.send(payload.data(), payload.size(), serverIp, serverPort) != sf::Socket::Status::Done) {
-            std::cerr << "Erreur: impossible d'envoyer INPUT" << std::endl;
+        auto sendStatus = socket.send(payload.data(), payload.size(), serverIp, serverPort);
+        static int inputSendCounter = 0;
+        static int consecutiveInputErrors = 0;
+        if (sendStatus != sf::Socket::Status::Done) {
+            consecutiveInputErrors++;
+            std::cerr << "[GuiApp] INPUT send failed status=" << statusToString(sendStatus)
+                      << " localPort=" << socket.getLocalPort()
+                      << " target=" << serverIp << ":" << serverPort
+                      << " consecutiveFailures=" << consecutiveInputErrors << std::endl;
+        } else if ((++inputSendCounter % 60) == 0) {
+            consecutiveInputErrors = 0;
+            std::cout << "INPUT envoyé (sample) dx=" << static_cast<int>(dx)
+                      << " dy=" << static_cast<int>(dy)
+                      << " shoot=" << static_cast<int>(shoot)
+                      << " to " << serverIp << ":" << serverPort << std::endl;
         }
     }
         // Non-blocking receive for hub messages and snapshots
@@ -312,20 +342,45 @@ void GuiApp::run()
             }
         }
         
-        // Draw players avec sprite
+        const bool fontReady = statsTitle.has_value();
+
+        // Draw players avec sprite et afficher leur nom au-dessus du vaisseau
         for (const auto& p : currentSnapshot.players) {
             sf::Sprite s(playerTexture);
             s.setOrigin(sf::Vector2f{playerTexture.getSize().x / 2.f, playerTexture.getSize().y / 2.f});
             s.setScale(sf::Vector2f{0.5f, 0.5f});
             s.setPosition(sf::Vector2f{p.x, p.y});
             window.Handle().draw(s);
+
+            if (fontReady) {
+                std::string displayName = !p.name.empty() ? p.name : ("Player " + std::to_string(static_cast<int>(p.id) + 1));
+
+                sf::Text nameText;
+                nameText.setFont(debugFont);
+                nameText.setCharacterSize(16U);
+                nameText.setString(displayName);
+                nameText.setFillColor((playerId >= 0 && static_cast<int>(p.id) == playerId)
+                    ? sf::Color::Yellow
+                    : sf::Color::White);
+                nameText.setOutlineThickness(1.f);
+                nameText.setOutlineColor(sf::Color::Black);
+
+                const float scaleFactor = 0.5f;
+                const float spriteHalfHeight = static_cast<float>(playerTexture.getSize().y) * 0.5f * scaleFactor;
+                const sf::Vector2f labelPos{p.x, p.y - spriteHalfHeight - 12.f};
+                sf::FloatRect bounds = nameText.getLocalBounds();
+                nameText.setOrigin(bounds.left + bounds.width / 2.f, bounds.top + bounds.height);
+                nameText.setPosition(labelPos);
+
+                window.Handle().draw(nameText);
+            }
         }
         // Draw enemies avec sprite
         for (const auto& e : currentSnapshot.enemies) {
             sf::Sprite r(enemyTexture);
             r.setOrigin(sf::Vector2f{enemyTexture.getSize().x / 2.f, enemyTexture.getSize().y / 2.f});
             r.setScale(sf::Vector2f{0.5f, 0.5f});
-            r.setPosition(sf::Vector2f{e.x + mapPos.x, e.y + mapPos.y});
+            r.setPosition(sf::Vector2f{e.x, e.y});
             window.Handle().draw(r);
         }
         // Draw projectiles avec sprite
@@ -333,16 +388,16 @@ void GuiApp::run()
             sf::Sprite c(missileTexture);
             c.setOrigin(sf::Vector2f{missileTexture.getSize().x / 2.f, missileTexture.getSize().y / 2.f});
             c.setScale(sf::Vector2f{0.5f, 0.5f});
-            c.setPosition(sf::Vector2f{pr.x + mapPos.x, pr.y + mapPos.y});
+            c.setPosition(sf::Vector2f{pr.x, pr.y});
             window.Handle().draw(c);
         }
 
-        // Afficher le score et les vies
-        if (scoreText) {
-            window.Handle().draw(*scoreText);
-        }
-        if (livesText) {
-            window.Handle().draw(*livesText);
+        // Afficher les scores et vies de tous les joueurs
+        if (statsTitle) {
+            window.Handle().draw(*statsTitle);
+            for (const auto& text : playerStatTexts) {
+                window.Handle().draw(text);
+            }
         }
 
         window.display();
@@ -352,17 +407,76 @@ void GuiApp::run()
 }
 
 void GuiApp::updateScoreAndLivesDisplay() {
-    // Mettre à jour l'affichage du score et des vies avec les données du snapshot
-    if (scoreText && !currentSnapshot.playerScores.empty()) {
-        // Prendre le score du premier joueur (clientId = 1 généralement)
-        auto scoreIt = currentSnapshot.playerScores.begin();
-        scoreText->setString("Score: " + std::to_string(scoreIt->second));
+    if (!statsTitle) {
+        playerStatTexts.clear();
+        return;
     }
-    
-    if (livesText && !currentSnapshot.playerLives.empty()) {
-        // Prendre les vies du premier joueur
-        auto livesIt = currentSnapshot.playerLives.begin();
-        livesText->setString("Lives: " + std::to_string(livesIt->second));
+
+    std::vector<int> playerIds;
+    playerIds.reserve(currentSnapshot.playerScores.size() + currentSnapshot.playerLives.size());
+
+    for (const auto& [id, _] : currentSnapshot.playerScores) {
+        playerIds.push_back(id);
+    }
+    for (const auto& [id, _] : currentSnapshot.playerLives) {
+        if (std::find(playerIds.begin(), playerIds.end(), id) == playerIds.end()) {
+            playerIds.push_back(id);
+        }
+    }
+
+    std::sort(playerIds.begin(), playerIds.end());
+
+    const std::size_t playerCount = playerIds.size();
+    statsTitle->setString("Players (" + std::to_string(playerCount) + ")");
+
+    playerStatTexts.clear();
+    playerStatTexts.reserve(playerCount);
+
+    const float baseX = statsTitle->getPosition().x;
+    const float baseY = statsTitle->getPosition().y + 24.f;
+
+    std::size_t index = 0;
+    for (int id : playerIds) {
+        const auto scoreIt = currentSnapshot.playerScores.find(id);
+        const auto livesIt = currentSnapshot.playerLives.find(id);
+
+        const std::string scoreStr = scoreIt != currentSnapshot.playerScores.end()
+            ? std::to_string(scoreIt->second)
+            : std::string("-");
+        const std::string livesStr = livesIt != currentSnapshot.playerLives.end()
+            ? std::to_string(livesIt->second)
+            : std::string("-");
+
+        const auto nameIt = currentSnapshot.playerNames.find(id);
+        const std::string displayName = (nameIt != currentSnapshot.playerNames.end() && !nameIt->second.empty())
+            ? nameIt->second
+            : ("Player " + std::to_string(id + 1));
+
+        sf::Text line;
+        line.setFont(debugFont);
+        line.setCharacterSize(18U);
+        line.setPosition(sf::Vector2f{baseX, baseY + static_cast<float>(index) * 22.f});
+        line.setString(displayName + " | Score: " + scoreStr + " | Lives: " + livesStr);
+
+        if (playerId >= 0 && id == playerId) {
+            line.setFillColor(sf::Color::Yellow);
+        } else {
+            line.setFillColor(sf::Color::White);
+        }
+
+        playerStatTexts.push_back(line);
+        ++index;
+    }
+
+    // Diagnostic: si le joueur local est absent des données, log toutes les secondes pour faciliter le debug
+    static int debugCounter = 0;
+    if ((++debugCounter % 60) == 0 && playerId >= 0) {
+        const bool hasScore = currentSnapshot.playerScores.count(playerId) != 0;
+        const bool hasLives = currentSnapshot.playerLives.count(playerId) != 0;
+        if (!hasScore || !hasLives) {
+            std::cout << "[GuiApp] Debug: playerId=" << playerId << " absent des données (score="
+                      << hasScore << ", lives=" << hasLives << ")" << std::endl;
+        }
     }
 }
 
@@ -429,13 +543,19 @@ void GuiApp::sendHello()
                   << " from local port " << localPort << std::endl;
     }
 
-    // Also send HELLO directly to the game server to keep current gameplay flow.
-    sf::Packet gamePacket;
-    gamePacket << static_cast<sf::Uint8>(MessageType::HELLO);
-    gamePacket << playerName;
-    if (socket.send(gamePacket, serverIp, serverPort) != sf::Socket::Done) {
-        std::cerr << "[GuiApp] Failed to send HELLO to game server on port " << serverPort << std::endl;
+    // Also send HELLO directly to the game server only when not using the hub
+    // (avoid creating duplicate players: hub should handle room assignment and server registration).
+    if (hubPort == 0) {
+        HelloMsg helloMsg{};
+        helloMsg.playerName = playerName;
+        helloMsg.version = 1;
+        auto payload = Serializer::serializeHello(helloMsg);
+        if (socket.send(payload.data(), payload.size(), serverIp, serverPort) != sf::Socket::Done) {
+            std::cerr << "[GuiApp] Failed to send HELLO to game server on port " << serverPort << std::endl;
+        } else {
+            std::cout << "[GuiApp] HELLO sent to game server on port " << serverPort << std::endl;
+        }
     } else {
-        std::cout << "[GuiApp] HELLO sent to game server on port " << serverPort << std::endl;
+        std::cout << "[GuiApp] Using hub on port " << hubPort << ", not sending direct HELLO to game server to avoid duplicate registrations." << std::endl;
     }
 }

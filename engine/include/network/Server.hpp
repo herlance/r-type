@@ -75,7 +75,7 @@ private:
     std::atomic<bool> _running {false}; ///< Indique si la boucle réseau est active
 
     // Callbacks pour les événements clients
-    std::function<void(const sockaddr_in&, socklen_t)> _onClientHello;       ///< Callback HELLO
+    std::function<void(const sockaddr_in&, socklen_t, const HelloMsg&)> _onClientHello;       ///< Callback HELLO
     std::function<void(const sockaddr_in&, socklen_t)> _onClientDisconnect;  ///< Callback DISCONNECT
     std::function<void(const sockaddr_in&, socklen_t, const InputMsg&)> _onClientInput; ///< Callback INPUT
 
@@ -121,7 +121,7 @@ public:
      * @brief Définit le callback à appeler lorsqu'un client envoie HELLO
      * @param callback Fonction à exécuter
      */
-    void setOnClientHello(std::function<void(const sockaddr_in&, socklen_t)> callback) { _onClientHello = std::move(callback); }
+    void setOnClientHello(std::function<void(const sockaddr_in&, socklen_t, const HelloMsg&)> callback) { _onClientHello = std::move(callback); }
 
     /**
      * @brief Définit le callback à appeler lorsqu'un client se déconnecte

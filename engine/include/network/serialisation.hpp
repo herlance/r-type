@@ -79,6 +79,7 @@ struct SnapshotMsg {
     std::vector<EntitySnapshot> entities;
     std::unordered_map<int, int> playerScores;
     std::unordered_map<int, int> playerLives;
+    std::unordered_map<int, std::string> playerNames;
 };
 
 /**
