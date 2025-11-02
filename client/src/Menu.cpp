@@ -13,9 +13,8 @@
 Menu::Menu()
 : playerName(""), selectedIndex(0), action(MenuAction::NONE), caretVisible(true)
 {
-    // Default font will be loaded via loadFont; if not, use system default
     if (!font.loadFromFile("ressources/font.ttf")) {
-        std::cerr << "[Menu] Warning: cannot load ressources/font.ttf" << std::endl;
+        std::cerr << "Warning: cannot load ressources/font.ttf" << std::endl;
     }
 
     title.setFont(font);
@@ -23,17 +22,17 @@ Menu::Menu()
     title.setCharacterSize(72U);
     title.setFillColor(sf::Color::Cyan);
     title.setStyle(sf::Text::Bold);
-    title.setPosition(200.f, 40.f);
+    title.setPosition(200.f, 10.f);
 
     startOption.setFont(font);
     startOption.setString("Play");
-    startOption.setCharacterSize(36U);
+    startOption.setCharacterSize(40U);
     startOption.setFillColor(sf::Color::White);
     startOption.setPosition(360.f, 220.f);
 
     quitOption.setFont(font);
     quitOption.setString("Quit");
-    quitOption.setCharacterSize(36U);
+    quitOption.setCharacterSize(40U);
     quitOption.setFillColor(sf::Color::White);
     quitOption.setPosition(360.f, 300.f);
 
@@ -52,10 +51,9 @@ Menu::Menu()
 void Menu::loadFont(const std::string& path)
 {
     if (!font.loadFromFile(path)) {
-        std::cerr << "[Menu] Could not load font `" << path << "`" << std::endl;
+        std::cerr << "Menu Could not load font `" << path << "`" << std::endl;
         return;
     }
-    // update texts to use new font
     title.setFont(font);
     startOption.setFont(font);
     quitOption.setFont(font);
@@ -72,11 +70,10 @@ void Menu::handleEvent(const sf::Event& event)
             selectedIndex = std::min(1, selectedIndex + 1);
         } else if (event.key.code == sf::Keyboard::Return) {
             if (selectedIndex == 0) {
-                // Play pressed: validate name and set action
                 if (!playerName.empty() && playerName.size() <= 32) {
                     action = MenuAction::START;
                 } else {
-                    std::cerr << "[Menu] Name invalid (empty or too long)" << std::endl;
+                    std::cerr << "Menu Name invalid" << std::endl;
                 }
             } else if (selectedIndex == 1) {
                 action = MenuAction::QUIT;
@@ -92,8 +89,6 @@ void Menu::handleEvent(const sf::Event& event)
             }
         }
     }
-
-    // Update visuals depending on selected index
     if (selectedIndex == 0) {
         startOption.setFillColor(sf::Color::Yellow);
         quitOption.setFillColor(sf::Color::White);
@@ -102,14 +97,11 @@ void Menu::handleEvent(const sf::Event& event)
         quitOption.setFillColor(sf::Color::Yellow);
     }
 
-    // Handle caret blinking (simple timer)
-    // We'll update caretTimer in draw; keep placeholder for immediate update
     nameInput.setString(playerName + (caretVisible ? "_" : ""));
 }
 
 void Menu::draw(sf::RenderWindow& window)
 {
-    // Blink caret: toggle every 500ms
     static sf::Clock blinkClock;
     if (blinkClock.getElapsedTime().asMilliseconds() % 1000 < 500) {
         caretVisible = true;
@@ -117,6 +109,25 @@ void Menu::draw(sf::RenderWindow& window)
         caretVisible = false;
     }
     nameInput.setString(playerName + (caretVisible ? "_" : ""));
+
+    sf::Vector2u winSize = window.getSize();
+    float centerX = static_cast<float>(winSize.x) / 2.f;
+    float centerY = static_cast<float>(winSize.y) / 2.f;
+    const float verticalOffset = 10.f;
+    const float spacing = 70.f;
+
+    {
+        sf::FloatRect b = startOption.getLocalBounds();
+        startOption.setOrigin(b.left + b.width / 2.f, b.top + b.height / 2.f);
+        float y = centerY + verticalOffset;
+        startOption.setPosition(centerX, y);
+    }
+    {
+        sf::FloatRect b = quitOption.getLocalBounds();
+        quitOption.setOrigin(b.left + b.width / 2.f, b.top + b.height / 2.f);
+        float y = centerY + verticalOffset + spacing;
+        quitOption.setPosition(centerX, y);
+    }
 
     window.draw(title);
     window.draw(nameLabel);
