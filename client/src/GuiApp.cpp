@@ -52,9 +52,7 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
         std::cout << " (hub " << hubPort << ")";
     }
     std::cout << std::endl;
-    // NOTE: do not send HELLO here. sendHello(playerName) will be called
-    // after the player chooses "Play" in the client-side menu.
-    
+
     mapPos = {0.f, 0.f};
     if (!mapTexture.loadFromFile("ressources/map.png")) {
         std::cerr << "cannot load ressources/map.png" << std::endl;
@@ -107,23 +105,27 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
         std::cerr << "cannot load ressources/missile.png" << std::endl;
     }
 
-    // Audio disabled for now
-    // if (!audio.loadMusic("bgm", "ressources/sounds/sound.ogg")) {
-    //     std::cerr << "cannot load ressources/sounds/sound.ogg" << std::endl;
-    // } else {
-    //     audio.playMusic("bgm", true, 20.f);
-    // }
+    // Audio: try to load and play background music if available
+    if (!audio.loadMusic("bgm", "ressources/sounds/sound.ogg")) {
+        std::cerr << "cannot load ressources/sounds/sound.ogg" << std::endl;
+    } else {
+        audio.playMusic("bgm", true, 20.f);
+    }
+    if (!audio.loadSoundBuffer("shoot", "ressources/sounds/shoot.mp3")) {
+    std::cerr << "cannot load ressources/sounds/shoot.mp3" << std::endl;
+    } else {
+        std::cout << "Shoot sound loaded successfully" << std::endl;
+    }
 }
 
 GuiApp::~GuiApp()
 {
     // Ensure run loop stops when the GUI is destroyed.
     running = false;
-    // Audio currently disabled; keep the stop logic commented for now.
-    // try {
-    //     audio.stopAllMusic();
-    // } catch (...) {
-    // }
+    try {
+        audio.stopAllMusic();
+    } catch (...) {
+    }
 }
 
 void GuiApp::run()
@@ -141,8 +143,8 @@ void GuiApp::run()
     };
     while (running && window.isOpen()) {
     float dt = clock.restart().asSeconds();
-        window.pollEvents();
-        // audio.update();  // Disabled for now
+    window.pollEvents();
+    audio.update();
         if (mapSprite) {
             rtype::manageViewMap(*mapSprite, mapPos, mapSpeed, dt);
         }
@@ -185,6 +187,10 @@ void GuiApp::run()
                 case InputType::UP: dy = -1; break;
                 case InputType::DOWN: dy = 1; break;
                 case InputType::SHOOT: shoot = 2; break;
+                 shoot = 2;
+            // Jouer le son de tir
+            audio.playSound("shoot", 100.f);  // Volume à 50%
+            break;
             }
         }
         
