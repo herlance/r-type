@@ -543,14 +543,19 @@ void GuiApp::sendHello()
                   << " from local port " << localPort << std::endl;
     }
 
-    // Also send HELLO directly to the game server using the shared serializer.
-    HelloMsg helloMsg{};
-    helloMsg.playerName = playerName;
-    helloMsg.version = 1;
-    auto payload = Serializer::serializeHello(helloMsg);
-    if (socket.send(payload.data(), payload.size(), serverIp, serverPort) != sf::Socket::Done) {
-        std::cerr << "[GuiApp] Failed to send HELLO to game server on port " << serverPort << std::endl;
+    // Also send HELLO directly to the game server only when not using the hub
+    // (avoid creating duplicate players: hub should handle room assignment and server registration).
+    if (hubPort == 0) {
+        HelloMsg helloMsg{};
+        helloMsg.playerName = playerName;
+        helloMsg.version = 1;
+        auto payload = Serializer::serializeHello(helloMsg);
+        if (socket.send(payload.data(), payload.size(), serverIp, serverPort) != sf::Socket::Done) {
+            std::cerr << "[GuiApp] Failed to send HELLO to game server on port " << serverPort << std::endl;
+        } else {
+            std::cout << "[GuiApp] HELLO sent to game server on port " << serverPort << std::endl;
+        }
     } else {
-        std::cout << "[GuiApp] HELLO sent to game server on port " << serverPort << std::endl;
+        std::cout << "[GuiApp] Using hub on port " << hubPort << ", not sending direct HELLO to game server to avoid duplicate registrations." << std::endl;
     }
 }
