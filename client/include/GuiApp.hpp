@@ -38,7 +38,7 @@
     #include <cstring>
     #include "../include/Error.hpp"
     #include "../include/Window.hpp"
-    #include "../include/AudioManager.hpp"
+    // #include "../include/AudioManager.hpp"  // Audio disabled
     #include "../include/InputManager.hpp"
     #include "../include/Network.hpp"
     #include "../include/SnapshotStruct.hpp"
@@ -58,7 +58,7 @@ private:
     void renderVictoryScreen();
     void sendHello(const std::string& playerName);
     Window window;
-    AudioManager audio;
+    // AudioManager audio;  // Audio disabled
     InputManager input;
     sf::Texture mapTexture;
     std::optional<sf::Sprite> mapSprite;

@@ -107,6 +107,8 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
         std::cerr << "cannot load ressources/missile.png" << std::endl;
     }
 
+    // Audio disabled
+    /*
     // Audio: try to load and play background music if available
     if (!audio.loadMusic("bgm", "ressources/sounds/sound.ogg")) {
         std::cerr << "cannot load ressources/sounds/sound.ogg" << std::endl;
@@ -118,16 +120,53 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
     } else {
         std::cout << "Shoot sound loaded successfully" << std::endl;
     }
+    */
+
+    // Initialize ChatUI
+    chatUI.initialize(window.Handle());
+    
+    // Set callback for sending chat messages
+    chatUI.setOnSendMessage([this](const std::string& message) {
+        if (message.empty()) return;
+        
+        // Create chat message
+        ChatMessage chatMsg;
+        chatMsg.senderId = this->playerId;
+        chatMsg.senderName = "Player" + std::to_string(this->playerId);
+        chatMsg.content = message;
+        chatMsg.timestamp = std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::system_clock::now().time_since_epoch()
+        ).count();
+        chatMsg.type = ChatMessageType::GLOBAL;
+        
+        // Serialize and send
+        std::vector<uint8_t> serialized = ChatSerializer::serialize(chatMsg);
+        std::vector<uint8_t> packet;
+        packet.push_back(static_cast<uint8_t>(MessageType::CHAT));
+        packet.insert(packet.end(), serialized.begin(), serialized.end());
+        
+        sf::Socket::Status status = socket.send(packet.data(), packet.size(), serverIp, serverPort);
+        if (status != sf::Socket::Done) {
+            std::cerr << "[GuiApp] Failed to send chat message" << std::endl;
+        } else {
+            std::cout << "[GuiApp] Sent chat message: " << message << std::endl;
+            // Add to own chat display
+            chatUI.addMessage(chatMsg.senderName, chatMsg.content, sf::Color::Cyan);
+        }
+    });
+    
+    std::cout << "[GuiApp] ChatUI initialized" << std::endl;
 }
 
 GuiApp::~GuiApp()
 {
     // Ensure run loop stops when the GUI is destroyed.
     running = false;
-    try {
-        audio.stopAllMusic();
-    } catch (...) {
-    }
+    // Audio disabled
+    // try {
+    //     audio.stopAllMusic();
+    // } catch (...) {
+    // }
 }
 
 void GuiApp::run()
@@ -145,8 +184,68 @@ void GuiApp::run()
     };
     while (running && window.isOpen()) {
     float dt = clock.restart().asSeconds();
-    window.pollEvents();
-    audio.update();
+    
+    // Handle events for ChatUI
+    sf::Event event;
+    while (window.Handle().pollEvent(event)) {
+        // Window close event
+        if (event.type == sf::Event::Closed) {
+            window.Handle().close();
+        }
+        
+        // Handle Escape key
+        if (event.type == sf::Event::KeyPressed && event.key.code == sf::Keyboard::Escape) {
+            if (chatUI.isVisible()) {
+                chatUI.hide();
+                continue;
+            } else {
+                window.Handle().close();
+            }
+        }
+        
+        // If chat is visible, let it handle all events first
+        if (chatUI.isVisible()) {
+            // Handle Enter key for toggling focus/sending
+            if (event.type == sf::Event::KeyPressed) {
+                if (event.key.code == sf::Keyboard::Return || event.key.code == sf::Keyboard::Enter) {
+                    if (!chatToggleKeyPressed) {
+                        chatUI.handleEvent(event);
+                        chatToggleKeyPressed = true;
+                    }
+                    continue;
+                }
+            }
+            
+            // Reset toggle flag when key released
+            if (event.type == sf::Event::KeyReleased) {
+                if (event.key.code == sf::Keyboard::Return || event.key.code == sf::Keyboard::Enter) {
+                    chatToggleKeyPressed = false;
+                }
+            }
+            
+            // Pass all events to ChatUI when visible
+            chatUI.handleEvent(event);
+        } else {
+            // Chat not visible - check for Enter to open it
+            if (event.type == sf::Event::KeyPressed) {
+                if (event.key.code == sf::Keyboard::Return || event.key.code == sf::Keyboard::Enter) {
+                    if (!chatToggleKeyPressed) {
+                        chatUI.show();
+                        chatToggleKeyPressed = true;
+                    }
+                    continue;
+                }
+            }
+            
+            if (event.type == sf::Event::KeyReleased) {
+                if (event.key.code == sf::Keyboard::Return || event.key.code == sf::Keyboard::Enter) {
+                    chatToggleKeyPressed = false;
+                }
+            }
+        }
+    }
+    
+    // audio.update();  // Audio disabled
         if (mapSprite) {
             rtype::manageViewMap(*mapSprite, mapPos, mapSpeed, dt);
         }
@@ -176,13 +275,14 @@ void GuiApp::run()
         }
 
     {
-    // Ne pas traiter les inputs du jeu si le chat est focus
-    auto actions = input.poll();
-        
-        // Toujours envoyer un message d'input, même si aucune action
-        int8_t dx = 0;
-        int8_t dy = 0;
-        uint8_t shoot = 0;
+    // Préparer les inputs
+    int8_t dx = 0;
+    int8_t dy = 0;
+    uint8_t shoot = 0;
+    
+    // Ne poll et traiter les inputs QUE si le chat est fermé
+    if (!chatUI.isFocused() && !chatUI.isVisible()) {
+        auto actions = input.poll();
 
         for (auto& action : actions) {
             switch (action) {
@@ -193,43 +293,47 @@ void GuiApp::run()
                 case InputType::SHOOT: shoot = 2; break;
                  shoot = 2;
             // Jouer le son de tir
-            audio.playSound("shoot", 100.f);  // Volume à 50%
+            // audio.playSound("shoot", 100.f);  // Audio disabled
             break;
             }
         }
-        
-        InputMsg msg{};
-        msg.playerId = static_cast<uint8_t>(playerId >= 0 ? playerId : 0); // Utiliser le clientId reçu
-        msg.shoot = shoot;
-        msg.dx = dx;
-        msg.dy = dy;
+    }
+    // Si le chat est ouvert, on envoie des inputs neutres (0,0,0)
+    // pour que le serveur sache que le joueur est toujours connecté
+    
+    // Toujours envoyer les inputs au serveur (même si neutres)
+    InputMsg msg{};
+    msg.playerId = static_cast<uint8_t>(playerId >= 0 ? playerId : 0);
+    msg.shoot = shoot;
+    msg.dx = dx;
+    msg.dy = dy;
 
-        // Debug: log les inputs envoyés toutes les 60 frames
-        static int inputLogCounter = 0;
-        if ((++inputLogCounter % 60) == 0 && (dx != 0 || dy != 0 || shoot != 0)) {
-            std::cout << "[Client] Sending INPUT with playerId=" << static_cast<int>(msg.playerId)
-                      << " dx=" << static_cast<int>(dx)
-                      << " dy=" << static_cast<int>(dy)
-                      << " shoot=" << static_cast<int>(shoot) << std::endl;
-        }
+    // Debug: log les inputs envoyés toutes les 60 frames
+    static int inputLogCounter = 0;
+    if ((++inputLogCounter % 60) == 0 && (dx != 0 || dy != 0 || shoot != 0)) {
+        std::cout << "[Client] Sending INPUT with playerId=" << static_cast<int>(msg.playerId)
+                  << " dx=" << static_cast<int>(dx)
+                  << " dy=" << static_cast<int>(dy)
+                  << " shoot=" << static_cast<int>(shoot) << std::endl;
+    }
 
-        auto payload = Serializer::serializeInput(msg);
-        auto sendStatus = socket.send(payload.data(), payload.size(), serverIp, serverPort);
-        static int inputSendCounter = 0;
-        static int consecutiveInputErrors = 0;
-        if (sendStatus != sf::Socket::Status::Done) {
-            consecutiveInputErrors++;
-            std::cerr << "[GuiApp] INPUT send failed status=" << statusToString(sendStatus)
-                      << " localPort=" << socket.getLocalPort()
-                      << " target=" << serverIp << ":" << serverPort
-                      << " consecutiveFailures=" << consecutiveInputErrors << std::endl;
-        } else if ((++inputSendCounter % 60) == 0) {
-            consecutiveInputErrors = 0;
-            std::cout << "INPUT envoyé (sample) dx=" << static_cast<int>(dx)
-                      << " dy=" << static_cast<int>(dy)
-                      << " shoot=" << static_cast<int>(shoot)
-                      << " to " << serverIp << ":" << serverPort << std::endl;
-        }
+    auto payload = Serializer::serializeInput(msg);
+    auto sendStatus = socket.send(payload.data(), payload.size(), serverIp, serverPort);
+    static int inputSendCounter = 0;
+    static int consecutiveInputErrors = 0;
+    if (sendStatus != sf::Socket::Status::Done) {
+        consecutiveInputErrors++;
+        std::cerr << "[GuiApp] INPUT send failed status=" << statusToString(sendStatus)
+                  << " localPort=" << socket.getLocalPort()
+                  << " target=" << serverIp << ":" << serverPort
+                  << " consecutiveFailures=" << consecutiveInputErrors << std::endl;
+    } else if ((++inputSendCounter % 60) == 0) {
+        consecutiveInputErrors = 0;
+        std::cout << "INPUT envoyé (sample) dx=" << static_cast<int>(dx)
+                  << " dy=" << static_cast<int>(dy)
+                  << " shoot=" << static_cast<int>(shoot)
+                  << " to " << serverIp << ":" << serverPort << std::endl;
+    }
     }
         // Non-blocking receive for hub messages and snapshots
         {
