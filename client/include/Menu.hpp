@@ -18,17 +18,22 @@ class Menu {
 public:
     Menu();
     void loadFont(const std::string& path);
-
     void handleEvent(const sf::Event& event);
     void draw(sf::RenderWindow& window);
 
     MenuAction getAction() const;
+    std::string getPlayerName() const;
 
 private:
     sf::Font font;
     sf::Text title;
     sf::Text startOption;
     sf::Text quitOption;
+    sf::Text nameLabel;
+    sf::Text nameInput;
+    std::string playerName;
     int selectedIndex;
+    MenuAction action = MenuAction::NONE;
+    bool caretVisible = true;
 };
 #endif
