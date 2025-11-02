@@ -6,8 +6,9 @@ file(GLOB_RECURSE CLIENT_HEADERS CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/include/*.hpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/include/*.h")
 
-# Remove AudioManager.cpp from sources (audio disabled)
-list(REMOVE_ITEM CLIENT_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/AudioManager.cpp")
+# Include AudioManager.cpp so audio can be enabled
+# If you want to disable audio, uncomment the next line
+# list(REMOVE_ITEM CLIENT_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/AudioManager.cpp")
 
 add_executable(r-type_client ${CLIENT_SOURCES} ${CLIENT_HEADERS})
 
