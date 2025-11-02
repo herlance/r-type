@@ -18,6 +18,8 @@
 #include "../include/SnapshotParser.hpp"
 #include "../../engine/include/network/serialisation.hpp"
 #include "../../engine/include/network/NetMessage.hpp"
+#include "../../engine/include/network/ChatMessage.hpp"
+#include "../../engine/include/network/ChatSerializer.hpp"
 
 
 GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title,
@@ -174,7 +176,9 @@ void GuiApp::run()
         }
 
     {
+    // Ne pas traiter les inputs du jeu si le chat est focus
     auto actions = input.poll();
+        
         // Toujours envoyer un message d'input, même si aucune action
         int8_t dx = 0;
         int8_t dy = 0;
@@ -322,6 +326,45 @@ void GuiApp::run()
                                 }
                                 break;
                             }
+                            case MessageType::CHAT: {
+                                // Recevoir un message de chat
+                                const void* packetData = packet.getData();
+                                std::size_t packetSize = packet.getDataSize();
+                                
+                                if (packetSize > 1) {
+                                    // Extraire les données après le type de message
+                                    std::vector<uint8_t> chatData(
+                                        static_cast<const uint8_t*>(packetData) + 1,
+                                        static_cast<const uint8_t*>(packetData) + packetSize
+                                    );
+                                    
+                                    try {
+                                        // Désérialiser le message
+                                        ChatMessage msg = ChatSerializer::deserialize(chatData);
+                                        
+                                        // Ne pas afficher notre propre message (déjà affiché localement)
+                                        if (msg.senderId != playerId) {
+                                            // Choisir la couleur selon le type
+                                            sf::Color msgColor = sf::Color::White;
+                                            if (msg.type == ChatMessageType::SYSTEM) {
+                                                msgColor = sf::Color::Yellow;
+                                            } else if (msg.type == ChatMessageType::PRIVATE) {
+                                                msgColor = sf::Color::Magenta;
+                                            } else if (msg.type == ChatMessageType::GLOBAL) {
+                                                msgColor = sf::Color::Green;
+                                            }
+                                            
+                                            // Afficher dans l'UI
+                                            chatUI.addMessage(msg.senderName, msg.content, msgColor);
+                                            std::cout << "[CHAT] Received from " << msg.senderName 
+                                                      << ": " << msg.content << std::endl;
+                                        }
+                                    } catch (const std::exception& e) {
+                                        std::cerr << "[CHAT] Failed to deserialize message: " << e.what() << std::endl;
+                                    }
+                                }
+                                break;
+                            }
                             default:
                                 std::cout << "Received unexpected game message type "
                                           << static_cast<int>(messageType) << std::endl;
@@ -406,6 +449,9 @@ void GuiApp::run()
                 window.Handle().draw(text);
             }
         }
+        
+        // Render chat UI (always last, so it appears on top)
+        chatUI.render(window.Handle());
 
         window.display();
         std::this_thread::sleep_for(std::chrono::milliseconds(8));

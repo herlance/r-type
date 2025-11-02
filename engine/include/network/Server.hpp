@@ -78,6 +78,7 @@ private:
     std::function<void(const sockaddr_in&, socklen_t, const HelloMsg&)> _onClientHello;       ///< Callback HELLO
     std::function<void(const sockaddr_in&, socklen_t)> _onClientDisconnect;  ///< Callback DISCONNECT
     std::function<void(const sockaddr_in&, socklen_t, const InputMsg&)> _onClientInput; ///< Callback INPUT
+    std::function<void(const sockaddr_in&, socklen_t, const std::vector<uint8_t>&)> _onClientChat; ///< Callback CHAT
 
 public:
     /**
@@ -134,6 +135,20 @@ public:
      * @param callback Fonction à exécuter
      */
     void setOnClientInput(std::function<void(const sockaddr_in&, socklen_t, const InputMsg&)> callback) { _onClientInput = std::move(callback); }
+
+    /**
+     * @brief Définit le callback à appeler lorsqu'un client envoie un message CHAT
+     * @param callback Fonction à exécuter avec les données brutes du message
+     */
+    void setOnClientChat(std::function<void(const sockaddr_in&, socklen_t, const std::vector<uint8_t>&)> callback) { _onClientChat = std::move(callback); }
+
+    /**
+     * @brief Envoie des données brutes à un client
+     * @param data Pointeur vers les données
+     * @param size Taille des données
+     * @param addr Adresse du client
+     */
+    void sendRaw(const void* data, size_t size, const sockaddr_in& addr);
 };
 
 #endif /* SERVER_HPP */

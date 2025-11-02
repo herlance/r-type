@@ -217,7 +217,7 @@ void Server::run()
 
                 case MessageType::INPUT:
                     /**
-                     * Message d’entrée du joueur (déplacements, tir, etc.).
+                     * Message d'entrée du joueur (déplacements, tir, etc.).
                      * On désérialise le message pour obtenir les données de commande.
                      */
                     if (_onClientInput) {
@@ -229,6 +229,18 @@ void Server::run()
                         } catch (const std::exception& e) {
                             std::cerr << "Erreur de désérialisation INPUT: " << e.what() << std::endl;
                         }
+                    }
+                    break;
+
+                case MessageType::CHAT:
+                    /**
+                     * Message de chat envoyé par un joueur.
+                     * Les données brutes sont passées au callback pour traitement.
+                     */
+                    if (_onClientChat) {
+                        // Passer les données brutes (sans le premier byte du type de message)
+                        std::vector<uint8_t> chatData(buffer + 1, buffer + bytes_received);
+                        _onClientChat(client_addr, addr_len, chatData);
                     }
                     break;
 
@@ -323,5 +335,31 @@ void Server::sendSnapshot(sockaddr_in& client_addr, socklen_t addr_len, const Sn
     } else {
         std::cout << "SNAPSHOT envoyé (" << sent << " bytes, entities="
                   << static_cast<int>(snapshot.entityCount) << ")" << std::endl;
+    }
+}
+
+/**
+ * @brief Envoie des données brutes à un client
+ * @param data Pointeur vers les données
+ * @param size Taille des données
+ * @param addr Adresse du client
+ */
+void Server::sendRaw(const void* data, size_t size, const sockaddr_in& addr) {
+    socklen_t addr_len = sizeof(sockaddr_in);
+    
+#ifdef _WIN32
+    int sent = sendto(sock, reinterpret_cast<const char*>(data), static_cast<int>(size), 0,
+                      (struct sockaddr*)&addr, addr_len);
+#else
+    ssize_t sent = sendto(sock, data, size, 0,
+                          (struct sockaddr*)&addr, addr_len);
+#endif
+
+    if (sent < 0) {
+#ifdef _WIN32
+        std::cerr << "[Server] sendRaw failed: " << WSAGetLastError() << std::endl;
+#else
+        std::cerr << "[Server] sendRaw failed: " << std::strerror(errno) << std::endl;
+#endif
     }
 }

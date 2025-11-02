@@ -42,6 +42,7 @@
     #include "../include/InputManager.hpp"
     #include "../include/Network.hpp"
     #include "../include/SnapshotStruct.hpp"
+    #include "../include/ChatUI.hpp"
    
 
 class GuiApp {
@@ -91,6 +92,10 @@ private:
     bool heartbeatStarted = false;
     std::chrono::steady_clock::time_point lastHeartbeat;
     // (debug toggles removed - not used in current build)
+    
+    // Chat UI
+    rtype::ChatUI chatUI;
+    bool chatToggleKeyPressed = false;  // Pour éviter les toggles multiples
 };
 
 #endif

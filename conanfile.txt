@@ -6,6 +6,7 @@ gtest/1.14.0
 
 [options]
 sfml/*:shared=True
+sfml/*:audio=False
 
 [generators]
 CMakeToolchain

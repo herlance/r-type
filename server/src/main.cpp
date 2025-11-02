@@ -17,6 +17,8 @@
 #include "../../engine/include/network/Server.hpp"
 #include "../../engine/include/network/NetMessage.hpp"
 #include "../../engine/include/network/serialisation.hpp"
+#include "../../engine/include/network/ChatMessage.hpp"
+#include "../../engine/include/network/ChatSerializer.hpp"
 
 #include <atomic>
 #include <chrono>
@@ -177,6 +179,38 @@ static int runServer(int ac, char** av)
                     gameState.processInput(clientId, InputType::SHOOT);
             } else {
                 std::cout << "[Server] INPUT reçu pour endpoint inconnu " << key << std::endl;
+            }
+        });
+
+        // Handler pour les messages de chat
+        gameServer.setOnClientChat([&](const sockaddr_in& addr, socklen_t addrLen, const std::vector<uint8_t>& chatData) {
+            (void)addrLen;
+            try {
+                // Désérialiser le message reçu
+                ChatMessage msg = ChatSerializer::deserialize(chatData);
+                
+                auto key = endpointKey(addr);
+                if (auto it = endpointMap.find(key); it != endpointMap.end()) {
+                    std::cout << "[Server] CHAT from " << msg.senderName << ": " << msg.content << std::endl;
+                    
+                    // Broadcast le message à tous les clients connectés
+                    std::vector<uint8_t> packet;
+                    packet.push_back(static_cast<uint8_t>(MessageType::CHAT));
+                    
+                    std::vector<uint8_t> serialized = ChatSerializer::serialize(msg);
+                    packet.insert(packet.end(), serialized.begin(), serialized.end());
+                    
+                    // Envoyer à tous les clients
+                    for (const auto& [clientKey, clientInfo] : endpointMap) {
+                        gameServer.sendRaw(packet.data(), packet.size(), clientInfo.addr);
+                    }
+                    
+                    std::cout << "[Server] Broadcasted chat message to " << endpointMap.size() << " clients" << std::endl;
+                } else {
+                    std::cout << "[Server] CHAT from unknown endpoint " << key << std::endl;
+                }
+            } catch (const std::exception& e) {
+                std::cerr << "[Server] Failed to process chat message: " << e.what() << std::endl;
             }
         });
 

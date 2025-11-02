@@ -62,7 +62,8 @@ enum class MessageType : uint8_t {
     HELLO_ACK = 0x02,   ///< Accusé de réception d'un HELLO
     INPUT = 0x03,       ///< Message d'entrée utilisateur (input)
     SNAPSHOT = 0x04,    ///< Snapshot de l'état du jeu
-    DISCONNECT = 0x05   ///< Message de déconnexion
+    DISCONNECT = 0x05,  ///< Message de déconnexion
+    CHAT = 0x06         ///< Message de chat/messagerie
 };
 
 /**
