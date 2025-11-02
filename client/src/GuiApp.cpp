@@ -18,6 +18,8 @@
 #include "../include/SnapshotParser.hpp"
 #include "../../engine/include/network/serialisation.hpp"
 #include "../../engine/include/network/NetMessage.hpp"
+#include "../../engine/include/network/ChatMessage.hpp"
+#include "../../engine/include/network/ChatSerializer.hpp"
 
 
 GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title,
@@ -112,6 +114,42 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
     // } else {
     //     audio.playMusic("bgm", true, 20.f);
     // }
+    
+    // Initialize chat UI
+    chatUI.initialize(window.Handle());
+    chatUI.setOnSendMessage([this](const std::string& message) {
+        std::cout << "[ChatUI] Sending message: " << message << std::endl;
+        
+        // Afficher le message localement immédiatement (feedback visuel)
+        std::string playerName = "Player" + std::to_string(playerId >= 0 ? playerId + 1 : 0);
+        chatUI.addMessage(playerName, message, sf::Color::Cyan);
+        
+        // Créer le ChatMessage
+        ChatMessage chatMsg;
+        chatMsg.type = ChatMessageType::ROOM;  // Messages de room par défaut
+        chatMsg.senderId = playerId >= 0 ? playerId : 0;
+        chatMsg.senderName = playerName;
+        chatMsg.content = message;
+        chatMsg.roomId = 0;  // Room par défaut
+        chatMsg.recipientId = -1;
+        chatMsg.timestamp = std::chrono::system_clock::now().time_since_epoch().count();
+        
+        // Sérialiser le message
+        std::vector<uint8_t> serialized = ChatSerializer::serialize(chatMsg);
+        
+        // Créer le paquet réseau : MessageType::CHAT (0x06) + données sérialisées
+        std::vector<uint8_t> packet;
+        packet.push_back(static_cast<uint8_t>(MessageType::CHAT));
+        packet.insert(packet.end(), serialized.begin(), serialized.end());
+        
+        // Envoyer au serveur
+        auto sendStatus = socket.send(packet.data(), packet.size(), serverIp, serverPort);
+        if (sendStatus == sf::Socket::Done) {
+            std::cout << "[ChatUI] ✓ Message sent to server successfully" << std::endl;
+        } else {
+            std::cerr << "[ChatUI] ✗ Failed to send message to server" << std::endl;
+        }
+    });
 }
 
 GuiApp::~GuiApp()
@@ -140,7 +178,45 @@ void GuiApp::run()
     };
     while (running && window.isOpen()) {
     float dt = clock.restart().asSeconds();
-        window.pollEvents();
+        
+        // Handle SFML events for chat
+        sf::Event event;
+        while (window.Handle().pollEvent(event)) {
+            if (event.type == sf::Event::Closed) {
+                window.Handle().close();
+            }
+            
+            // Toggle chat with 'Enter' key (only if not focused)
+            if (event.type == sf::Event::KeyPressed && event.key.code == sf::Keyboard::Enter) {
+                if (!chatUI.isFocused() && !chatToggleKeyPressed) {
+                    chatUI.toggle();
+                    chatToggleKeyPressed = true;
+                    std::cout << "[Chat] Toggled with Enter, visible=" << chatUI.isVisible() << std::endl;
+                }
+            }
+            if (event.type == sf::Event::KeyReleased && event.key.code == sf::Keyboard::Enter) {
+                chatToggleKeyPressed = false;
+            }
+            
+            // Close chat with Escape
+            if (event.type == sf::Event::KeyPressed && event.key.code == sf::Keyboard::Escape) {
+                if (chatUI.isVisible()) {
+                    // Close chat if it's open
+                    chatUI.hide();
+                    std::cout << "[Chat] Closed with Escape" << std::endl;
+                } else {
+                    // Close game if chat is not open
+                    window.Handle().close();
+                }
+            }
+            
+            // Pass events to chat UI (handles Enter for sending when focused)
+            chatUI.handleEvent(event);
+        }
+        
+        // Update chat UI
+        chatUI.update(dt);
+        
         // audio.update();  // Disabled for now
         if (mapSprite) {
             rtype::manageViewMap(*mapSprite, mapPos, mapSpeed, dt);
@@ -171,20 +247,28 @@ void GuiApp::run()
         }
 
     {
+    // Ne pas traiter les inputs du jeu si le chat est focus
     auto actions = input.poll();
+        
         // Toujours envoyer un message d'input, même si aucune action
         int8_t dx = 0;
         int8_t dy = 0;
         uint8_t shoot = 0;
 
-        for (auto& action : actions) {
-            switch (action) {
-                case InputType::LEFT: dx = -1; break;
-                case InputType::RIGHT: dx = 1; break;
-                case InputType::UP: dy = -1; break;
-                case InputType::DOWN: dy = 1; break;
-                case InputType::SHOOT: shoot = 2; break;
+        // Seulement traiter les inputs si le chat n'est pas focus OU pas visible
+        if (!chatUI.isFocused() && !chatUI.isVisible()) {
+            for (auto& action : actions) {
+                switch (action) {
+                    case InputType::LEFT: dx = -1; break;
+                    case InputType::RIGHT: dx = 1; break;
+                    case InputType::UP: dy = -1; break;
+                    case InputType::DOWN: dy = 1; break;
+                    case InputType::SHOOT: shoot = 2; break;
+                }
             }
+        } else {
+            // Si le chat est visible ou focus, ignorer tous les inputs du jeu
+            // On vide juste la liste d'actions sans les traiter
         }
         
         InputMsg msg{};
@@ -315,6 +399,45 @@ void GuiApp::run()
                                 }
                                 break;
                             }
+                            case MessageType::CHAT: {
+                                // Recevoir un message de chat
+                                const void* packetData = packet.getData();
+                                std::size_t packetSize = packet.getDataSize();
+                                
+                                if (packetSize > 1) {
+                                    // Extraire les données après le type de message
+                                    std::vector<uint8_t> chatData(
+                                        static_cast<const uint8_t*>(packetData) + 1,
+                                        static_cast<const uint8_t*>(packetData) + packetSize
+                                    );
+                                    
+                                    try {
+                                        // Désérialiser le message
+                                        ChatMessage msg = ChatSerializer::deserialize(chatData);
+                                        
+                                        // Ne pas afficher notre propre message (déjà affiché localement)
+                                        if (msg.senderId != playerId) {
+                                            // Choisir la couleur selon le type
+                                            sf::Color msgColor = sf::Color::White;
+                                            if (msg.type == ChatMessageType::SYSTEM) {
+                                                msgColor = sf::Color::Yellow;
+                                            } else if (msg.type == ChatMessageType::PRIVATE) {
+                                                msgColor = sf::Color::Magenta;
+                                            } else if (msg.type == ChatMessageType::GLOBAL) {
+                                                msgColor = sf::Color::Green;
+                                            }
+                                            
+                                            // Afficher dans l'UI
+                                            chatUI.addMessage(msg.senderName, msg.content, msgColor);
+                                            std::cout << "[CHAT] Received from " << msg.senderName 
+                                                      << ": " << msg.content << std::endl;
+                                        }
+                                    } catch (const std::exception& e) {
+                                        std::cerr << "[CHAT] Failed to deserialize message: " << e.what() << std::endl;
+                                    }
+                                }
+                                break;
+                            }
                             default:
                                 std::cout << "Received unexpected game message type "
                                           << static_cast<int>(messageType) << std::endl;
@@ -399,6 +522,9 @@ void GuiApp::run()
                 window.Handle().draw(text);
             }
         }
+        
+        // Render chat UI (always last, so it appears on top)
+        chatUI.render(window.Handle());
 
         window.display();
         std::this_thread::sleep_for(std::chrono::milliseconds(8));
