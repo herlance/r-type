@@ -52,7 +52,8 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
         std::cout << " (hub " << hubPort << ")";
     }
     std::cout << std::endl;
-    sendHello();
+    // NOTE: do not send HELLO here. sendHello(playerName) will be called
+    // after the player chooses "Play" in the client-side menu.
     
     mapPos = {0.f, 0.f};
     if (!mapTexture.loadFromFile("ressources/map.png")) {
@@ -527,10 +528,11 @@ void GuiApp::renderVictoryScreen() {
     }
 }
 
-void GuiApp::sendHello()
+// Note: parameterless sendHello was removed. Use sendHello(playerName) instead.
+
+void GuiApp::sendHello(const std::string& playerName)
 {
     const unsigned short localPort = socket.getLocalPort();
-    const std::string playerName = "Player";
 
     // Send HELLO to hub for matchmaking/state tracking.
     sf::Packet hubPacket;
@@ -540,7 +542,7 @@ void GuiApp::sendHello()
         std::cerr << "[GuiApp] Failed to send HELLO to hub on port " << hubPort << std::endl;
     } else {
         std::cout << "[GuiApp] HELLO sent to hub on port " << hubPort
-                  << " from local port " << localPort << std::endl;
+                  << " from local port " << localPort << " name=" << playerName << std::endl;
     }
 
     // Also send HELLO directly to the game server using the shared serializer.
@@ -553,4 +555,10 @@ void GuiApp::sendHello()
     } else {
         std::cout << "[GuiApp] HELLO sent to game server on port " << serverPort << std::endl;
     }
+}
+
+void GuiApp::startMatchmaking(const std::string& playerName)
+{
+    // Called after the client-side menu reports the player is ready.
+    sendHello(playerName);
 }

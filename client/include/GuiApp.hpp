@@ -49,11 +49,13 @@ public:
     GuiApp(unsigned int width, unsigned int height, const std::string& title, const std::string& serverIp, unsigned short gamePort, unsigned short hubPort);
     ~GuiApp();
     void run();
+    // Start matchmaking / hub registration with the given player name (call after menu selection)
+    void startMatchmaking(const std::string& playerName);
 
 private:
     void updateScoreAndLivesDisplay();
     void renderVictoryScreen();
-    void sendHello();
+    void sendHello(const std::string& playerName);
     Window window;
     // AudioManager audio;  // Disabled for now
     InputManager input;
