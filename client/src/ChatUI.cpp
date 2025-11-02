@@ -66,13 +66,15 @@ void ChatUI::toggle() {
 
 void ChatUI::show() {
     _visible = true;
-    _focused = false; // Don't auto-focus, wait for user to click or start typing
+    _focused = true; // Auto-focus when showing chat
+    std::cout << "[ChatUI] Chat opened and focused, ready to type" << std::endl;
 }
 
 void ChatUI::hide() {
     _visible = false;
     _focused = false;
     _currentInput.clear();
+    std::cout << "[ChatUI] Chat closed, game inputs should work now" << std::endl;
 }
 
 void ChatUI::handleEvent(const sf::Event& event) {
@@ -80,7 +82,7 @@ void ChatUI::handleEvent(const sf::Event& event) {
 
     if (event.type == sf::Event::KeyPressed) {
         // Enter focuses input or sends message
-        if (event.key.code == sf::Keyboard::Enter) {
+        if (event.key.code == sf::Keyboard::Return || event.key.code == sf::Keyboard::Enter) {
             if (_focused) {
                 // Si on est déjà focus, envoyer le message
                 sendCurrentMessage();

@@ -68,11 +68,15 @@ int main(int ac, char* av[])
         }
 
         if (menu.getAction() == MenuAction::QUIT) {
+            menuWindow.close();
             return 0;
         }
 
         std::string playerName = menu.getPlayerName();
         if (playerName.empty()) playerName = "Player";
+
+        // Fermer la fenêtre du menu avant de démarrer le jeu
+        menuWindow.close();
 
         GuiApp app(2560, 1600, "R-Type - Client", serverIp, gamePort, hubPort);
         app.startMatchmaking(playerName);
