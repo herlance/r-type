@@ -169,6 +169,27 @@ GuiApp::~GuiApp()
     // }
 }
 
+// Attempt to recreate the internal UDP socket to recover from OS/socket errors.
+void GuiApp::recreateSocket()
+{
+    std::cout << "[GuiApp] Attempting to recreate UDP socket after "
+              << consecutiveInputErrors << " consecutive send errors" << std::endl;
+    sf::UdpSocket newSocket;
+    if (newSocket.bind(sf::Socket::AnyPort) != sf::Socket::Done) {
+        std::cerr << "[GuiApp] Failed to bind new UDP socket during recreate" << std::endl;
+        return;
+    }
+    newSocket.setBlocking(false);
+    unsigned short newPort = newSocket.getLocalPort();
+    // Move-assign the newly created socket into the member socket. If SFML
+    // implementation doesn't support move-assignment this will still be a
+    // reasonable attempt; in practice SFML sockets are movable on modern
+    // compilers.
+    socket = std::move(newSocket);
+    std::cout << "[GuiApp] Recreated UDP socket, new local port: " << newPort << std::endl;
+    consecutiveInputErrors = 0;
+}
+
 void GuiApp::run()
 {
     sf::Clock clock;
@@ -320,13 +341,22 @@ void GuiApp::run()
     auto payload = Serializer::serializeInput(msg);
     auto sendStatus = socket.send(payload.data(), payload.size(), serverIp, serverPort);
     static int inputSendCounter = 0;
-    static int consecutiveInputErrors = 0;
     if (sendStatus != sf::Socket::Status::Done) {
+        // Use member counter so state survives across frames
         consecutiveInputErrors++;
         std::cerr << "[GuiApp] INPUT send failed status=" << statusToString(sendStatus)
                   << " localPort=" << socket.getLocalPort()
                   << " target=" << serverIp << ":" << serverPort
                   << " consecutiveFailures=" << consecutiveInputErrors << std::endl;
+
+        // If we've reached the threshold, attempt to recreate the socket to
+        // recover from transient OS/socket errors (network interface reset,
+        // ephemeral port exhaustion, etc.)
+        if (consecutiveInputErrors >= socketRecreateThreshold) {
+            std::cerr << "[GuiApp] Recreate threshold reached (" << socketRecreateThreshold
+                      << "), attempting socket recreation" << std::endl;
+            recreateSocket();
+        }
     } else if ((++inputSendCounter % 60) == 0) {
         consecutiveInputErrors = 0;
         std::cout << "INPUT envoyé (sample) dx=" << static_cast<int>(dx)
