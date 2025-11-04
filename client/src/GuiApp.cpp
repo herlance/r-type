@@ -548,14 +548,12 @@ void GuiApp::run()
                                 std::size_t packetSize = packet.getDataSize();
                                 
                                 if (packetSize > 1) {
-                                    // Extraire les données après le type de message
                                     std::vector<uint8_t> chatData(
                                         static_cast<const uint8_t*>(packetData) + 1,
                                         static_cast<const uint8_t*>(packetData) + packetSize
                                     );
                                     
                                     try {
-                                        // Désérialiser le message
                                         ChatMessage msg = ChatSerializer::deserialize(chatData);
                                         
                                         // Ne pas afficher notre propre message (déjà affiché localement)
@@ -571,12 +569,11 @@ void GuiApp::run()
                                             }
                                             
                                             // Afficher dans l'UI
-                                            chatUI.addMessage(msg.senderName, msg.content, msgColor);
-                                            std::cout << "[CHAT] Received from " << msg.senderName 
+                                            chatUI.addMessage(msg.senderName, msg.content, msgColor); 
                                                       << ": " << msg.content << std::endl;
                                         }
                                     } catch (const std::exception& e) {
-                                        std::cerr << "[CHAT] Failed to deserialize message: " << e.what() << std::endl;
+                                        std::cerr << "Failed to deserialize message: " << e.what() << std::endl;
                                     }
                                 }
                                 break;
@@ -602,7 +599,7 @@ void GuiApp::run()
         // Debug: log player count every 60 frames
         static int debugFrameCounter = 0;
         if ((++debugFrameCounter % 60) == 0 && !currentSnapshot.players.empty()) {
-            std::cout << "[Client] Drawing " << currentSnapshot.players.size() << " players:" << std::endl;
+            std::cout << "Client Drawing " << currentSnapshot.players.size() << " players:" << std::endl;
             for (const auto& p : currentSnapshot.players) {
                 std::cout << "  Player ID " << p.id << " at (" << p.x << ", " << p.y << ")" << std::endl;
             }
@@ -610,9 +607,7 @@ void GuiApp::run()
         
         const bool fontReady = statsTitle.has_value();
 
-        // Draw players avec sprite et afficher leur nom au-dessus du vaisseau
         for (const auto& p : currentSnapshot.players) {
-            // If we're hiding other players, skip drawing any player that's not the chosen display one
             if (hideOtherPlayers && displayPlayerId >= 0 && static_cast<int>(p.id) != displayPlayerId) {
                 continue;
             }
@@ -642,7 +637,7 @@ void GuiApp::run()
                 nameText.setOrigin(bounds.left + bounds.width / 2.f, bounds.top + bounds.height);
                 nameText.setPosition(labelPos);
 
-                // If hiding others, highlight the chosen displayPlayerId instead of playerId
+  
                 if (hideOtherPlayers && displayPlayerId >= 0) {
                     if (static_cast<int>(p.id) == displayPlayerId) {
                         nameText.setFillColor(sf::Color::Yellow);
@@ -653,7 +648,6 @@ void GuiApp::run()
                 window.Handle().draw(nameText);
             }
         }
-        // Draw enemies avec sprite
         for (const auto& e : currentSnapshot.enemies) {
             sf::Sprite r(enemyTexture);
             r.setOrigin(sf::Vector2f{enemyTexture.getSize().x / 2.f, enemyTexture.getSize().y / 2.f});
@@ -688,7 +682,6 @@ void GuiApp::run()
 
         // Draw in-app menu if active
         if (showingMenu) {
-            // darken underlying scene a bit
             sf::RectangleShape bg(sf::Vector2f(static_cast<float>(window.Handle().getSize().x), static_cast<float>(window.Handle().getSize().y)));
             bg.setFillColor(sf::Color(0,0,0,200));
             window.Handle().draw(bg);
@@ -710,9 +703,7 @@ void GuiApp::updateScoreAndLivesDisplay() {
     std::vector<int> playerIds;
     playerIds.reserve(currentSnapshot.playerScores.size() + currentSnapshot.playerLives.size());
 
-    // If we're hiding others, only include the chosen display player id (if available)
     if (hideOtherPlayers && displayPlayerId >= 0) {
-        // Ensure display id exists in either scores or lives maps
         bool hasScore = currentSnapshot.playerScores.count(displayPlayerId) != 0;
         bool hasLives = currentSnapshot.playerLives.count(displayPlayerId) != 0;
         if (hasScore || hasLives) {
@@ -858,9 +849,9 @@ void GuiApp::sendHello(const std::string& playerName)
     hubPacket << static_cast<sf::Uint8>(0x01); // HubMessageType::Hello
     hubPacket << playerName;
     if (socket.send(hubPacket, serverIp, hubPort) != sf::Socket::Done) {
-        std::cerr << "[GuiApp] Failed to send HELLO to hub on port " << hubPort << std::endl;
+        std::cerr << "Failed to send HELLO to hub on port " << hubPort << std::endl;
     } else {
-        std::cout << "[GuiApp] HELLO sent to hub on port " << hubPort
+        std::cout << "HELLO sent to hub on port " << hubPort
                   << " from local port " << localPort << " name=" << playerName << std::endl;
     }
 
@@ -886,12 +877,10 @@ void GuiApp::sendDisconnect()
             p << static_cast<sf::Uint8>(0x06); // HubMessageType::Disconnect
             p << static_cast<sf::Int32>(idToSend);
             if (socket.send(p, serverIp, hubPort) != sf::Socket::Done) {
-                std::cerr << "[GuiApp] Failed to send DISCONNECT to hub" << std::endl;
             } else {
-                std::cout << "[GuiApp] Sent DISCONNECT to hub for playerId=" << idToSend << std::endl;
+                std::cout << "GuiApp Sent DISCONNECT to hub for playerId=" << idToSend << std::endl;
             }
         } else {
-            std::cout << "[GuiApp] No known playerId to notify hub about (skipping hub DISCONNECT)" << std::endl;
         }
     }
 
@@ -899,16 +888,14 @@ void GuiApp::sendDisconnect()
     std::vector<uint8_t> buf;
     buf.push_back(static_cast<uint8_t>(MessageType::DISCONNECT));
     if (socket.send(buf.data(), buf.size(), serverIp, serverPort) != sf::Socket::Done) {
-        std::cerr << "[GuiApp] Failed to send DISCONNECT to game server" << std::endl;
+        std::cerr << "Failed to send DISCONNECT to game server" << std::endl;
     } else {
-        std::cout << "[GuiApp] Sent DISCONNECT to game server" << std::endl;
+        std::cout << "Sent DISCONNECT to game server" << std::endl;
     }
 }
 
 void GuiApp::startMatchmaking(const std::string& playerName)
 {
-    // Called after the client-side menu reports the player is ready.
-    // Save for potential restart after game over
     savedPlayerName = playerName;
     sendHello(playerName);
 }
