@@ -150,7 +150,7 @@ Entity GameEngine::createEnemyMissile(float x, float y, float vx, float vy) {
     // S'assurer que le missile part bien vers la gauche par défaut si vx==0
     if (auto vel = _registry.getComponent<VelocityComponent>(missile)) {
         if (vel->getVx() == 0.f && vx == 0.f) {
-            vel->setVx(-300.0f);
+            vel->setVx(-200.0f);  // Réduit de -300 à -200
         }
     }
     
