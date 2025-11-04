@@ -69,6 +69,7 @@ private:
     sf::Texture playerTexture;
     sf::Texture enemyTexture;
     sf::Texture missileTexture;
+    sf::Texture enemyMissileTexture;  // Texture pour les missiles ennemis
     sf::Vector2f mapPos;
     float mapSpeed = 25.f;
     bool running;
@@ -81,6 +82,24 @@ private:
     std::optional<sf::Text> debugText;
     std::optional<sf::Text> statsTitle;
     std::vector<sf::Text> playerStatTexts;
+    
+    // Health bars for players
+    struct HealthBar {
+        // Barre de vie
+        sf::RectangleShape healthBackground;  // Fond de la barre de vie
+        sf::RectangleShape healthForeground;  // Barre de vie colorée
+        sf::Text healthLabel;                 // Label "HP"
+        
+        // Affichage du score (stylé, pas de jauge)
+        sf::RectangleShape scorePanel;        // Panneau de fond pour le score
+        sf::Text scoreLabel;                  // Label "SCORE"
+        sf::Text scoreValue;                  // Valeur du score
+        sf::CircleShape scoreStar;            // Étoile décorative
+        
+        sf::Text nameText;              // Nom du joueur
+        int playerId;                   // ID du joueur
+    };
+    std::vector<HealthBar> playerHealthBars;
     
     // Interface de fin de niveau
     bool showingVictoryScreen;

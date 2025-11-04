@@ -93,13 +93,22 @@ void CollisionSystem::applyDamageWithCallback(Registry& registry, Entity attacke
                   << " (tag=" << attackerLabel << ")" << std::endl;
         registry.killEntity(attacker);
         if (targetLabel == "Enemy") {
-                    if (_onEnemyKilled) {
-                        _onEnemyKilled(target, attacker);
-                    }
+            // Donner des points SEULEMENT si c'est un missile JOUEUR qui tue l'ennemi
+            bool isPlayerProjectile = (attackerLabel == "player_projectile" || attackerLabel == "missile");
+            if (isPlayerProjectile && _onEnemyKilled) {
+                _onEnemyKilled(target);
+            }
             
             std::cout << "[CollisionSystem] Killing enemy entity " << static_cast<int>(target)
                       << " (tag=" << targetLabel << ") suite à collision avec projectile" << std::endl;
             registry.killEntity(target);
+        } else if (targetLabel == "Player" && attackerLabel == "enemy_projectile") {
+            // Missile ennemi touche le joueur : le joueur perd une vie
+            if (_onPlayerHit) {
+                _onPlayerHit(target); // target = player
+            }
+            std::cout << "[CollisionSystem] Enemy projectile hit player " << static_cast<int>(target)
+                      << ", player health=" << targetHealth->health << std::endl;
         }
     } else if (attackerLabel == "Enemy" && targetLabel == "Player") {
         if (_onPlayerHit) {
