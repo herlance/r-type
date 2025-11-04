@@ -29,6 +29,7 @@ public:
     Entity createPlayer(float x, float y);
     Entity createEnemy(float x, float y);
     Entity createMissile(float x, float y, float vx, float vy);
+    Entity createEnemyMissile(float x, float y, float vx, float vy);  // Nouveau: missiles ennemis
     Entity createPowerUp(float x, float y);
     
     // === Gestion des systèmes ===

@@ -37,7 +37,7 @@ void CleanupSystem::update(float /*deltaTime*/, Registry& registry)
         if (!shouldRemove) {
             if (auto pos = registry.getComponent<PositionComponent>(entity)) {
                 if (auto tag = registry.getComponent<TagComponent>(entity)) {
-                    if (tag->tag == "player_projectile" || tag->tag == "missile") {
+                    if (tag->tag == "player_projectile" || tag->tag == "missile" || tag->tag == "enemy_projectile") {
                         // Projectiles: allow them to travel across the full screen width (2560) + margin
                         if (pos->getX() < -100.f || pos->getX() > 2700.f || pos->getY() < -100.f || pos->getY() > 1700.f)
                             shouldRemove = true;
