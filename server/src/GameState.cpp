@@ -362,6 +362,30 @@ void GameState::init() {
                 spawnBullet(x, y, vx != 0.f ? vx : 500.f, dmg);
             }
         });
+    
+    // Factory pour les missiles ENNEMIS
+    _engine->getRegistry().setEnemyMissileFactory(
+        [this](float x, float y, float vx, float vy, int dmg) {
+            // Limite pour les missiles ennemis aussi
+            if (bullets.size() >= 50) {
+                bullets.erase(std::remove_if(bullets.begin(), bullets.end(), 
+                    [](const Bullet& b) { return !b.active; }), bullets.end());
+            }
+            
+            // Création de missile ENNEMI avec la bonne texture
+            if (_engine) {
+                Entity ecsProjectile = _engine->createEnemyMissile(x, y, vx != 0.f ? vx : -300.f, vy);
+                int id = nextBulletId++;
+                _projectileEntities.insert_or_assign(id, ecsProjectile);
+                // Maintenir le cache legacy pour le snapshot
+                Bullet b{}; b.id = id; b.x = x; b.y = y; b.speed = vx != 0.f ? vx : -300.f; b.damage = dmg; b.lifetime = 5.0f; b.active = true;
+                bullets.push_back(b);
+                std::cout << "[GameState] Enemy missile created (ID: " << id << ", vx=" << vx << ")" << std::endl;
+            } else {
+                spawnBullet(x, y, vx != 0.f ? vx : -300.f, dmg);
+            }
+        });
+    
     // Ne plus spawner automatiquement des entités au démarrage.
     // La boucle de tick s'activera quand un joueur sera présent.
     std::cout << "[GameState] Game initialized (no auto-spawn)" << std::endl;
@@ -967,6 +991,9 @@ GameSnapshot GameState::buildSnapshot() const {
             } else if (tag->tag == "player_projectile" || tag->tag == "missile") {
                 entitySnap.type = 2;
                 entitySnap.spriteId = 3;
+            } else if (tag->tag == "enemy_projectile") {
+                entitySnap.type = 2;  // Même type que les projectiles joueurs
+                entitySnap.spriteId = 4;  // ID différent pour utiliser une texture différente
             } else {
                 continue; // Skip unknown entities
             }

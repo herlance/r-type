@@ -114,6 +114,9 @@ public:
     void setMissileFactory(MissileFactory factory);
     MissileFactory getMissileFactory() const;
     
+    void setEnemyMissileFactory(MissileFactory factory);
+    MissileFactory getEnemyMissileFactory() const;
+    
     void clear();
 
 private:
@@ -128,4 +131,5 @@ private:
 
     std::vector<std::shared_ptr<System>> _systems;
     MissileFactory _missileFactory;
+    MissileFactory _enemyMissileFactory;
 };

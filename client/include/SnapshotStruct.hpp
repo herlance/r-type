@@ -38,6 +38,7 @@ struct ProjectileSnapshot {
     float x, y;
     float vx, vy;
     uint32_t owner_id;
+    uint8_t spriteId;  // Pour différencier missiles joueurs (3) et ennemis (4)
 };
 
 struct PowerUpSnapshot {

@@ -70,6 +70,14 @@ Registry::MissileFactory Registry::getMissileFactory() const {
     return _missileFactory;
 }
 
+void Registry::setEnemyMissileFactory(MissileFactory factory) {
+    _enemyMissileFactory = factory;
+}
+
+Registry::MissileFactory Registry::getEnemyMissileFactory() const {
+    return _enemyMissileFactory;
+}
+
 void Registry::clear() {
     // Vider toutes les files d'attente et collections
     _aliveEntities.clear();
