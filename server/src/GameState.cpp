@@ -374,7 +374,7 @@ void GameState::init() {
             
             // Création de missile ENNEMI avec la bonne texture
             if (_engine) {
-                Entity ecsProjectile = _engine->createEnemyMissile(x, y, vx != 0.f ? vx : -300.f, vy);
+                Entity ecsProjectile = _engine->createEnemyMissile(x, y, vx != 0.f ? vx : -200.f, vy);
                 int id = nextBulletId++;
                 _projectileEntities.insert_or_assign(id, ecsProjectile);
                 // Maintenir le cache legacy pour le snapshot

@@ -548,7 +548,9 @@ void GuiApp::run()
             sf::Texture& texture = (pr.spriteId == 4) ? enemyMissileTexture : missileTexture;
             sf::Sprite c(texture);
             c.setOrigin(sf::Vector2f{texture.getSize().x / 2.f, texture.getSize().y / 2.f});
-            c.setScale(sf::Vector2f{0.5f, 0.5f});
+            // Missiles ennemis plus petits (0.25) que les missiles joueurs (0.5)
+            float scale = (pr.spriteId == 4) ? 0.25f : 0.5f;
+            c.setScale(sf::Vector2f{scale, scale});
             c.setPosition(sf::Vector2f{pr.x, pr.y});
             window.Handle().draw(c);
         }

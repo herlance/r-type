@@ -56,7 +56,7 @@ void AISystem::update(float deltaTime, Registry& registry) {
             // Tirer un missile vers la gauche (direction du joueur)
             float missileX = pos->getX() - 20.0f;  // Décalage à gauche du sprite
             float missileY = pos->getY();
-            float missileSpeed = -300.0f;  // Vitesse vers la gauche (négative)
+            float missileSpeed = -200.0f;  // Vitesse vers la gauche (réduite)
             int missileDamage = 10;
             
             // Créer le missile via la factory ENNEMIE
