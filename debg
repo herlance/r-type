@@ -9,12 +9,7 @@ Successfully loaded enemy texture
 [ChatUI] Font loaded successfully
 [ChatUI] updateLayout: windowSize=2560x1600 using fixed chatY=400
 [ChatUI] Chat background positioned at (10, 400)
-[ChatUI] Initialized successfully at position (10, 400)
-========================================
-[CLIENT] Received HELLO_ACK from game server
-[CLIENT] My assigned clientId = 2
-========================================
-[Chat] Toggled, visible=1
+[ChatUI] Initialized successfully at position (10, 4
 [ChatUI] Rendering chat overlay...
 [ChatUI] Drawing 1 messages
 [ChatUI] Rendering chat overlay...

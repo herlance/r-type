@@ -9,55 +9,46 @@
 #include <iostream>
 #include <cmath>
 #include <ctime>
+#include <algorithm>
 
 Menu::Menu()
 : playerName(""), selectedIndex(0), action(MenuAction::NONE), caretVisible(true)
 {
-    // Load font (optional)
-    if (!font.loadFromFile("ressources/font.ttf")) {
-        std::cerr << "Warning: cannot load ressources/font.ttf" << std::endl;
+    if (!font.loadFromFile("ressources/Font/PressStart2P-Regular.ttf")) {
+        std::cerr << "Warning: cannot load ressources/Font/PressStart2P-Regular.ttf" << std::endl;
     }
 
-    // Background - try a dedicated menu bg, fallback to map
-    if (bgTexture.loadFromFile("ressources/menu_bg.png")) {
-        bgSprite.emplace(bgTexture);
-    } else if (bgTexture.loadFromFile("ressources/r-type.jpg")) {
+    if (bgTexture.loadFromFile("ressources/r-type.jpg")) {
         bgSprite.emplace(bgTexture);
     } else {
-        std::cerr << "Warning: no menu background found (menu_bg.png or r-type.jpg)" << std::endl;
+        std::cerr << "no menu background found" << std::endl;
     }
 
-    // Rocket decorative sprite - try rocket, fallback to player
-    if (!rocketTexture.loadFromFile("ressources/rocket.png")) {
-        if (!rocketTexture.loadFromFile("ressources/player.png")) {
-            std::cerr << "Warning: cannot load rocket/player sprite" << std::endl;
-        }
+    if (buttonTexture.loadFromFile("ressources/button.png")) {
+        hasButtonTexture = true;
+    } else {
+        hasButtonTexture = false;
     }
-    rocketSprite.emplace(rocketTexture);
 
-    // Title
     title.setFont(font);
     title.setString("R-TYPE");
-    title.setCharacterSize(96U);
+    title.setCharacterSize(80U);
     title.setFillColor(sf::Color::White);
-    title.setOutlineColor(sf::Color(100, 0, 255));
-    title.setOutlineThickness(3.f);
+    title.setOutlineThickness(0.f);
 
-    // Start/quit options (we'll render three decorative START buttons but keep logic simple)
     startOption.setFont(font);
     startOption.setString("START");
-    startOption.setCharacterSize(40U);
+    startOption.setCharacterSize(36U);
     startOption.setFillColor(sf::Color::White);
 
     quitOption.setFont(font);
     quitOption.setString("QUIT");
-    quitOption.setCharacterSize(40U);
+    quitOption.setCharacterSize(36U);
     quitOption.setFillColor(sf::Color::White);
 
-    // Prompt + input
     nameLabel.setFont(font);
-    nameLabel.setString("ENTER YOUR USERNAME :");
-    nameLabel.setCharacterSize(30U);
+    nameLabel.setString("ENTER YOUR USERNAME:");
+    nameLabel.setCharacterSize(18U);
     nameLabel.setFillColor(sf::Color::White);
 
     nameInput.setFont(font);
@@ -68,7 +59,7 @@ Menu::Menu()
 void Menu::loadFont(const std::string& path)
 {
     if (!font.loadFromFile(path)) {
-        std::cerr << "Menu Could not load font `" << path << "`" << std::endl;
+        std::cerr << "Could not load font `" << path << "`" << std::endl;
         return;
     }
     title.setFont(font);
@@ -78,11 +69,9 @@ void Menu::loadFont(const std::string& path)
     nameInput.setFont(font);
 }
 
-void Menu::handleEvent(const sf::Event& event)
+void Menu::handleEvent(const sf::Event& event, sf::RenderWindow& window)
 {
-    // Debug: trace events received by the menu (helps diagnose focus / text input issues)
     if (event.type == sf::Event::KeyPressed) {
-        std::cout << "[Menu] KeyPressed code=" << static_cast<int>(event.key.code) << " currentName='" << playerName << "'\n";
         if (event.key.code == sf::Keyboard::Up) {
             selectedIndex = std::max(0, selectedIndex - 1);
         } else if (event.key.code == sf::Keyboard::Down) {
@@ -102,20 +91,48 @@ void Menu::handleEvent(const sf::Event& event)
         }
     } else if (event.type == sf::Event::TextEntered) {
         uint32_t unicode = event.text.unicode;
-        std::cout << "[Menu] TextEntered unicode=" << unicode << " ('" << static_cast<char>(unicode) << "')" << std::endl;
         if (unicode >= 32 && unicode < 127) {
             if (playerName.size() < 32) {
                 playerName.push_back(static_cast<char>(unicode));
             }
         }
-    }
-    // Update colours for two options
-    if (selectedIndex == 0) {
-        startOption.setFillColor(sf::Color::Yellow);
-        quitOption.setFillColor(sf::Color::White);
-    } else if (selectedIndex == 1) {
-        startOption.setFillColor(sf::Color::White);
-        quitOption.setFillColor(sf::Color::Yellow);
+    } else if (event.type == sf::Event::MouseMoved) {
+        sf::Vector2u winSize = window.getSize();
+        float centerX = static_cast<float>(winSize.x) / 2.f;
+        float centerY = static_cast<float>(winSize.y) / 2.f;
+        const float btnW = 220.f;
+        const float btnH = 48.f;
+        const float buttonsBaseY = centerY + 40.f;
+        for (int i = 0; i < 2; ++i) {
+            sf::FloatRect btnRect(centerX - btnW/2.f, buttonsBaseY + i * (btnH + 50.f) - btnH/2.f, btnW, btnH);
+            if (btnRect.contains(static_cast<float>(event.mouseMove.x), static_cast<float>(event.mouseMove.y))) {
+                selectedIndex = i;
+                break;
+            }
+        }
+    } else if (event.type == sf::Event::MouseButtonPressed) {
+        if (event.mouseButton.button == sf::Mouse::Left) {
+            sf::Vector2u winSize = window.getSize();
+            float centerX = static_cast<float>(winSize.x) / 2.f;
+            float centerY = static_cast<float>(winSize.y) / 2.f;
+            const float btnW = 220.f;
+            const float btnH = 48.f;
+            const float buttonsBaseY = centerY + 40.f;
+            for (int i = 0; i < 2; ++i) {
+                sf::FloatRect btnRect(centerX - btnW/2.f, buttonsBaseY + i * (btnH + 50.f) - btnH/2.f, btnW, btnH);
+                if (btnRect.contains(static_cast<float>(event.mouseButton.x), static_cast<float>(event.mouseButton.y))) {
+                    if (i == 0) {
+                        // START
+                        if (!playerName.empty() && playerName.size() <= 32) {
+                            action = MenuAction::START;
+                        }
+                    } else if (i == 1) {
+                        // QUIT
+                        action = MenuAction::QUIT;
+                    }
+                }
+            }
+        }
     }
 
     nameInput.setString(playerName + (caretVisible ? "_" : ""));
@@ -131,15 +148,10 @@ void Menu::draw(sf::RenderWindow& window)
     }
     nameInput.setString(playerName + (caretVisible ? "_" : ""));
 
-    // Debug: show current playerName when drawing the menu
-    // (useful to verify that text events update the field)
-    // Note: keep this fairly low-volume to avoid spamming logs -> print only once per draw cycle
-    std::cout << "[Menu] draw currentName='" << playerName << "' selectedIndex=" << selectedIndex << "\n";
     sf::Vector2u winSize = window.getSize();
     float centerX = static_cast<float>(winSize.x) / 2.f;
     float centerY = static_cast<float>(winSize.y) / 2.f;
 
-    // Draw background if available (scale to fit)
     if (bgSprite.has_value()) {
         auto s = *bgSprite;
         sf::Vector2u texSize = s.getTexture()->getSize();
@@ -150,64 +162,70 @@ void Menu::draw(sf::RenderWindow& window)
         window.draw(s);
     }
 
-    // Draw rocket on the left
     if (rocketSprite.has_value()) {
         auto rs = *rocketSprite;
-        rs.setScale(sf::Vector2f{0.75f, 0.75f});
-        rs.setPosition(centerX - 420.f, centerY - 40.f);
+        rs.setScale(sf::Vector2f{0.65f, 0.65f});
+        rs.setPosition(centerX - 380.f, centerY - 40.f);
         window.draw(rs);
     }
 
-    // Title centered near top
     {
         sf::FloatRect tb = title.getLocalBounds();
         title.setOrigin(tb.left + tb.width / 2.f, tb.top + tb.height / 2.f);
-        title.setPosition(centerX, centerY - 200.f);
+        title.setPosition(centerX, centerY - 240.f);
     }
     window.draw(title);
 
-    // Prompt
     {
         sf::FloatRect nb = nameLabel.getLocalBounds();
-        nameLabel.setOrigin(nb.left + nb.width / 2.f, nb.top + nb.height / 2.f);
-        nameLabel.setPosition(centerX, centerY - 80.f);
+        nameLabel.setOrigin(nb.left, nb.top + nb.height / 2.f);
+        nameLabel.setPosition(centerX - 180.f, centerY - 100.f);
     }
     window.draw(nameLabel);
 
-    // Input field (draw a rounded-ish rect then text)
-    sf::RectangleShape inputBg(sf::Vector2f(480.f, 48.f));
-    inputBg.setOrigin(inputBg.getSize().x / 2.f, inputBg.getSize().y / 2.f);
-    // Push the input slightly higher so START sits lower
-    inputBg.setPosition(centerX, centerY - 40.f);
-    inputBg.setFillColor(sf::Color(20, 20, 30, 200));
-    inputBg.setOutlineThickness(3.f);
-    inputBg.setOutlineColor(sf::Color(200, 140, 40));
-    window.draw(inputBg);
-
-    nameInput.setPosition(centerX - 220.f, centerY - 58.f + 8.f);
+    sf::FloatRect inputBounds = nameInput.getLocalBounds();
+    nameInput.setOrigin(inputBounds.left + inputBounds.width / 2.f, inputBounds.top + inputBounds.height / 2.f);
+    nameInput.setPosition(centerX, centerY - 60.f);
     window.draw(nameInput);
-    // Two stacked buttons: START and QUIT
-    const float btnW = 320.f;
-    const float btnH = 64.f;
+    
+    // Two buttons: START and QUIT
+    const float btnW = 220.f;
+    const float btnH = 48.f;
     std::vector<std::string> btnLabels = {"START", "QUIT"};
-    // Start lower so it's visually separated from the username input (matches mockup)
-    const float buttonsBaseY = centerY + 90.f;
-    for (int i = 0; i < 2; ++i) {
-        sf::RectangleShape btn(sf::Vector2f(btnW, btnH));
-        btn.setOrigin(btnW / 2.f, btnH / 2.f);
-        btn.setPosition(centerX, buttonsBaseY + i * (btnH + 18.f));
-        btn.setFillColor(sf::Color(240, 140, 60));
-        btn.setOutlineThickness(4.f);
-        btn.setOutlineColor(sf::Color(160, 40, 120));
-        window.draw(btn);
 
-        sf::Text btnText;
-        btnText.setFont(font);
-        btnText.setCharacterSize(36U);
+    const float buttonsBaseY = centerY + 40.f;
+    for (int i = 0; i < 2; ++i) {
+        float px = centerX;
+        float py = buttonsBaseY + i * (btnH + 50.f);
+        if (hasButtonTexture) {
+            sf::Sprite bs(buttonTexture);
+            sf::Vector2u tsize = buttonTexture.getSize();
+            if (tsize.x > 0 && tsize.y > 0) {
+                float sx = btnW / static_cast<float>(tsize.x);
+                float sy = btnH / static_cast<float>(tsize.y);
+                float s = std::max(sx, sy);
+                bs.setScale(s, s);
+            }
+            bs.setOrigin(static_cast<float>(buttonTexture.getSize().x) / 2.f, static_cast<float>(buttonTexture.getSize().y) / 2.f);
+            bs.setPosition(px, py);
+            window.draw(bs);
+        } else {
+            sf::RectangleShape btn(sf::Vector2f(btnW, btnH));
+            btn.setOrigin(btnW / 2.f, btnH / 2.f);
+            btn.setPosition(px, py);
+            btn.setFillColor(sf::Color(240, 140, 60));
+            btn.setOutlineThickness(4.f);
+            btn.setOutlineColor(sf::Color(160, 40, 120));
+            window.draw(btn);
+        }
+
+    sf::Text btnText;
+    btnText.setFont(font);
+    btnText.setCharacterSize(26U);
         btnText.setString(btnLabels[i]);
         sf::FloatRect tb = btnText.getLocalBounds();
         btnText.setOrigin(tb.left + tb.width / 2.f, tb.top + tb.height / 2.f);
-        btnText.setPosition(btn.getPosition());
+        btnText.setPosition(px, py);
         if (selectedIndex == i) btnText.setFillColor(sf::Color::Yellow);
         else btnText.setFillColor(sf::Color::White);
         window.draw(btnText);

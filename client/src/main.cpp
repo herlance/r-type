@@ -50,7 +50,7 @@ int main(int ac, char* av[])
     // Show client-side menu before starting networking/game loop
     sf::RenderWindow menuWindow(sf::VideoMode(800, 600), "R-Type - Menu");
         Menu menu;
-        menu.loadFont("ressources/font.ttf");
+        menu.loadFont("ressources/Font/PressStart2P-Regular.ttf");
 
         while (menuWindow.isOpen() && menu.getAction() == MenuAction::NONE) {
             sf::Event event;
@@ -59,7 +59,7 @@ int main(int ac, char* av[])
                     menuWindow.close();
                     return 0;
                 }
-                menu.handleEvent(event);
+                menu.handleEvent(event, menuWindow);
             }
             menuWindow.clear(sf::Color::Black);
             menu.draw(menuWindow);

@@ -19,7 +19,7 @@ class Menu {
 public:
     Menu();
     void loadFont(const std::string& path);
-    void handleEvent(const sf::Event& event);
+    void handleEvent(const sf::Event& event, sf::RenderWindow& window);
     void draw(sf::RenderWindow& window);
 
     MenuAction getAction() const;
@@ -38,6 +38,8 @@ private:
     std::optional<sf::Sprite> bgSprite;
     sf::Texture rocketTexture;
     std::optional<sf::Sprite> rocketSprite;
+    sf::Texture buttonTexture;
+    bool hasButtonTexture = false;
     std::string playerName;
     int selectedIndex;
     MenuAction action = MenuAction::NONE;

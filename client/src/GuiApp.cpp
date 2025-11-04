@@ -35,8 +35,7 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
     if (auto status = socket.bind(sf::Socket::AnyPort); status != sf::Socket::Status::Done) {
         std::cerr << "Client UDP bind failed" << std::endl;
     }
-    unsigned short localPort = socket.getLocalPort();
-    std::cout << "Client UDP bound to local port: " << localPort << std::endl;
+    (void)socket.getLocalPort();
     socket.setBlocking(false);
 
     if (ipAddress.empty()) {
@@ -94,7 +93,7 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
         victoryOverlay.setSize(sf::Vector2f(static_cast<float>(width), static_cast<float>(height)));
         victoryOverlay.setFillColor(sf::Color(0, 0, 0, 150));
         // Prepare EndGameScreen font
-        endGameScreen.loadFont("ressources/font.ttf");
+        endGameScreen.loadFont("ressources/Font/PressStart2P-Regular.ttf");
     // Chargement des textures pour les sprites
     if (!playerTexture.loadFromFile("ressources/player.png")) {
         std::cerr << "cannot load ressources/player.png" << std::endl;
@@ -102,7 +101,6 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
     if (!enemyTexture.loadFromFile("ressources/ennemi.png")) {
         std::cerr << "cannot load ressources/ennemi.png" << std::endl;
     } else {
-        std::cout << "Successfully loaded enemy texture" << std::endl;
     }
     if (!enemyTexture.loadFromFile("ressources/ennemi.png")) {
         std::cerr << "cannot load ressources/ennemi.png" << std::endl;
@@ -112,22 +110,9 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
     }
 
     // Prepare in-app menu font
-    menu.loadFont("ressources/font.ttf");
+    menu.loadFont("ressources/Font/PressStart2P-Regular.ttf");
 
-    // Audio disabled
-    /*
-    // Audio: try to load and play background music if available
-    if (!audio.loadMusic("bgm", "ressources/sounds/sound.ogg")) {
-        std::cerr << "cannot load ressources/sounds/sound.ogg" << std::endl;
-    } else {
-        audio.playMusic("bgm", true, 20.f);
-    }
-    if (!audio.loadSoundBuffer("shoot", "ressources/sounds/shoot.mp3")) {
-    std::cerr << "cannot load ressources/sounds/shoot.mp3" << std::endl;
-    } else {
-        std::cout << "Shoot sound loaded successfully" << std::endl;
-    }
-    */
+    // Audio is disabled in this build (no runtime audio operations)
 
     // Initialize ChatUI
     chatUI.initialize(window.Handle());
@@ -247,7 +232,7 @@ void GuiApp::run()
 
         // If the in-app menu is showing, forward the event to it
         if (showingMenu) {
-            menu.handleEvent(event);
+            menu.handleEvent(event, window.Handle());
             // If the menu requested an action, handle it immediately
             if (menu.getAction() == MenuAction::START) {
                 std::string name = menu.getPlayerName();
@@ -260,7 +245,7 @@ void GuiApp::run()
                     heartbeatStarted = false;
                     startMatchmaking(savedPlayerName);
                     menu = Menu();
-                    menu.loadFont("ressources/font.ttf");
+                    menu.loadFont("ressources/Font/PressStart2P-Regular.ttf");
                     showingMenu = false;
                 }
             } else if (menu.getAction() == MenuAction::QUIT) {
@@ -341,7 +326,6 @@ void GuiApp::run()
                 auto heartbeatStatus = socket.send(heartbeat, serverIp, hubPort);
                 static int heartbeatErrors = 0;
                 if (heartbeatStatus == sf::Socket::Done) {
-                    std::cout << "Sent heartbeat for player " << playerId << std::endl;
                     heartbeatErrors = 0;
                 } else {
                     heartbeatErrors++;
@@ -384,13 +368,7 @@ void GuiApp::run()
     msg.dx = dx;
     msg.dy = dy;
 
-    static int inputLogCounter = 0;
-    if ((++inputLogCounter % 60) == 0 && (dx != 0 || dy != 0 || shoot != 0)) {
-        std::cout << "[Client] Sending INPUT with playerId=" << static_cast<int>(msg.playerId)
-                  << " dx=" << static_cast<int>(dx)
-                  << " dy=" << static_cast<int>(dy)
-                  << " shoot=" << static_cast<int>(shoot) << std::endl;
-    }
+    
 
     // Only send inputs when we have a valid playerId assigned by the server
     if (playerId >= 0) {
@@ -406,10 +384,6 @@ void GuiApp::run()
                       << " consecutiveFailures=" << consecutiveInputErrors << std::endl;
         } else if ((++inputSendCounter % 60) == 0) {
             consecutiveInputErrors = 0;
-            std::cout << "INPUT envoyé (sample) dx=" << static_cast<int>(dx)
-                      << " dy=" << static_cast<int>(dy)
-                      << " shoot=" << static_cast<int>(shoot)
-                      << " to " << serverIp << ":" << serverPort << std::endl;
         }
     } else {
     }
@@ -467,12 +441,8 @@ void GuiApp::run()
                                     int receivedClientId;
                                     std::memcpy(&receivedClientId, data + 1, sizeof(receivedClientId));
                                     playerId = receivedClientId;
-                                    std::cout << "========================================" << std::endl;
-                                    std::cout << "[CLIENT] Received HELLO_ACK from game server" << std::endl;
-                                    std::cout << "[CLIENT] My assigned clientId = " << playerId << std::endl;
-                                    std::cout << "========================================" << std::endl;
                                 } else {
-                                    std::cout << "Received game HELLO_ACK (legacy, no clientId)" << std::endl;
+                                    std::cout << "Received game HELLO_ACK" << std::endl;
                                 }
                                 break;
                             }
@@ -569,8 +539,7 @@ void GuiApp::run()
                                             }
                                             
                                             // Afficher dans l'UI
-                                            chatUI.addMessage(msg.senderName, msg.content, msgColor); 
-                                                      << ": " << msg.content << std::endl;
+                                            chatUI.addMessage(msg.senderName, msg.content, msgColor);
                                         }
                                     } catch (const std::exception& e) {
                                         std::cerr << "Failed to deserialize message: " << e.what() << std::endl;
@@ -596,14 +565,6 @@ void GuiApp::run()
             window.Handle().draw(*mapSprite);
         }
         
-        // Debug: log player count every 60 frames
-        static int debugFrameCounter = 0;
-        if ((++debugFrameCounter % 60) == 0 && !currentSnapshot.players.empty()) {
-            std::cout << "Client Drawing " << currentSnapshot.players.size() << " players:" << std::endl;
-            for (const auto& p : currentSnapshot.players) {
-                std::cout << "  Player ID " << p.id << " at (" << p.x << ", " << p.y << ")" << std::endl;
-            }
-        }
         
         const bool fontReady = statsTitle.has_value();
 
@@ -766,16 +727,7 @@ void GuiApp::updateScoreAndLivesDisplay() {
         ++index;
     }
 
-    // Diagnostic: si le joueur local est absent des données, log toutes les secondes pour faciliter le debug
-    static int debugCounter = 0;
-    if ((++debugCounter % 60) == 0 && playerId >= 0) {
-        const bool hasScore = currentSnapshot.playerScores.count(playerId) != 0;
-        const bool hasLives = currentSnapshot.playerLives.count(playerId) != 0;
-        if (!hasScore || !hasLives) {
-            std::cout << "[GuiApp] Debug: playerId=" << playerId << " absent des données (score="
-                      << hasScore << ", lives=" << hasLives << ")" << std::endl;
-        }
-    }
+    
 
     // Mettre à jour le score courant du joueur local
     if (playerId >= 0) {
