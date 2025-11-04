@@ -35,7 +35,9 @@
  */
 class Registry {
 public:
-    using MissileFactory = std::function<void(float, float, float, float, int)>;
+    // Now include the owner entity as first parameter so the server can attribute projectiles
+    // to the player who fired them.
+    using MissileFactory = std::function<void(Entity owner, float, float, float, float, int)>;
 
     Registry();
     ~Registry() = default;

@@ -459,6 +459,8 @@ private:
     std::unordered_map<int, Entity> _enemyEntities;     ///< Mapping from enemy IDs to ECS entities
     std::unordered_map<int, Entity> _projectileEntities;///< Mapping from bullet IDs to ECS entities
     std::unordered_map<int, Entity> _bonusEntities;     ///< Mapping from bonus IDs to ECS entities
+    // Mapping from bullet id -> owner clientId (set when missile factory creates a projectile)
+    std::unordered_map<int, int> _projectileOwners;
     ///@}
 
     /** @name Legacy collections maintained during ECS migration */

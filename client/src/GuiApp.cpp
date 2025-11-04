@@ -16,6 +16,7 @@
 #include "../include/MapManager.hpp"
 #include "../include/InputManager.hpp"
 #include "../include/SnapshotParser.hpp"
+#include "../include/Menu.hpp"
 #include "../../engine/include/network/serialisation.hpp"
 #include "../../engine/include/network/NetMessage.hpp"
 #include "../../engine/include/network/ChatMessage.hpp"
@@ -28,7 +29,8 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
       running(true),
     serverIp(sf::IpAddress::None),
       serverPort(gamePort),
-      hubPort(hubPortValue)
+            hubPort(hubPortValue),
+            currentScore(0)
 {
     if (auto status = socket.bind(sf::Socket::AnyPort); status != sf::Socket::Status::Done) {
         std::cerr << "Client UDP bind failed" << std::endl;
@@ -90,7 +92,9 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
         nextLevelText->setFillColor(sf::Color::Cyan);
     }
         victoryOverlay.setSize(sf::Vector2f(static_cast<float>(width), static_cast<float>(height)));
-    victoryOverlay.setFillColor(sf::Color(0, 0, 0, 150));
+        victoryOverlay.setFillColor(sf::Color(0, 0, 0, 150));
+        // Prepare EndGameScreen font
+        endGameScreen.loadFont("ressources/font.ttf");
     // Chargement des textures pour les sprites
     if (!playerTexture.loadFromFile("ressources/player.png")) {
         std::cerr << "cannot load ressources/player.png" << std::endl;
@@ -106,6 +110,9 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
     if (!missileTexture.loadFromFile("ressources/missile.png")) {
         std::cerr << "cannot load ressources/missile.png" << std::endl;
     }
+
+    // Prepare in-app menu font
+    menu.loadFont("ressources/font.ttf");
 
     // Audio disabled
     /*
@@ -125,11 +132,9 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
     // Initialize ChatUI
     chatUI.initialize(window.Handle());
     
-    // Set callback for sending chat messages
     chatUI.setOnSendMessage([this](const std::string& message) {
         if (message.empty()) return;
-        
-        // Create chat message
+
         ChatMessage chatMsg;
         chatMsg.senderId = this->playerId;
         chatMsg.senderName = "Player" + std::to_string(this->playerId);
@@ -139,7 +144,6 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
         ).count();
         chatMsg.type = ChatMessageType::GLOBAL;
         
-        // Serialize and send
         std::vector<uint8_t> serialized = ChatSerializer::serialize(chatMsg);
         std::vector<uint8_t> packet;
         packet.push_back(static_cast<uint8_t>(MessageType::CHAT));
@@ -147,15 +151,11 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
         
         sf::Socket::Status status = socket.send(packet.data(), packet.size(), serverIp, serverPort);
         if (status != sf::Socket::Done) {
-            std::cerr << "[GuiApp] Failed to send chat message" << std::endl;
         } else {
-            std::cout << "[GuiApp] Sent chat message: " << message << std::endl;
-            // Add to own chat display
             chatUI.addMessage(chatMsg.senderName, chatMsg.content, sf::Color::Cyan);
         }
     });
-    
-    std::cout << "[GuiApp] ChatUI initialized" << std::endl;
+
 }
 
 GuiApp::~GuiApp()
@@ -188,12 +188,90 @@ void GuiApp::run()
     // Handle events for ChatUI
     sf::Event event;
     while (window.Handle().pollEvent(event)) {
-        // Window close event
+        // If end game modal is active, let it process events first
+        if (endGameActive) {
+            endGameScreen.processEvent(event, window.Handle());
+            if (endGameScreen.getAction() != EndGameAction::NONE) {
+                EndGameAction action = endGameScreen.getAction();
+                endGameScreen.close();
+                endGameActive = false;
+                if (action == EndGameAction::RESTART) {
+                    std::cout << "Redémarrage du jeu demandé (via modal) -> relancer la partie immédiatement" << std::endl;
+                    // Preserve current playerId so we can tell the hub to disconnect
+                    lastPlayerIdBeforeMenu = playerId;
+                    // Notify hub/server the previous session is closed
+                    sendDisconnect();
+                    // Preserve current players list so the local player sprite remains visible
+                    auto preservedPlayers = currentSnapshot.players;
+                    // Reset client-side snapshot/UI state but keep players for visual continuity
+                    currentSnapshot = GameSnapshot{};
+                    currentSnapshot.players = preservedPlayers;
+                    playerStatTexts.clear();
+
+                    // Track which player we want to keep visible during the quick restart
+                    displayPlayerId = lastPlayerIdBeforeMenu;
+                    if (displayPlayerId >= 0) {
+                        // Pre-populate local snapshot values so the UI shows reset score/lives
+                        currentSnapshot.playerScores[displayPlayerId] = 0;
+                        currentSnapshot.playerLives[displayPlayerId] = INITIAL_LIVES;
+                    }
+
+                    // Hide other players for a short period while we rejoin
+                    hideOtherPlayers = true;
+                    hideOtherPlayersFrames = 180; // roughly 3 seconds at ~60fps
+
+                    // Reset ids/heartbeat so we'll rejoin as a new client
+                    playerId = -1;
+                    heartbeatStarted = false;
+
+                    // Use savedPlayerName if available, otherwise fall back to a default name
+                    if (savedPlayerName.empty()) savedPlayerName = "Player";
+                    startMatchmaking(savedPlayerName);
+
+                    // Ensure menu is not shown
+                    showingMenu = false;
+                } else if (action == EndGameAction::QUIT) {
+                    std::cout << "Fermeture du jeu... (via modal)" << std::endl;
+                    running = false;
+                    window.Handle().close();
+                } else if (action == EndGameAction::NEXT_LEVEL) {
+                    std::cout << "Next level selected (not implemented)" << std::endl;
+                    running = false;
+                    window.Handle().close();
+                }
+            }
+            // Skip further event handling when modal is active
+            continue;
+        }
+        
+
+        // If the in-app menu is showing, forward the event to it
+        if (showingMenu) {
+            menu.handleEvent(event);
+            // If the menu requested an action, handle it immediately
+            if (menu.getAction() == MenuAction::START) {
+                std::string name = menu.getPlayerName();
+                if (name.empty()) {
+                    menu.resetAction();
+                } else {
+                    sendDisconnect();
+                    savedPlayerName = name;
+                    playerId = -1;
+                    heartbeatStarted = false;
+                    startMatchmaking(savedPlayerName);
+                    menu = Menu();
+                    menu.loadFont("ressources/font.ttf");
+                    showingMenu = false;
+                }
+            } else if (menu.getAction() == MenuAction::QUIT) {
+                running = false;
+                window.Handle().close();
+            }
+            continue;
+        }
         if (event.type == sf::Event::Closed) {
             window.Handle().close();
         }
-        
-        // Handle Escape key
         if (event.type == sf::Event::KeyPressed && event.key.code == sf::Keyboard::Escape) {
             if (chatUI.isVisible()) {
                 chatUI.hide();
@@ -203,9 +281,7 @@ void GuiApp::run()
             }
         }
         
-        // If chat is visible, let it handle all events first
         if (chatUI.isVisible()) {
-            // Handle Enter key for toggling focus/sending
             if (event.type == sf::Event::KeyPressed) {
                 if (event.key.code == sf::Keyboard::Return || event.key.code == sf::Keyboard::Enter) {
                     if (!chatToggleKeyPressed) {
@@ -216,17 +292,14 @@ void GuiApp::run()
                 }
             }
             
-            // Reset toggle flag when key released
             if (event.type == sf::Event::KeyReleased) {
                 if (event.key.code == sf::Keyboard::Return || event.key.code == sf::Keyboard::Enter) {
                     chatToggleKeyPressed = false;
                 }
             }
             
-            // Pass all events to ChatUI when visible
             chatUI.handleEvent(event);
         } else {
-            // Chat not visible - check for Enter to open it
             if (event.type == sf::Event::KeyPressed) {
                 if (event.key.code == sf::Keyboard::Return || event.key.code == sf::Keyboard::Enter) {
                     if (!chatToggleKeyPressed) {
@@ -245,6 +318,14 @@ void GuiApp::run()
         }
     }
     
+    if (hideOtherPlayers && hideOtherPlayersFrames > 0) {
+        --hideOtherPlayersFrames;
+        if (hideOtherPlayersFrames <= 0) {
+            hideOtherPlayers = false;
+            displayPlayerId = -1;
+        }
+    }
+
     // audio.update();  // Audio disabled
         if (mapSprite) {
             rtype::manageViewMap(*mapSprite, mapPos, mapSpeed, dt);
@@ -292,23 +373,17 @@ void GuiApp::run()
                 case InputType::DOWN: dy = 1; break;
                 case InputType::SHOOT: shoot = 2; break;
                  shoot = 2;
-            // Jouer le son de tir
             // audio.playSound("shoot", 100.f);  // Audio disabled
             break;
             }
         }
     }
-    // Si le chat est ouvert, on envoie des inputs neutres (0,0,0)
-    // pour que le serveur sache que le joueur est toujours connecté
-    
-    // Toujours envoyer les inputs au serveur (même si neutres)
     InputMsg msg{};
     msg.playerId = static_cast<uint8_t>(playerId >= 0 ? playerId : 0);
     msg.shoot = shoot;
     msg.dx = dx;
     msg.dy = dy;
 
-    // Debug: log les inputs envoyés toutes les 60 frames
     static int inputLogCounter = 0;
     if ((++inputLogCounter % 60) == 0 && (dx != 0 || dy != 0 || shoot != 0)) {
         std::cout << "[Client] Sending INPUT with playerId=" << static_cast<int>(msg.playerId)
@@ -317,25 +392,29 @@ void GuiApp::run()
                   << " shoot=" << static_cast<int>(shoot) << std::endl;
     }
 
-    auto payload = Serializer::serializeInput(msg);
-    auto sendStatus = socket.send(payload.data(), payload.size(), serverIp, serverPort);
-    static int inputSendCounter = 0;
-    static int consecutiveInputErrors = 0;
-    if (sendStatus != sf::Socket::Status::Done) {
-        consecutiveInputErrors++;
-        std::cerr << "[GuiApp] INPUT send failed status=" << statusToString(sendStatus)
-                  << " localPort=" << socket.getLocalPort()
-                  << " target=" << serverIp << ":" << serverPort
-                  << " consecutiveFailures=" << consecutiveInputErrors << std::endl;
-    } else if ((++inputSendCounter % 60) == 0) {
-        consecutiveInputErrors = 0;
-        std::cout << "INPUT envoyé (sample) dx=" << static_cast<int>(dx)
-                  << " dy=" << static_cast<int>(dy)
-                  << " shoot=" << static_cast<int>(shoot)
-                  << " to " << serverIp << ":" << serverPort << std::endl;
+    // Only send inputs when we have a valid playerId assigned by the server
+    if (playerId >= 0) {
+        auto payload = Serializer::serializeInput(msg);
+        auto sendStatus = socket.send(payload.data(), payload.size(), serverIp, serverPort);
+        static int inputSendCounter = 0;
+        static int consecutiveInputErrors = 0;
+        if (sendStatus != sf::Socket::Status::Done) {
+            consecutiveInputErrors++;
+            std::cerr << "[GuiApp] INPUT send failed status=" << statusToString(sendStatus)
+                      << " localPort=" << socket.getLocalPort()
+                      << " target=" << serverIp << ":" << serverPort
+                      << " consecutiveFailures=" << consecutiveInputErrors << std::endl;
+        } else if ((++inputSendCounter % 60) == 0) {
+            consecutiveInputErrors = 0;
+            std::cout << "INPUT envoyé (sample) dx=" << static_cast<int>(dx)
+                      << " dy=" << static_cast<int>(dy)
+                      << " shoot=" << static_cast<int>(shoot)
+                      << " to " << serverIp << ":" << serverPort << std::endl;
+        }
+    } else {
     }
     }
-        // Non-blocking receive for hub messages and snapshots
+
         {
             sf::Packet packet;
             sf::IpAddress sender;
@@ -364,14 +443,13 @@ void GuiApp::run()
                                 }
                                 break;
                             }
-                            case 0x04: { // RoomAssignment
+                            case 0x04: {
                                 sf::Int32 roomId;
                                 std::string hostAddress;
                                 sf::Uint16 hostPortValue;
                                 if (packet >> roomId >> hostAddress >> hostPortValue) {
                                     std::cout << "Assigned to room " << roomId << " @ "
                                               << hostAddress << ":" << hostPortValue << std::endl;
-                                    // TODO: Connect to game server with provided host/port
                                 }
                                 break;
                             }
@@ -384,7 +462,6 @@ void GuiApp::run()
                         auto msgType = static_cast<MessageType>(messageType);
                         switch (msgType) {
                             case MessageType::HELLO_ACK: {
-                                // Recevoir le clientId du serveur (4 bytes après le type)
                                 if (packet.getDataSize() >= 5) {
                                     const char* data = static_cast<const char*>(packet.getData());
                                     int receivedClientId;
@@ -417,13 +494,49 @@ void GuiApp::run()
                                     updateScoreAndLivesDisplay();
 
                                     if (currentSnapshot.gameState == 1) {
-                                        std::cout << "GAME OVER! Fermeture de la fenêtre..." << std::endl;
-                                        window.Handle().close();
-                                        running = false;
+                                        std::string displayName = "Player";
+                                        int scoreToShow = 0;
+                                        if (playerId >= 0) {
+                                            auto it = currentSnapshot.playerNames.find(playerId);
+                                            if (it != currentSnapshot.playerNames.end() && !it->second.empty()) displayName = it->second;
+                                            auto sit = currentSnapshot.playerScores.find(playerId);
+                                            if (sit != currentSnapshot.playerScores.end()) scoreToShow = sit->second;
+                                        } else if (!savedPlayerName.empty()) {
+                                            displayName = savedPlayerName;
+                                            for (const auto& kv : currentSnapshot.playerNames) {
+                                                if (kv.second == savedPlayerName) {
+                                                    auto sit = currentSnapshot.playerScores.find(kv.first);
+                                                    if (sit != currentSnapshot.playerScores.end()) {
+                                                        scoreToShow = sit->second;
+                                                        break;
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        endGameScreen.open(EndGameType::GAME_OVER, scoreToShow, displayName);
+                                        endGameActive = true;
                                     } else if (currentSnapshot.gameState == 2) {
-                                        std::cout << "VICTORY! Vous avez survécu 30 secondes! Fermeture de la fenêtre..." << std::endl;
-                                        window.Handle().close();
-                                        running = false;
+                                        std::string displayName = "Player";
+                                        int scoreToShow = 0;
+                                        if (playerId >= 0) {
+                                            auto it = currentSnapshot.playerNames.find(playerId);
+                                            if (it != currentSnapshot.playerNames.end() && !it->second.empty()) displayName = it->second;
+                                            auto sit = currentSnapshot.playerScores.find(playerId);
+                                            if (sit != currentSnapshot.playerScores.end()) scoreToShow = sit->second;
+                                        } else if (!savedPlayerName.empty()) {
+                                            displayName = savedPlayerName;
+                                            for (const auto& kv : currentSnapshot.playerNames) {
+                                                if (kv.second == savedPlayerName) {
+                                                    auto sit = currentSnapshot.playerScores.find(kv.first);
+                                                    if (sit != currentSnapshot.playerScores.end()) {
+                                                        scoreToShow = sit->second;
+                                                        break;
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        endGameScreen.open(EndGameType::VICTORY, scoreToShow, displayName);
+                                        endGameActive = true;
                                     }
                                 } catch (const std::exception& e) {
                                     std::cerr << "Snapshot parse error: " << e.what() << std::endl;
@@ -431,7 +544,6 @@ void GuiApp::run()
                                 break;
                             }
                             case MessageType::CHAT: {
-                                // Recevoir un message de chat
                                 const void* packetData = packet.getData();
                                 std::size_t packetSize = packet.getDataSize();
                                 
@@ -500,6 +612,10 @@ void GuiApp::run()
 
         // Draw players avec sprite et afficher leur nom au-dessus du vaisseau
         for (const auto& p : currentSnapshot.players) {
+            // If we're hiding other players, skip drawing any player that's not the chosen display one
+            if (hideOtherPlayers && displayPlayerId >= 0 && static_cast<int>(p.id) != displayPlayerId) {
+                continue;
+            }
             sf::Sprite s(playerTexture);
             s.setOrigin(sf::Vector2f{playerTexture.getSize().x / 2.f, playerTexture.getSize().y / 2.f});
             s.setScale(sf::Vector2f{0.5f, 0.5f});
@@ -526,6 +642,14 @@ void GuiApp::run()
                 nameText.setOrigin(bounds.left + bounds.width / 2.f, bounds.top + bounds.height);
                 nameText.setPosition(labelPos);
 
+                // If hiding others, highlight the chosen displayPlayerId instead of playerId
+                if (hideOtherPlayers && displayPlayerId >= 0) {
+                    if (static_cast<int>(p.id) == displayPlayerId) {
+                        nameText.setFillColor(sf::Color::Yellow);
+                    } else {
+                        nameText.setFillColor(sf::Color::White);
+                    }
+                }
                 window.Handle().draw(nameText);
             }
         }
@@ -549,13 +673,27 @@ void GuiApp::run()
         // Afficher les scores et vies de tous les joueurs
         if (statsTitle) {
             window.Handle().draw(*statsTitle);
-            for (const auto& text : playerStatTexts) {
-                window.Handle().draw(text);
-            }
+                for (const auto& text : playerStatTexts) {
+                    window.Handle().draw(text);
+                }
         }
         
         // Render chat UI (always last, so it appears on top)
         chatUI.render(window.Handle());
+
+        // Draw end-game modal overlay if active (non-blocking)
+        if (endGameActive) {
+            endGameScreen.draw(window.Handle());
+        }
+
+        // Draw in-app menu if active
+        if (showingMenu) {
+            // darken underlying scene a bit
+            sf::RectangleShape bg(sf::Vector2f(static_cast<float>(window.Handle().getSize().x), static_cast<float>(window.Handle().getSize().y)));
+            bg.setFillColor(sf::Color(0,0,0,200));
+            window.Handle().draw(bg);
+            menu.draw(window.Handle());
+        }
 
         window.display();
         std::this_thread::sleep_for(std::chrono::milliseconds(8));
@@ -572,16 +710,26 @@ void GuiApp::updateScoreAndLivesDisplay() {
     std::vector<int> playerIds;
     playerIds.reserve(currentSnapshot.playerScores.size() + currentSnapshot.playerLives.size());
 
-    for (const auto& [id, _] : currentSnapshot.playerScores) {
-        playerIds.push_back(id);
-    }
-    for (const auto& [id, _] : currentSnapshot.playerLives) {
-        if (std::find(playerIds.begin(), playerIds.end(), id) == playerIds.end()) {
+    // If we're hiding others, only include the chosen display player id (if available)
+    if (hideOtherPlayers && displayPlayerId >= 0) {
+        // Ensure display id exists in either scores or lives maps
+        bool hasScore = currentSnapshot.playerScores.count(displayPlayerId) != 0;
+        bool hasLives = currentSnapshot.playerLives.count(displayPlayerId) != 0;
+        if (hasScore || hasLives) {
+            playerIds.push_back(displayPlayerId);
+        }
+    } else {
+        for (const auto& [id, _] : currentSnapshot.playerScores) {
             playerIds.push_back(id);
         }
-    }
+        for (const auto& [id, _] : currentSnapshot.playerLives) {
+            if (std::find(playerIds.begin(), playerIds.end(), id) == playerIds.end()) {
+                playerIds.push_back(id);
+            }
+        }
 
-    std::sort(playerIds.begin(), playerIds.end());
+        std::sort(playerIds.begin(), playerIds.end());
+    }
 
     const std::size_t playerCount = playerIds.size();
     statsTitle->setString("Players (" + std::to_string(playerCount) + ")");
@@ -615,7 +763,9 @@ void GuiApp::updateScoreAndLivesDisplay() {
         line.setPosition(sf::Vector2f{baseX, baseY + static_cast<float>(index) * 22.f});
         line.setString(displayName + " | Score: " + scoreStr + " | Lives: " + livesStr);
 
-        if (playerId >= 0 && id == playerId) {
+        // Determine which id should be highlighted: prefer displayPlayerId when set
+        int highlightId = (displayPlayerId >= 0) ? displayPlayerId : playerId;
+        if (highlightId >= 0 && id == highlightId) {
             line.setFillColor(sf::Color::Yellow);
         } else {
             line.setFillColor(sf::Color::White);
@@ -633,6 +783,19 @@ void GuiApp::updateScoreAndLivesDisplay() {
         if (!hasScore || !hasLives) {
             std::cout << "[GuiApp] Debug: playerId=" << playerId << " absent des données (score="
                       << hasScore << ", lives=" << hasLives << ")" << std::endl;
+        }
+    }
+
+    // Mettre à jour le score courant du joueur local
+    if (playerId >= 0) {
+        auto scoreIt = currentSnapshot.playerScores.find(playerId);
+        if (scoreIt != currentSnapshot.playerScores.end()) {
+            currentScore = scoreIt->second;
+        }
+    } else if (displayPlayerId >= 0) {
+        auto scoreIt = currentSnapshot.playerScores.find(displayPlayerId);
+        if (scoreIt != currentSnapshot.playerScores.end()) {
+            currentScore = scoreIt->second;
         }
     }
 }
@@ -713,8 +876,39 @@ void GuiApp::sendHello(const std::string& playerName)
     }
 }
 
+void GuiApp::sendDisconnect()
+{
+    // Send DISCONNECT to hub (if connected)
+    if (hubPort != 0) {
+        int idToSend = (playerId >= 0) ? playerId : lastPlayerIdBeforeMenu;
+        if (idToSend >= 0) {
+            sf::Packet p;
+            p << static_cast<sf::Uint8>(0x06); // HubMessageType::Disconnect
+            p << static_cast<sf::Int32>(idToSend);
+            if (socket.send(p, serverIp, hubPort) != sf::Socket::Done) {
+                std::cerr << "[GuiApp] Failed to send DISCONNECT to hub" << std::endl;
+            } else {
+                std::cout << "[GuiApp] Sent DISCONNECT to hub for playerId=" << idToSend << std::endl;
+            }
+        } else {
+            std::cout << "[GuiApp] No known playerId to notify hub about (skipping hub DISCONNECT)" << std::endl;
+        }
+    }
+
+    // Send DISCONNECT to game server (simple 1-byte message)
+    std::vector<uint8_t> buf;
+    buf.push_back(static_cast<uint8_t>(MessageType::DISCONNECT));
+    if (socket.send(buf.data(), buf.size(), serverIp, serverPort) != sf::Socket::Done) {
+        std::cerr << "[GuiApp] Failed to send DISCONNECT to game server" << std::endl;
+    } else {
+        std::cout << "[GuiApp] Sent DISCONNECT to game server" << std::endl;
+    }
+}
+
 void GuiApp::startMatchmaking(const std::string& playerName)
 {
     // Called after the client-side menu reports the player is ready.
+    // Save for potential restart after game over
+    savedPlayerName = playerName;
     sendHello(playerName);
 }

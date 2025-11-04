@@ -36,7 +36,8 @@ void WeaponSystem::update(float deltaTime, Registry& registry) {
 
         if (factory) {
             std::cout << "[WeaponSystem] Firing missile for entity " << static_cast<int>(entity) << std::endl;
-            factory(position->getX() + weapon->spawnOffsetX,
+            factory(entity,
+                    position->getX() + weapon->spawnOffsetX,
                     position->getY() + weapon->spawnOffsetY,
                     weapon->projectileSpeed,
                     0.0f,

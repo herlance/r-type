@@ -11,6 +11,7 @@
     #include <SFML/Graphics.hpp>
     #include <string>
     #include <vector>
+    #include <optional>
 
 enum class MenuAction { NONE, START, QUIT };
 
@@ -23,6 +24,7 @@ public:
 
     MenuAction getAction() const;
     std::string getPlayerName() const;
+    void resetAction();
 
 private:
     sf::Font font;
@@ -31,6 +33,11 @@ private:
     sf::Text quitOption;
     sf::Text nameLabel;
     sf::Text nameInput;
+    // Background and decorative sprite (rocket)
+    sf::Texture bgTexture;
+    std::optional<sf::Sprite> bgSprite;
+    sf::Texture rocketTexture;
+    std::optional<sf::Sprite> rocketSprite;
     std::string playerName;
     int selectedIndex;
     MenuAction action = MenuAction::NONE;
