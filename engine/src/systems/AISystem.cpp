@@ -60,7 +60,7 @@ void AISystem::update(float deltaTime, Registry& registry) {
             int missileDamage = 10;
             
             // Créer le missile via la factory ENNEMIE
-            enemyMissileFactory(missileX, missileY, missileSpeed, 0.0f, missileDamage);
+            enemyMissileFactory(entity, missileX, missileY, missileSpeed, 0.0f, missileDamage);
             
             // Réinitialiser le cooldown
             ai->shootCooldown = ai->shootInterval;
