@@ -559,21 +559,25 @@ void GuiApp::run()
         if (statsTitle) {
             window.Handle().draw(*statsTitle);
             
-            // Dessiner les jauges de vie et panneaux de score pour chaque joueur
+            // Dessiner les barres de vie style DAYS/FELLER avec bords arrondis
             for (const auto& healthBar : playerHealthBars) {
-                // Dessiner le nom du joueur
+                // 1. Cercle score (derrière tout)
+                window.Handle().draw(healthBar.healthCircle);
+                window.Handle().draw(healthBar.livesText);
+                
+                // 2. Fond de la barre (rectangle + coins arrondis)
+                window.Handle().draw(healthBar.healthBackgroundLeft);
+                window.Handle().draw(healthBar.healthBackground);
+                window.Handle().draw(healthBar.healthBackgroundRight);
+                
+                // 3. Barre remplie (rectangle + coins arrondis)
+                window.Handle().draw(healthBar.healthForegroundLeft);
+                window.Handle().draw(healthBar.healthForeground);
+                window.Handle().draw(healthBar.healthForegroundRight);
+                
+                // 4. Textes
                 window.Handle().draw(healthBar.nameText);
-                
-                // Dessiner la jauge de vie (HP)
-                window.Handle().draw(healthBar.healthLabel);        // Label "HP"
-                window.Handle().draw(healthBar.healthBackground);   // Fond noir
-                window.Handle().draw(healthBar.healthForeground);   // Barre colorée
-                
-                // Dessiner le panneau de score (NOUVEAU DESIGN)
-                window.Handle().draw(healthBar.scorePanel);         // Panneau de fond
-                window.Handle().draw(healthBar.scoreStar);          // Étoile dorée
-                window.Handle().draw(healthBar.scoreLabel);         // Label "SCORE"
-                window.Handle().draw(healthBar.scoreValue);         // Valeur du score
+                window.Handle().draw(healthBar.scoreText);
             }
         }
         
@@ -608,15 +612,14 @@ void GuiApp::updateScoreAndLivesDisplay() {
     std::sort(playerIds.begin(), playerIds.end());
 
     const std::size_t playerCount = playerIds.size();
-    statsTitle->setString("Players (" + std::to_string(playerCount) + ")");
+    statsTitle->setString("");
 
     playerStatTexts.clear();
     playerHealthBars.clear();
     playerHealthBars.reserve(playerCount);
 
-    const float baseX = statsTitle->getPosition().x;
-    const float baseY = statsTitle->getPosition().y + 24.f;
-    const float lineHeight = 60.f;  // Plus d'espace pour les deux jauges
+    const float screenWidth = 1920.f;
+    const float topMargin = 50.f;
 
     std::size_t index = 0;
     for (int id : playerIds) {
@@ -627,142 +630,134 @@ void GuiApp::updateScoreAndLivesDisplay() {
         const int lives = livesIt != currentSnapshot.playerLives.end() ? livesIt->second : 3;
 
         const auto nameIt = currentSnapshot.playerNames.find(id);
-        const std::string displayName = (nameIt != currentSnapshot.playerNames.end() && !nameIt->second.empty())
+        std::string displayName = (nameIt != currentSnapshot.playerNames.end() && !nameIt->second.empty())
             ? nameIt->second
-            : ("Player " + std::to_string(id + 1));
+            : ("P" + std::to_string(id + 1));
 
-        // Créer la barre de vie et de score
+        float xPos = (index == 0) ? 20.f : (screenWidth - 280.f);
+
         HealthBar healthBar;
         healthBar.playerId = id;
 
-        // Position de base pour ce joueur
-        const float yPos = baseY + static_cast<float>(index) * lineHeight;
-
-        // Nom du joueur (plus gros et stylé)
-        healthBar.nameText.setFont(debugFont);
-        healthBar.nameText.setCharacterSize(18U);
-        healthBar.nameText.setString(displayName);
-        healthBar.nameText.setPosition(sf::Vector2f{baseX, yPos});
-        healthBar.nameText.setOutlineThickness(1.f);
-        healthBar.nameText.setOutlineColor(sf::Color::Black);
+        // === Dimensions ===
+        const float circleRadius = 25.f;
+        const float barWidth = 200.f;
+        const float barHeight = 18.f;
+        const float cornerRadius = barHeight / 2.f;
         
-        if (playerId >= 0 && id == playerId) {
-            healthBar.nameText.setFillColor(sf::Color::Yellow);
+        // Positions
+        const float baseY = topMargin + 35.f;
+        const float circleX = xPos + 10.f;
+        const float circleY = baseY - circleRadius;  // Cercle centré sur la barre
+        const float barX = xPos + 65.f;  // Barre commence après le cercle
+        const float barY = baseY - (barHeight / 2.f);  // Centrée
+
+        // === NOM ===
+        healthBar.nameText.setFont(debugFont);  // TEST: using debugFont
+        healthBar.nameText.setCharacterSize(20U);  // Plus grand
+        healthBar.nameText.setString(displayName);
+        healthBar.nameText.setPosition(sf::Vector2f{xPos + 15.f, 15.f});  // Plus bas
+        healthBar.nameText.setFillColor(sf::Color::White);
+        healthBar.nameText.setOutlineThickness(2.f);
+        healthBar.nameText.setOutlineColor(sf::Color::Black);
+        healthBar.nameText.setStyle(sf::Text::Bold);
+        std::cout << "[DEBUG] Name configured: \"" << displayName << "\" at (" << (xPos + 15.f) << ", 15) size=20" << std::endl;
+
+        // === CERCLE (derrière) ===
+        healthBar.healthCircle.setRadius(circleRadius);
+        healthBar.healthCircle.setPosition(sf::Vector2f{circleX, circleY});
+        healthBar.healthCircle.setFillColor(sf::Color(50, 25, 50));
+        healthBar.healthCircle.setOutlineThickness(3.f);
+        healthBar.healthCircle.setOutlineColor(sf::Color(220, 120, 220));
+
+        // Score
+        healthBar.livesText.setFont(debugFont);
+        healthBar.livesText.setCharacterSize(15U);
+        healthBar.livesText.setString(std::to_string(score));
+        healthBar.livesText.setFillColor(sf::Color::White);
+        healthBar.livesText.setStyle(sf::Text::Bold);
+        sf::FloatRect textBounds = healthBar.livesText.getLocalBounds();
+        healthBar.livesText.setOrigin(textBounds.left + textBounds.width / 2.f,
+                                       textBounds.top + textBounds.height / 2.f);
+        healthBar.livesText.setPosition(circleX + circleRadius, circleY + circleRadius);
+
+        // === BARRE FOND ===
+        healthBar.healthBackground.setSize(sf::Vector2f{barWidth - barHeight, barHeight});
+        healthBar.healthBackground.setPosition(sf::Vector2f{barX + cornerRadius, barY});
+        healthBar.healthBackground.setFillColor(sf::Color(20, 10, 25));
+
+        healthBar.healthBackgroundLeft.setRadius(cornerRadius);
+        healthBar.healthBackgroundLeft.setPosition(sf::Vector2f{barX, barY});
+        healthBar.healthBackgroundLeft.setFillColor(sf::Color(20, 10, 25));
+
+        healthBar.healthBackgroundRight.setRadius(cornerRadius);
+        healthBar.healthBackgroundRight.setPosition(sf::Vector2f{barX + barWidth - barHeight, barY});
+        healthBar.healthBackgroundRight.setFillColor(sf::Color(20, 10, 25));
+
+        // === BARRE REMPLIE ===
+        float healthPercent = std::clamp(static_cast<float>(lives) / 3.f, 0.f, 1.f);
+        float filledWidth = barWidth * healthPercent;
+
+        sf::Color fillColor;
+        if (healthPercent > 0.75f) {
+            fillColor = sf::Color(255, 100, 255);
+        } else if (healthPercent > 0.5f) {
+            fillColor = sf::Color(200, 80, 200);
+        } else if (healthPercent > 0.25f) {
+            fillColor = sf::Color(150, 60, 150);
+        } else if (healthPercent > 0.f) {
+            fillColor = sf::Color(120, 40, 120);
         } else {
-            healthBar.nameText.setFillColor(sf::Color::White);
+            fillColor = sf::Color::Transparent;
         }
 
-        // === JAUGE DE VIE (HP) - Plus grande ===
-        const float healthBarWidth = 220.f;  // Augmenté encore plus
-        const float healthBarHeight = 18.f;  // Plus épais
-        const float healthBarX = baseX + 200.f;
-        const float healthBarY = yPos + 2.f;
-
-        // Label "HP" - Plus gros et stylé
-        healthBar.healthLabel.setFont(debugFont);
-        healthBar.healthLabel.setCharacterSize(16U);  // Augmenté de 12 à 16
-        healthBar.healthLabel.setString("HP");
-        healthBar.healthLabel.setPosition(sf::Vector2f{healthBarX - 30.f, healthBarY - 2.f});
-        healthBar.healthLabel.setFillColor(sf::Color(255, 80, 80));  // Rouge vif
-        healthBar.healthLabel.setOutlineThickness(1.f);
-        healthBar.healthLabel.setOutlineColor(sf::Color::Black);
-
-        // Fond de la barre HP
-        healthBar.healthBackground.setSize(sf::Vector2f(healthBarWidth, healthBarHeight));
-        healthBar.healthBackground.setPosition(sf::Vector2f(healthBarX, healthBarY));
-        healthBar.healthBackground.setFillColor(sf::Color(30, 30, 30));
-        healthBar.healthBackground.setOutlineThickness(2.f);
-        healthBar.healthBackground.setOutlineColor(sf::Color(80, 80, 80));
-
-        // Calculer le pourcentage de vie
-        const int maxLives = 3;
-        const float lifePercentage = static_cast<float>(lives) / static_cast<float>(maxLives);
-        const float healthFilledWidth = healthBarWidth * lifePercentage;
-
-        // Couleur de la barre selon les PV
-        sf::Color healthColor;
-        if (lives >= 3) {
-            healthColor = sf::Color(50, 255, 50);  // Vert vif avec effet brillant
-        } else if (lives == 2) {
-            healthColor = sf::Color(255, 220, 0);  // Jaune-Orange
-        } else if (lives == 1) {
-            healthColor = sf::Color(255, 40, 40);  // Rouge vif
+        if (filledWidth > 0.f) {
+            healthBar.healthForegroundLeft.setRadius(cornerRadius);
+            healthBar.healthForegroundLeft.setPosition(sf::Vector2f{barX, barY});
+            healthBar.healthForegroundLeft.setFillColor(fillColor);
         } else {
-            healthColor = sf::Color(60, 60, 60);   // Gris foncé
+            healthBar.healthForegroundLeft.setRadius(0.f);
         }
 
-        // Barre de vie (avant-plan)
-        healthBar.healthForeground.setSize(sf::Vector2f(healthFilledWidth, healthBarHeight));
-        healthBar.healthForeground.setPosition(sf::Vector2f(healthBarX, healthBarY));
-        healthBar.healthForeground.setFillColor(healthColor);
-
-        // === PANNEAU DE SCORE - Design moderne ! ===
-        const float scorePanelX = healthBarX;
-        const float scorePanelY = healthBarY + healthBarHeight + 8.f;
-        const float scorePanelWidth = 220.f;
-        const float scorePanelHeight = 28.f;
-
-        // Couleur du score selon le palier
-        sf::Color scoreColor;
-        if (score >= 400) {
-            scoreColor = sf::Color(255, 100, 255);  // Violet (légende)
-        } else if (score >= 300) {
-            scoreColor = sf::Color(255, 150, 0);    // Orange (excellent)
-        } else if (score >= 200) {
-            scoreColor = sf::Color(0, 200, 255);    // Cyan (bon)
-        } else if (score >= 100) {
-            scoreColor = sf::Color(100, 255, 100);  // Vert (moyen)
+        if (filledWidth > barHeight * 2.f) {
+            healthBar.healthForeground.setSize(sf::Vector2f{filledWidth - barHeight * 2.f, barHeight});
+            healthBar.healthForeground.setPosition(sf::Vector2f{barX + cornerRadius, barY});
+            healthBar.healthForeground.setFillColor(fillColor);
+        } else if (filledWidth > barHeight) {
+            healthBar.healthForeground.setSize(sf::Vector2f{filledWidth - barHeight, barHeight});
+            healthBar.healthForeground.setPosition(sf::Vector2f{barX + cornerRadius, barY});
+            healthBar.healthForeground.setFillColor(fillColor);
         } else {
-            scoreColor = sf::Color(180, 180, 180);  // Gris clair (débutant)
+            healthBar.healthForeground.setSize(sf::Vector2f{0.f, 0.f});
         }
 
-        // Panneau de fond avec gradient (simulé avec transparence)
-        healthBar.scorePanel.setSize(sf::Vector2f(scorePanelWidth, scorePanelHeight));
-        healthBar.scorePanel.setPosition(sf::Vector2f(scorePanelX, scorePanelY));
-        healthBar.scorePanel.setFillColor(sf::Color(20, 20, 35, 230));  // Fond sombre semi-transparent
-        healthBar.scorePanel.setOutlineThickness(2.f);
-        healthBar.scorePanel.setOutlineColor(scoreColor);  // Bordure colorée selon le score
+        if (filledWidth >= barWidth - cornerRadius) {
+            healthBar.healthForegroundRight.setRadius(cornerRadius);
+            healthBar.healthForegroundRight.setPosition(sf::Vector2f{barX + barWidth - barHeight, barY});
+            healthBar.healthForegroundRight.setFillColor(fillColor);
+        } else {
+            healthBar.healthForegroundRight.setRadius(0.f);
+        }
 
-        // Étoile décorative (cercle pour simuler)
-        healthBar.scoreStar.setRadius(6.f);
-        healthBar.scoreStar.setPosition(sf::Vector2f{scorePanelX + 8.f, scorePanelY + 8.f});
-        healthBar.scoreStar.setFillColor(sf::Color(255, 215, 0));  // Doré
-        healthBar.scoreStar.setOutlineThickness(1.5f);
-        healthBar.scoreStar.setOutlineColor(sf::Color(200, 150, 0));
-
-        // Label "SCORE" - Plus gros et stylé
-        healthBar.scoreLabel.setFont(debugFont);
-        healthBar.scoreLabel.setCharacterSize(14U);  // Augmenté de 10 à 14
-        healthBar.scoreLabel.setString("SCORE");
-        healthBar.scoreLabel.setPosition(sf::Vector2f{scorePanelX + 24.f, scorePanelY + 6.f});
-        healthBar.scoreLabel.setFillColor(sf::Color(200, 200, 200));
-        healthBar.scoreLabel.setOutlineThickness(1.f);
-        healthBar.scoreLabel.setOutlineColor(sf::Color::Black);
-
-        // Valeur du score - Grande et dorée
-        healthBar.scoreValue.setFont(debugFont);
-        healthBar.scoreValue.setCharacterSize(18U);  // Augmenté de 11 à 18
-        healthBar.scoreValue.setString(std::to_string(score));
-        healthBar.scoreValue.setPosition(sf::Vector2f{scorePanelX + scorePanelWidth - 70.f, scorePanelY + 4.f});
-        healthBar.scoreValue.setFillColor(scoreColor);  // Même couleur que la bordure
-        healthBar.scoreValue.setOutlineThickness(1.5f);
-        healthBar.scoreValue.setOutlineColor(sf::Color::Black);
+        // === TEXTE HP ===
+        healthBar.scoreText.setFont(debugFont);
+        healthBar.scoreText.setCharacterSize(12U);
+        healthBar.scoreText.setString("HP: " + std::to_string(lives) + "/3");
+        healthBar.scoreText.setPosition(sf::Vector2f{xPos + 15.f, barY + barHeight + 3.f});
+        healthBar.scoreText.setFillColor(sf::Color(140, 120, 160));
 
         playerHealthBars.push_back(healthBar);
-        ++index;
-    }
-
-    // Diagnostic: si le joueur local est absent des données, log toutes les secondes pour faciliter le debug
-    static int debugCounter = 0;
-    if ((++debugCounter % 60) == 0 && playerId >= 0) {
-        const bool hasScore = currentSnapshot.playerScores.count(playerId) != 0;
-        const bool hasLives = currentSnapshot.playerLives.count(playerId) != 0;
-        if (!hasScore || !hasLives) {
-            std::cout << "[GuiApp] Debug: playerId=" << playerId << " absent des données (score="
-                      << hasScore << ", lives=" << hasLives << ")" << std::endl;
-        }
+        index++;
     }
 }
+
+
+
+
+
+
+
+
 
 void GuiApp::renderVictoryScreen() {
     if (!victoryTitle || !victorySubtitle || !nextLevelText) {

@@ -76,6 +76,7 @@ private:
     unsigned short hubPort;
     GameSnapshot currentSnapshot;
     sf::Font debugFont;
+    sf::Font playerNameFont;  // Police pour les noms de joueurs
     std::optional<sf::Text> debugText;
     std::optional<sf::Text> statsTitle;
     std::vector<sf::Text> playerStatTexts;
@@ -83,18 +84,20 @@ private:
     // Health bars for players
     struct HealthBar {
         // Barre de vie
-        sf::RectangleShape healthBackground;  // Fond de la barre de vie
-        sf::RectangleShape healthForeground;  // Barre de vie colorée
-        sf::Text healthLabel;                 // Label "HP"
+        sf::RectangleShape healthBackground;     // Fond de la barre de vie
+        sf::RectangleShape healthForeground;     // Barre de vie colorée
+        sf::CircleShape healthBackgroundLeft;    // Coin arrondi gauche (fond)
+        sf::CircleShape healthBackgroundRight;   // Coin arrondi droit (fond)
+        sf::CircleShape healthForegroundLeft;    // Coin arrondi gauche (rempli)
+        sf::CircleShape healthForegroundRight;   // Coin arrondi droit (rempli)
+        sf::CircleShape healthCircle;            // Cercle indicateur de vie (style DAYS/FELLER)
+        sf::Text livesText;                      // Nombre de vies dans le cercle
         
-        // Affichage du score (stylé, pas de jauge)
-        sf::RectangleShape scorePanel;        // Panneau de fond pour le score
-        sf::Text scoreLabel;                  // Label "SCORE"
-        sf::Text scoreValue;                  // Valeur du score
-        sf::CircleShape scoreStar;            // Étoile décorative
+        // Textes
+        sf::Text nameText;                       // Nom du joueur
+        sf::Text scoreText;                      // Score du joueur
         
-        sf::Text nameText;              // Nom du joueur
-        int playerId;                   // ID du joueur
+        int playerId;                            // ID du joueur
     };
     std::vector<HealthBar> playerHealthBars;
     
