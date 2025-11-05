@@ -161,6 +161,18 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
     });
     
     std::cout << "[GuiApp] ChatUI initialized" << std::endl;
+
+    // Initialize VoiceChat with a send callback that prefixes MessageType::VOICE
+    this->voiceChat = std::make_unique<VoiceChat>([this](const std::vector<uint8_t>& payload) {
+        std::vector<uint8_t> packet;
+        packet.push_back(static_cast<uint8_t>(MessageType::VOICE));
+        packet.insert(packet.end(), payload.begin(), payload.end());
+        if (packet.empty()) return;
+        sf::Socket::Status status = socket.send(packet.data(), packet.size(), serverIp, serverPort);
+        if (status != sf::Socket::Done) {
+            std::cerr << "[GuiApp] VOICE send failed status=" << static_cast<int>(status) << std::endl;
+        }
+    });
 }
 
 GuiApp::~GuiApp()
@@ -240,11 +252,25 @@ void GuiApp::run()
                     }
                     continue;
                 }
+                // Push-to-Talk: press T to start capturing
+                if (event.key.code == sf::Keyboard::T) {
+                    if (!pttPressed && voiceChat) {
+                        if (voiceChat->startCapture()) {
+                            pttPressed = true;
+                        }
+                    }
+                }
             }
             
             if (event.type == sf::Event::KeyReleased) {
                 if (event.key.code == sf::Keyboard::Return || event.key.code == sf::Keyboard::Enter) {
                     chatToggleKeyPressed = false;
+                }
+                if (event.key.code == sf::Keyboard::T) {
+                    if (pttPressed && voiceChat) {
+                        voiceChat->stopCapture();
+                        pttPressed = false;
+                    }
                 }
             }
         }
@@ -583,6 +609,9 @@ void GuiApp::run()
         
         // Render chat UI (always last, so it appears on top)
         chatUI.render(window.Handle());
+
+    // VoiceChat housekeeping (cleanup finished playback)
+    if (voiceChat) voiceChat->update();
 
         window.display();
         std::this_thread::sleep_for(std::chrono::milliseconds(8));

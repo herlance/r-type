@@ -43,6 +43,8 @@
     #include "../include/Network.hpp"
     #include "../include/SnapshotStruct.hpp"
     #include "../include/ChatUI.hpp"
+    #include "VoiceChat.hpp"
+    #include <memory>
    
 
 class GuiApp {
@@ -118,6 +120,9 @@ private:
     // Chat UI
     rtype::ChatUI chatUI;
     bool chatToggleKeyPressed = false;  // Pour éviter les toggles multiples
+    // Voice chat (PTT)
+    std::unique_ptr<VoiceChat> voiceChat;
+    bool pttPressed = false;
 };
 
 #endif
