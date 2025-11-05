@@ -126,6 +126,37 @@ Entity GameEngine::createMissile(float x, float y, float vx, float vy) {
     return missile;
 }
 
+Entity GameEngine::createEnemyMissile(float x, float y, float vx, float vy) {
+    Entity missile = _registry.spawnEntity();
+    
+    _registry.addComponent(missile, 
+        std::make_shared<PositionComponent>(x, y));
+    
+    _registry.addComponent(missile, 
+        std::make_shared<VelocityComponent>(vx, vy));
+    
+    _registry.addComponent(missile, 
+        std::make_shared<TagComponent>("enemy_projectile"));  // Tag différent pour les missiles ennemis
+    
+    _registry.addComponent(missile, 
+        std::make_shared<SpriteComponent>("e_missile.png"));  // Texture e_missile.png
+    
+    _registry.addComponent(missile, 
+        std::make_shared<CollisionComponent>(8.0f, 8.0f));
+    
+    _registry.addComponent(missile, 
+        std::make_shared<DamageComponent>(10));  // Dégâts ennemis
+
+    // S'assurer que le missile part bien vers la gauche par défaut si vx==0
+    if (auto vel = _registry.getComponent<VelocityComponent>(missile)) {
+        if (vel->getVx() == 0.f && vx == 0.f) {
+            vel->setVx(-200.0f);  // Réduit de -300 à -200
+        }
+    }
+    
+    return missile;
+}
+
 Entity GameEngine::createPowerUp(float x, float y) {
     Entity powerup = _registry.spawnEntity();
     
