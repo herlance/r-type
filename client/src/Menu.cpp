@@ -183,9 +183,11 @@ void Menu::draw(sf::RenderWindow& window)
     }
     window.draw(nameLabel);
 
+    // Position le champ de saisie à droite du label "ENTER YOUR USERNAME"
+    sf::FloatRect labelBounds = nameLabel.getLocalBounds();
     sf::FloatRect inputBounds = nameInput.getLocalBounds();
-    nameInput.setOrigin(inputBounds.left + inputBounds.width / 2.f, inputBounds.top + inputBounds.height / 2.f);
-    nameInput.setPosition(centerX, centerY - 60.f);
+    nameInput.setOrigin(inputBounds.left, inputBounds.top + inputBounds.height / 2.f);
+    nameInput.setPosition(centerX - 180.f + labelBounds.width + 15.f, centerY - 100.f);
     window.draw(nameInput);
     
     // Two buttons: START and QUIT
