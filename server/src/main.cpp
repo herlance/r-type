@@ -214,6 +214,57 @@ static int runServer(int ac, char** av)
             }
         });
 
+        // Handler pour les paquets VOICE (Opus frames) : on relaie aux autres clients
+        // sequence counter per endpoint
+        std::unordered_map<std::string, uint32_t> voiceSeqCounters;
+
+        gameServer.setOnClientVoice([&](const sockaddr_in& addr, socklen_t addrLen, const std::vector<uint8_t>& voiceData) {
+            (void)addrLen;
+            try {
+                auto key = endpointKey(addr);
+                if (auto it = endpointMap.find(key); it != endpointMap.end()) {
+                    // Debug log (size only)
+                    std::cout << "[Server] VOICE from " << it->second.playerName << " size=" << voiceData.size() << " bytes" << std::endl;
+                        // Build packet: [MessageType::VOICE][VoiceHeader][raw voice payload]
+                        uint32_t seq = ++voiceSeqCounters[key];
+                        using clock = std::chrono::steady_clock;
+                        uint64_t ts = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(clock::now().time_since_epoch()).count());
+                        VoiceHeader hdr{};
+                        hdr.seq = seq;
+                        hdr.timestamp_ms = ts;
+                        hdr.senderId = it->second.clientId;
+                        hdr.sampleRate = 48000;
+                        hdr.frameSamples = 960;
+
+                        std::vector<uint8_t> packet;
+                        packet.push_back(static_cast<uint8_t>(MessageType::VOICE));
+                        // serialize header little-endian
+                        auto append_le = [&](auto val) {
+                            using T = decltype(val);
+                            uint8_t buf[sizeof(T)];
+                            for (size_t i = 0; i < sizeof(T); ++i) buf[i] = (uint8_t)((val >> (8 * i)) & 0xFF);
+                            packet.insert(packet.end(), buf, buf + sizeof(T));
+                        };
+                        append_le(hdr.seq);
+                        append_le(hdr.timestamp_ms);
+                        append_le(hdr.senderId);
+                        append_le(hdr.sampleRate);
+                        append_le(hdr.frameSamples);
+                        packet.insert(packet.end(), voiceData.begin(), voiceData.end());
+
+                        // Relay to all other clients (skip sender)
+                        for (const auto& [clientKey, clientInfo] : endpointMap) {
+                            if (clientKey == key) continue; // skip sender
+                            gameServer.sendRaw(packet.data(), packet.size(), clientInfo.addr);
+                        }
+                } else {
+                    std::cout << "[Server] VOICE from unknown endpoint " << key << std::endl;
+                }
+            } catch (const std::exception& e) {
+                std::cerr << "[Server] Failed to process voice packet: " << e.what() << std::endl;
+            }
+        });
+
         // Boucle principale simple: fait tourner la logique de jeu et envoie des snapshots périodiques
         auto last = std::chrono::steady_clock::now();
         const float tickDt = 1.0f / 60.0f;

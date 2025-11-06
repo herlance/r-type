@@ -145,7 +145,8 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
             chatUI.addMessage(chatMsg.senderName, chatMsg.content, sf::Color::Cyan);
         }
     });
-
+    
+    std::cout << "[GuiApp] ChatUI initialized" << std::endl;
 }
 
 GuiApp::~GuiApp()
@@ -298,11 +299,25 @@ void GuiApp::run()
                     }
                     continue;
                 }
+                // Push-to-Talk: press T to start capturing
+                if (event.key.code == sf::Keyboard::T) {
+                    if (!pttPressed && voiceChat) {
+                        if (voiceChat->startCapture()) {
+                            pttPressed = true;
+                        }
+                    }
+                }
             }
             
             if (event.type == sf::Event::KeyReleased) {
                 if (event.key.code == sf::Keyboard::Return || event.key.code == sf::Keyboard::Enter) {
                     chatToggleKeyPressed = false;
+                }
+                if (event.key.code == sf::Keyboard::T) {
+                    if (pttPressed && voiceChat) {
+                        voiceChat->stopCapture();
+                        pttPressed = false;
+                    }
                 }
             }
         }
@@ -675,6 +690,9 @@ void GuiApp::run()
             window.Handle().draw(bg);
             menu.draw(window.Handle());
         }
+
+        // VoiceChat housekeeping (cleanup finished playback)
+        if (voiceChat) voiceChat->update();
 
         window.display();
         std::this_thread::sleep_for(std::chrono::milliseconds(8));
