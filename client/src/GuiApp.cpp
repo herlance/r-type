@@ -462,6 +462,7 @@ void GuiApp::run()
                 }
             }
         }
+        }
 
         window.clear();
         if (mapSprite) {
@@ -799,29 +800,19 @@ void GuiApp::sendHello(const std::string& playerName)
 
 void GuiApp::sendDisconnect()
 {
-    // Send DISCONNECT to hub (if connected)
     if (hubPort != 0) {
         int idToSend = (playerId >= 0) ? playerId : lastPlayerIdBeforeMenu;
         if (idToSend >= 0) {
             sf::Packet p;
-            p << static_cast<sf::Uint8>(0x06); // HubMessageType::Disconnect
+            p << static_cast<sf::Uint8>(0x06);
             p << static_cast<sf::Int32>(idToSend);
-            if (socket.send(p, serverIp, hubPort) != sf::Socket::Done) {
-            } else {
-                std::cout << "GuiApp Sent DISCONNECT to hub for playerId=" << idToSend << std::endl;
-            }
-        } else {
+            socket.send(p, serverIp, hubPort);
         }
     }
 
-    // Send DISCONNECT to game server (simple 1-byte message)
     std::vector<uint8_t> buf;
     buf.push_back(static_cast<uint8_t>(MessageType::DISCONNECT));
-    if (socket.send(buf.data(), buf.size(), serverIp, serverPort) != sf::Socket::Done) {
-        std::cerr << "Failed to send DISCONNECT to game server" << std::endl;
-    } else {
-        std::cout << "Sent DISCONNECT to game server" << std::endl;
-    }
+    socket.send(buf.data(), buf.size(), serverIp, serverPort);
 }
 
 void GuiApp::startMatchmaking(const std::string& playerName)

@@ -27,11 +27,10 @@ struct VoiceChat::Impl {
     OpusEncoder* encoder = nullptr;
     OpusDecoder* decoder = nullptr;
 #endif
-    int opusFrameSize = 960; // 20ms @ 48kHz (used for Opus) or frame size for raw PCM when OPUS unavailable
+    int opusFrameSize = 960;
     int sampleRate = 48000;
     int channels = 1;
 
-    // Recorder that forwards captured samples to parent
     struct Recorder : public sf::SoundRecorder {
         Recorder(Impl* p) : parent(p) {}
         bool onStart() override { return true; }
@@ -39,11 +38,9 @@ struct VoiceChat::Impl {
         bool onProcessSamples(const sf::Int16* samples, std::size_t sampleCount) override {
             std::lock_guard<std::mutex> lock(parent->mutex);
             for (std::size_t i = 0; i < sampleCount; ++i) parent->captureBuffer.push_back(samples[i]);
-            // When we have enough samples for a frame, encode and send
             while (parent->captureBuffer.size() >= static_cast<std::size_t>(parent->opusFrameSize)) {
                 std::vector<int16_t> frame(parent->opusFrameSize);
                 for (int i = 0; i < parent->opusFrameSize; ++i) frame[i] = parent->captureBuffer[i];
-                // remove consumed samples
                 parent->captureBuffer.erase(parent->captureBuffer.begin(), parent->captureBuffer.begin() + parent->opusFrameSize);
 
 #ifdef HAVE_OPUS
@@ -56,7 +53,6 @@ struct VoiceChat::Impl {
                 std::vector<uint8_t> payload(out, out + outLen);
                 parent->sendPacket(payload);
 #else
-                // raw PCM: copy int16 samples as bytes (little-endian)
                 std::vector<uint8_t> payload(parent->opusFrameSize * sizeof(int16_t));
                 std::memcpy(payload.data(), frame.data(), payload.size());
                 parent->sendPacket(payload);
@@ -67,25 +63,21 @@ struct VoiceChat::Impl {
         Impl* parent;
     } recorder{nullptr};
 
-    // Playback: decoded samples are stored into sf::SoundBuffer and played with sf::Sound
     std::vector<sf::Sound> activeSounds;
-    std::vector<sf::SoundBuffer> soundBuffers; // must own buffers so sounds reference valid data
+    std::vector<sf::SoundBuffer> soundBuffers;
     std::mutex mutex;
     std::vector<int16_t> captureBuffer;
-    
-    // Jitter buffer: per-sender ordered frames
+
     struct ReceivedFrame {
         uint32_t seq = 0;
-        uint64_t timestamp_ms = 0; // server timestamp (informational)
-        uint64_t arrival_ms = 0;   // client arrival time steady ms
+        uint64_t timestamp_ms = 0;
+        uint64_t arrival_ms = 0;
         uint16_t sampleRate = 48000;
         uint16_t frameSamples = 960;
         std::vector<uint8_t> data;
     };
 
-    // senderId -> map<seq, ReceivedFrame>
     std::unordered_map<uint32_t, std::map<uint32_t, ReceivedFrame>> recvBuffers;
-    // expected next sequence per sender
     std::unordered_map<uint32_t, uint32_t> nextExpectedSeq;
 
     Impl(std::function<void(const std::vector<uint8_t>&)> send) : sendPacket(std::move(send)) {
