@@ -47,7 +47,6 @@
     #include "Menu.hpp"
     #include "VoiceChat.hpp"
     #include <memory>
-   
 
 class GuiApp {
 public:

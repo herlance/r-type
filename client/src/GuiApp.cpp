@@ -108,6 +108,14 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
             chatUI.addMessage(chatMsg.senderName, chatMsg.content, sf::Color::Cyan);
         }
     });
+
+    this->voiceChat = std::make_unique<VoiceChat>([this](const std::vector<uint8_t>& payload) {
+        std::vector<uint8_t> packet;
+        packet.push_back(static_cast<uint8_t>(MessageType::VOICE));
+        packet.insert(packet.end(), payload.begin(), payload.end());
+        if (packet.empty()) return;
+        socket.send(packet.data(), packet.size(), serverIp, serverPort);
+    });
 }
 
 GuiApp::~GuiApp()

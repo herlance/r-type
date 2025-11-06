@@ -409,7 +409,7 @@ void GameState::init() {
     
     // Factory pour les missiles ENNEMIS
     _engine->getRegistry().setEnemyMissileFactory(
-        [this](float x, float y, float vx, float vy, int dmg) {
+        [this](Entity /*ownerEntity*/, float x, float y, float vx, float vy, int dmg) {
             // Limite pour les missiles ennemis aussi
             if (bullets.size() >= 50) {
                 bullets.erase(std::remove_if(bullets.begin(), bullets.end(), 
