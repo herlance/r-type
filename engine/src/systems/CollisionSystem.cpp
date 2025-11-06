@@ -88,7 +88,7 @@ void CollisionSystem::applyDamageWithCallback(Registry& registry, Entity attacke
     std::cout << "[CollisionSystem] Damage: " << attackerLabel << " -> " << targetLabel 
               << " (damage=" << damage->damage << ", remaining health=" << targetHealth->health << ")" << std::endl;
 
-    if (isProjectile(attackerLabel)) {
+            if (isProjectile(attackerLabel)) {
         std::cout << "[CollisionSystem] Killing projectile entity " << static_cast<int>(attacker) 
                   << " (tag=" << attackerLabel << ")" << std::endl;
         registry.killEntity(attacker);
@@ -96,7 +96,7 @@ void CollisionSystem::applyDamageWithCallback(Registry& registry, Entity attacke
             // Donner des points SEULEMENT si c'est un missile JOUEUR qui tue l'ennemi
             bool isPlayerProjectile = (attackerLabel == "player_projectile" || attackerLabel == "missile");
             if (isPlayerProjectile && _onEnemyKilled) {
-                _onEnemyKilled(target);
+                _onEnemyKilled(target, attacker);
             }
             
             std::cout << "[CollisionSystem] Killing enemy entity " << static_cast<int>(target)
@@ -111,20 +111,16 @@ void CollisionSystem::applyDamageWithCallback(Registry& registry, Entity attacke
                       << ", player health=" << targetHealth->health << std::endl;
         }
     } else if (attackerLabel == "Enemy" && targetLabel == "Player") {
-        // Collision Enemy -> Player: l'ennemi disparaît, le joueur perd de la vie
-        // Appeler le callback de mort du joueur AVANT de tuer l'ennemi
         if (_onPlayerHit) {
-            _onPlayerHit(target); // target = player
+            _onPlayerHit(target);
         }
         
         std::cout << "[CollisionSystem] Player-Enemy collision: killing enemy " << static_cast<int>(attacker) 
                   << ", player health=" << targetHealth->health << std::endl;
         registry.killEntity(attacker);
     } else if (attackerLabel == "Player" && targetLabel == "Enemy") {
-        // Collision Player -> Enemy: l'ennemi disparaît, le joueur perd de la vie
-        // Appeler le callback de mort du joueur AVANT de tuer l'ennemi
         if (_onPlayerHit) {
-            _onPlayerHit(attacker); // attacker = player
+            _onPlayerHit(attacker);
         }
         
         std::cout << "[CollisionSystem] Player-Enemy collision: killing enemy " << static_cast<int>(target) 

@@ -38,13 +38,15 @@
     #include <cstring>
     #include "../include/Error.hpp"
     #include "../include/Window.hpp"
-    // #include "../include/AudioManager.hpp"  // Audio disabled
+        // #include "../include/AudioManager.hpp"
+        #include "EndGameScreen.hpp"
     #include "../include/InputManager.hpp"
     #include "../include/Network.hpp"
     #include "../include/SnapshotStruct.hpp"
     #include "../include/ChatUI.hpp"
     #include "VoiceChat.hpp"
     #include <memory>
+    #include "Menu.hpp"
    
 
 class GuiApp {
@@ -59,6 +61,7 @@ private:
     void updateScoreAndLivesDisplay();
     void renderVictoryScreen();
     void sendHello(const std::string& playerName);
+    void sendDisconnect();
     Window window;
     // AudioManager audio;  // Audio disabled
     InputManager input;
@@ -115,6 +118,24 @@ private:
     int playerId = -1;
     bool heartbeatStarted = false;
     std::chrono::steady_clock::time_point lastHeartbeat;
+    // Player name used for matchmaking / restart
+    std::string savedPlayerName;
+
+    // End game modal helper and current score
+    EndGameScreen endGameScreen;
+    int currentScore = 0;
+    bool endGameActive = false;
+    // In-client menu for Restart -> return to menu flow
+    [[maybe_unused]] Menu menu;
+    bool showingMenu = false;
+    // Preserve the previous playerId when entering the menu so we can notify the hub on restart
+    int lastPlayerIdBeforeMenu = -1;
+    // When doing a local restart, optionally hide other players for a short time
+    bool hideOtherPlayers = false;
+    int hideOtherPlayersFrames = 0; // number of frames to keep others hidden
+    // When hiding others we may still want to highlight a specific player id for display
+    int displayPlayerId = -1;
+    static constexpr int INITIAL_LIVES = 3;
     // (debug toggles removed - not used in current build)
     
     // Chat UI
