@@ -5,7 +5,7 @@
 ** logger.cpp
 */
 
-#include "logger.hpp"
+#include "../../../engine/include/network/logger.hpp"
 #include <fstream>
 #include <mutex>
 
@@ -16,6 +16,12 @@ void logf(const char* lvl, const std::string& m){
     g_log << "[" << lvl << "] " << m << "\n";
     g_log.flush();
 }
-void LOG_INFO(const std::string& m){ logf("INFO", m); }
-void LOG_WARN(const std::string& m){ logf("WARN", m); }
-void LOG_ERR(const std::string& m){ logf("ERR", m); }
+void LOG_INFO(const std::string& m) {
+    logf("INFO", m);
+}
+void LOG_WARN(const std::string& m) {
+    logf("WARN", m);
+}
+void LOG_ERR(const std::string& m) {
+    logf("ERR", m);
+}
