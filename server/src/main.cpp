@@ -19,6 +19,9 @@
 #include "../../server/include/hub/RoomManager.hpp"
 #include "../../server/include/hub/HubServer.hpp"
 #include "../../server/include/GameState.hpp"
+#include "../../engine/include/network/AdminConsole.hpp"
+#include "../../engine/include/network/MonitoringService.hpp"
+#include "../../engine/include/network/logger.hpp"
 
 #include <atomic>
 #include <chrono>
@@ -71,7 +74,8 @@ static int runServer(int ac, char** av)
         GameState gameState;
         gameState.init();
         gameState.setNetworkServer(&gameServer);
-
+        MonitoringService monitor;
+        LOG_INFO("Monitoring service initialized");
         // Association endpoint -> player info pour nettoyage correct à la déconnexion
         struct ClientInfo {
             int clientId;
@@ -85,8 +89,9 @@ static int runServer(int ac, char** av)
             return std::string(ip_str) + ":" + std::to_string(ntohs(a.sin_port));
         };
 
-    gameServer.setOnClientHello([&gameServer, &gameState, &endpointMap, &endpointKey](const sockaddr_in& addr, socklen_t addrLen, const HelloMsg& hello) {
+    gameServer.setOnClientHello([&gameServer, &gameState, &endpointMap, &endpointKey, &monitor](const sockaddr_in& addr, socklen_t addrLen, const HelloMsg& hello) {
             (void)addrLen;
+            monitor.onPacketReceived();
             const auto key = endpointKey(addr);
             
             // Si ce endpoint (IP:port) est déjà enregistré, renvoyer juste le HELLO_ACK
@@ -148,11 +153,24 @@ static int runServer(int ac, char** av)
 
         gameServer.setOnClientDisconnect([&](const sockaddr_in& addr, socklen_t addrLen) {
             (void)addrLen;
+            monitor.onPlayerDisconnect();
+            LOG_INFO(std::string("Client disconnected: ") + endpointKey(addr));
             gameState.touchClient(addr);
             gameState.removeClient(addr, addrLen);
         });
 
-// ...existing code...
+        AdminConsole adminConsole(4321);
+        adminConsole.setKickCallback([&gameState, &monitor](int playerId){
+            LOG_INFO(std::string("Admin requested kick of player ") + std::to_string(playerId));
+            gameState.removePlayer(playerId);
+            monitor.onPlayerDisconnect();
+        });
+        adminConsole.setShutdownCallback([&](){
+            LOG_WARN("Admin requested shutdown");
+            g_shouldStop.store(true, std::memory_order_relaxed);
+        });
+        adminConsole.start();
+
         gameServer.setOnClientInput([&](const sockaddr_in& addr, socklen_t addrLen, const InputMsg& msg) {
             (void)addrLen;
             gameState.touchClient(addr);
@@ -197,6 +215,7 @@ static int runServer(int ac, char** av)
         // });
         // Attach the engine UDP server to the Hub so Hub can update its players on reconnects
         hub.attachEngineServer(&gameServer);
+
         // Boucle principale simple: fait tourner la logique de jeu et envoie des snapshots périodiques
         auto last = std::chrono::steady_clock::now();
         const float tickDt = 1.0f / 60.0f;
@@ -247,7 +266,8 @@ static int runServer(int ac, char** av)
         gameServer.stop();
 
         netThread.join();
-
+        adminConsole.stop();
+        LOG_INFO("AdminConsole stopped");
         hub.stop();
         return 0;
     } catch (const std::exception& e) {
