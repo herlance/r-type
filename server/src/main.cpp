@@ -174,9 +174,9 @@ static int runServer(int ac, char** av)
             monitor.snapshotToString(out);
             return std::string("PLAYERS: ") + out + "\n";
         });
-        adminConsole.setListRoomsCallback([&](){
-            // interroger hub/room manager pour la liste réelle
-            return hub.listRoomsString();
+        adminConsole.setListRoomsCallback([&]() -> std::string {
+            // TODO: replace with hub query (e.g. hub.listRoomsString()) when available
+            return std::string("ROOMS: not implemented\n");
         });
         adminConsole.start();
 
