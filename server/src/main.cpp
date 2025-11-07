@@ -169,6 +169,15 @@ static int runServer(int ac, char** av)
             LOG_WARN("Admin requested shutdown");
             g_shouldStop.store(true, std::memory_order_relaxed);
         });
+        adminConsole.setListPlayersCallback([&](){
+            std::string out;
+            monitor.snapshotToString(out);
+            return std::string("PLAYERS: ") + out + "\n";
+        });
+        adminConsole.setListRoomsCallback([&](){
+            // interroger hub/room manager pour la liste réelle
+            return hub.listRoomsString();
+        });
         adminConsole.start();
 
         gameServer.setOnClientInput([&](const sockaddr_in& addr, socklen_t addrLen, const InputMsg& msg) {
