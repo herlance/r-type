@@ -9,19 +9,14 @@
 #include <sstream>
 
 MonitoringService::MonitoringService() = default;
-void MonitoringService::tick() {
-    std::lock_guard<std::mutex> lg(_mtx);
-    // compute rolling stats, reset window counters if needed
-}
+void MonitoringService::tick() {}
 
 void MonitoringService::onPacketSent() {
-    std::lock_guard<std::mutex> lg(_mtx);
-    ++_packetsSent;
+    std::lock_guard<std::mutex> lg(_mtx); ++_packetsSent;
 }
 
 void MonitoringService::onPacketReceived() {
-    std::lock_guard<std::mutex> lg(_mtx);
-    ++_packetsRecv; 
+    std::lock_guard<std::mutex> lg(_mtx); ++_packetsRecv;
 }
 
 void MonitoringService::onPlayerConnect() {
@@ -29,9 +24,9 @@ void MonitoringService::onPlayerConnect() {
     ++_players;
 }
 
-void MonitoringService::onPlayerDisconnect(){
+void MonitoringService::onPlayerDisconnect() {
     std::lock_guard<std::mutex> lg(_mtx);
-    if(_players) --_players;
+    if (_players) --_players;
 }
 
 uint32_t MonitoringService::getActiveRooms() {
@@ -45,13 +40,15 @@ uint32_t MonitoringService::getConnectedPlayers() {
 }
 
 double MonitoringService::getPacketLossRate() {
-    std::lock_guard<std::mutex> lg(_mtx); 
-    if (_packetsSent==0) return 0.0;
-    return double(_packetsLost) / double(_packetsSent);
+    std::lock_guard<std::mutex> lg(_mtx);
+    return _packetsSent ? double(_packetsLost)/_packetsSent : 0.0;
 }
-void MonitoringService::snapshotToString(std::string &out){
+
+void MonitoringService::snapshotToString(std::string &out) {
+    std::lock_guard<std::mutex> lg(_mtx);
     std::ostringstream oss;
-    oss << "players=" << getConnectedPlayers() << " rooms=" << getActiveRooms()
-        << " sent=" << _packetsSent << " recv=" << _packetsRecv << " loss=" << getPacketLossRate();
+    oss << "players=" << _players << " rooms=" << _rooms
+        << " sent=" << _packetsSent << " recv=" << _packetsRecv
+        << " loss=" << getPacketLossRate();
     out = oss.str();
 }
