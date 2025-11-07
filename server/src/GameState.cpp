@@ -21,42 +21,30 @@
 */
 
 #include "../include/GameState.hpp"
-#include "../../engine/include/network/Server.hpp"
-#include <algorithm>
-#include <iostream>
-#include <cstdlib>  // For rand() and srand()
-#include <memory>
-
-
-#include "../../engine/include/engine/Entity.hpp"
-#include "../../engine/include/components/VelocityComponent.hpp"
-#include "../../engine/include/components/DamageComponent.hpp"
 #include "../../engine/include/GameEngine.hpp"
 #include "../../engine/include/engine/Registry.hpp"
+
 #include "../../engine/include/components/PositionComponent.hpp"
 #include "../../engine/include/components/VelocityComponent.hpp"
 #include "../../engine/include/components/HealthComponent.hpp"
 #include "../../engine/include/components/TagComponent.hpp"
-#include "../../engine/include/components/DamageComponent.hpp"
 #include "../../engine/include/components/WeaponComponent.hpp"
-#include "../../engine/include/components/PositionComponent.hpp"
-#include "../../engine/include/components/HealthComponent.hpp"
 
-// Systèmes ECS
-#include "../../engine/include/systems/InputSystem.hpp"
-#include "../../engine/include/systems/PhysicsSystem.hpp"
 #include "../../engine/include/systems/MovementSystem.hpp"
+#include "../../engine/include/systems/PhysicsSystem.hpp"
 #include "../../engine/include/systems/CollisionSystem.hpp"
 #include "../../engine/include/systems/HealthSystem.hpp"
-#include "../../engine/include/systems/CleanupSystem.hpp"
 #include "../../engine/include/systems/TimerSystem.hpp"
 #include "../../engine/include/systems/WeaponSystem.hpp"
 #include "../../engine/include/systems/ScoreSystem.hpp"
-// Systèmes additionnels
-#include "../../engine/include/systems/AISystem.hpp"
-#include "../../engine/include/systems/DamageSystem.hpp"
-#include "../../engine/include/systems/NetworkSystem.hpp"
-#include "../../engine/include/systems/SoundSystem.hpp"
+#include "../../engine/include/systems/CleanupSystem.hpp"
+#include "../../engine/include/components/DamageComponent.hpp"
+#include "../../engine/include/network/Server.hpp"
+#include <algorithm>
+#include <iostream>
+#include <memory>
+#include <cstdlib>
+
 
 #define TICK_RATE 1.0f / 60.0f
 #define MAX_ENTITIES 1000
@@ -147,10 +135,11 @@ void GameState::setupEngineSystems()
         _engine->addSystem(std::make_shared<ScoreSystem>());
         _engine->addSystem(std::make_shared<CleanupSystem>());
         // Enregistrer des systèmes supplémentaires
-        _engine->addSystem(std::make_shared<AISystem>());
-        _engine->addSystem(std::make_shared<DamageSystem>());
-        _engine->addSystem(std::make_shared<NetworkSystem>());
-        _engine->addSystem(std::make_shared<SoundSystem>());
+    
+        // _engine->addSystem(std::make_shared<AISystem>());
+        //_engine->addSystem(std::make_shared<DamageSystem>());
+        //_engine->addSystem(std::make_shared<NetworkSystem>());
+        //_engine->addSystem(std::make_shared<SoundSystem>());
         _engineInitialized = true;
     }
 }
@@ -163,6 +152,8 @@ void GameState::setupEngineSystems()
  * Pulls latest positions and activation flags from the ECS registry so networking and
  * snapshot generation can reuse the simplified structures while ECS migration continues.
  */
+
+
 void GameState::syncPlayersFromECS()
 {
     if (!_engine) return;
@@ -216,7 +207,7 @@ void GameState::syncEnemiesFromECS()
             // If HealthComponent provides a different accessor (e.g. getHealth()), replace the line below accordingly:
             //     if (hp) it->health = hp->getHealth();
             // For now skip synchronizing health to prevent compile errors.
-            (void)hp;
+            if (hp) it->health = hp->maxHealth;
             
             // Check if enemy has moved off-screen to the left and deactivate it
             if (it->x < -100.0f) { // Give some margin beyond screen left edge
@@ -330,7 +321,7 @@ void GameState::init() {
     _engine->getRegistry().setMissileFactory(
         [this](float x, float y, float vx, float vy, int dmg) {
             // Limite plus stricte pour éviter le blocage: max 20 bullets actives 
-            if (bullets.size() >= 20) {
+            if (bullets.size() >= 100) {
                 // Supprimer les plus anciens bullets inactifs
                 bullets.erase(std::remove_if(bullets.begin(), bullets.end(), 
                     [](const Bullet& b) { return !b.active; }), bullets.end());
@@ -1083,14 +1074,15 @@ void GameState::sendSnapshotToClients() {
         printf("[SNAPSHOT] ... and %zu more entities\n", netSnap.entities.size() - 5);
     }
 
-    for (const auto& c : _clients) {
+        for (const auto& c : _clients) {
         // Envoi unicast à chaque client enregistré
         _netServer->sendSnapshot(const_cast<sockaddr_in&>(c.addr), c.addrLen, netSnap);
     }
 }
 
-void GameState::setNetworkServer(Server* server) {
-    _netServer = server; // non-owning, durée de vie gérée ailleurs
+
+void GameState::setNetworkServer(rtype::network::Server* server) {
+    _netServer = server;
 }
 
 void GameState::registerClient(const sockaddr_in& addr, socklen_t addrLen) {
