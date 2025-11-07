@@ -5,7 +5,7 @@
 ** MonitoringService.cpp
 */
 
-#include "MonitoringService.hpp"
+#include "../../../engine/include/network/MonitoringService.hpp"
 #include <sstream>
 
 MonitoringService::MonitoringService() = default;
