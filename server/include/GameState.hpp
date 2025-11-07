@@ -41,7 +41,7 @@
 #endif
 
 // Forward déjà couverts par les includes ci-dessus
-class Server; // forward declaration du serveur UDP
+namespace rtype::network { class Server; }
 
 /** 
  * @enum InputType
@@ -368,8 +368,7 @@ public:
      *
      * @param server Non-owning pointer to the network server instance
      */
-    void setNetworkServer(Server* server);
-
+    void setNetworkServer(rtype::network::Server* server);
     /**
      * @brief Register a client endpoint to receive periodic snapshots
      *
@@ -492,7 +491,7 @@ private:
         std::chrono::steady_clock::time_point lastSeen; ///< Last activity timestamp
     };
     std::vector<ClientEndpoint> _clients; ///< Registered snapshot recipients
-    Server* _netServer {nullptr};          ///< Non-owning pointer to UDP server
+    rtype::network::Server* _netServer {nullptr};          ///< Non-owning pointer to UDP server
     std::function<void(const sockaddr_in&)> _onClientRemoved; ///< Callback on endpoint removal
 
     /**
