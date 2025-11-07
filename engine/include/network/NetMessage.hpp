@@ -63,8 +63,12 @@ enum class MessageType : uint8_t {
     INPUT = 0x03,       ///< Message d'entrée utilisateur (input)
     SNAPSHOT = 0x04,    ///< Snapshot de l'état du jeu
     DISCONNECT = 0x05,  ///< Message de déconnexion
-    CHAT = 0x06         ///< Message de chat/messagerie
+    CHAT = 0x06    ,     ///< Message de chat/messagerie
+    RECONNECT_REQUEST = 0x07,
+    RECONNECT_ACK = 0x08,
+    RECONNECT_FAILED = 0x09,
 };
+
 
 /**
  * @struct MessageSpec
@@ -110,3 +114,7 @@ private:
     std::map<MessageType, MessageSpec> _messages; ///< Map des types de messages vers leurs spécifications
 };
 
+struct ReconnectRequestMsg {
+    uint32_t playerId;
+    // tu peux ajouter d'autres champs si nécessaire
+};

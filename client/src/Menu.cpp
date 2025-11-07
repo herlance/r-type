@@ -10,6 +10,8 @@
 #include <cmath>
 #include <ctime>
 #include <algorithm>
+#include <cstdint>
+#include <string>
 
 Menu::Menu()
 : playerName(""), selectedIndex(0), action(MenuAction::NONE), caretVisible(true)

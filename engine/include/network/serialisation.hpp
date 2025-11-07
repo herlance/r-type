@@ -1,6 +1,7 @@
 /*
 ** EPITECH PROJECT, 2025
 ** G-CPP-500-COT-5-1-rtype-4
+git add client/CMakeLists.txt
 ** File description:
 ** serialisation.hpp
 */
@@ -67,6 +68,13 @@ struct EntitySnapshot {
     int health;    ///< Points de vie
     int spriteId;  ///< Identifiant du sprite à afficher
     bool visible;  ///< Visibilité de l'entité
+};
+
+struct PlayerState {
+    uint32_t roomId;
+    float posX;
+    float posY;
+    bool active;
 };
 
 /**
@@ -137,6 +145,9 @@ public:
      * @return Message SnapshotMsg désérialisé
      */
     static SnapshotMsg deserializeSnapshot(const std::vector<uint8_t>& buf);
+    static std::vector<uint8_t> serializeReconnectAck(uint32_t playerId, uint32_t roomId);
+    static ReconnectRequestMsg deserializeReconnectRequest(const std::vector<uint8_t>& payload);
+
 };
 
 #endif // RTYPE_SERIALISATION_HPP

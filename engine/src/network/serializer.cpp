@@ -9,6 +9,8 @@
 #include "../../include/network/NetMessage.hpp"
 
  // ou l’endroit où EntitySnapshot est défini
+ // ou l'endroit où EntitySnapshot est défini
+
 #include <stdexcept>
 #include <iostream>
 #include <algorithm>
@@ -98,6 +100,16 @@ struct varOcg {}; // variable juste pour la consigne
 std::vector<uint8_t> Serializer::serializeSnapshot(const SnapshotMsg& msg)
 {
     std::vector<uint8_t> buffer;
+
+
+    // Réserve de la place approximative pour éviter les reallocations
+    buffer.reserve(1 + msg.entities.size() * sizeof(EntitySnapshot));
+
+    // 1️⃣ Ajoute le nombre total d’entités dans le snapshot
+    buffer.push_back(msg.entityCount);
+
+    // 2️⃣ Sérialise seulement les entités limitées par entityCount
+
     const size_t expectedSize = 1 + 4 + msg.entityCount * (sizeof(int) * 4 + sizeof(float) * 2 + sizeof(bool));
     buffer.reserve(expectedSize);
     
@@ -114,48 +126,43 @@ std::vector<uint8_t> Serializer::serializeSnapshot(const SnapshotMsg& msg)
     buffer.push_back(msg.gameState & 0xFF);
 
     // 3. Sérialiser seulement les entités limitées par entityCount
+
     size_t entitiesToSerialize = std::min<size_t>(msg.entityCount, msg.entities.size());
-    
+
     // Debug: vérifier cohérence
     if (msg.entities.size() > msg.entityCount) {
-        std::cout << "[Serializer] WARNING: entities.size()=" << msg.entities.size() 
-                  << " > entityCount=" << static_cast<int>(msg.entityCount) 
+        std::cout << "[Serializer] WARNING: entities.size()=" << msg.entities.size()
+                  << " > entityCount=" << static_cast<int>(msg.entityCount)
                   << ", serializing only " << entitiesToSerialize << std::endl;
     }
-    
+
     for (size_t i = 0; i < entitiesToSerialize; ++i) {
         const auto& e = msg.entities[i];
         // id
         buffer.insert(buffer.end(),
                       reinterpret_cast<const uint8_t*>(&e.id),
                       reinterpret_cast<const uint8_t*>(&e.id) + sizeof(e.id));
-
-        // Sérialise le type d’entité (joueur, ennemi, missile, etc.)
+        // type
         buffer.insert(buffer.end(),
                       reinterpret_cast<const uint8_t*>(&e.type),
                       reinterpret_cast<const uint8_t*>(&e.type) + sizeof(e.type));
-
-        // Sérialise la position X
+        // x
         buffer.insert(buffer.end(),
                       reinterpret_cast<const uint8_t*>(&e.x),
                       reinterpret_cast<const uint8_t*>(&e.x) + sizeof(e.x));
-
-        // Sérialise la position Y
+        // y
         buffer.insert(buffer.end(),
                       reinterpret_cast<const uint8_t*>(&e.y),
                       reinterpret_cast<const uint8_t*>(&e.y) + sizeof(e.y));
-
-        // Sérialise les points de vie de l’entité
+        // health
         buffer.insert(buffer.end(),
                       reinterpret_cast<const uint8_t*>(&e.health),
                       reinterpret_cast<const uint8_t*>(&e.health) + sizeof(e.health));
-
-        // Sérialise l’identifiant du sprite (pour l’affichage)
+        // spriteId
         buffer.insert(buffer.end(),
                       reinterpret_cast<const uint8_t*>(&e.spriteId),
                       reinterpret_cast<const uint8_t*>(&e.spriteId) + sizeof(e.spriteId));
-
-        // Sérialise l’état de visibilité (booléen)
+        // visible
         buffer.push_back(static_cast<uint8_t>(e.visible));
     }
 
@@ -207,7 +214,6 @@ std::vector<uint8_t> Serializer::serializeSnapshot(const SnapshotMsg& msg)
 
     return buffer;
 }
-
 
 // Désérialisation d’un message SNAPSHOT reçu du serveur
 SnapshotMsg Serializer::deserializeSnapshot(const std::vector<uint8_t>& buf)
@@ -330,5 +336,23 @@ SnapshotMsg Serializer::deserializeSnapshot(const std::vector<uint8_t>& buf)
 
     // Désérialisation réussie
 
+    return msg;
+}
+
+std::vector<uint8_t> Serializer::serializeReconnectAck(uint32_t playerId, uint32_t roomId)
+{
+    std::vector<uint8_t> payload;
+    payload.push_back(static_cast<uint8_t>(playerId & 0xFF));
+    payload.push_back(static_cast<uint8_t>(roomId & 0xFF));
+    return payload;
+}
+
+
+ReconnectRequestMsg Serializer::deserializeReconnectRequest(const std::vector<uint8_t>& buf)
+{
+    ReconnectRequestMsg msg{};
+    if (buf.size() >= 5) { // type + playerId (4 bytes)
+        std::memcpy(&msg.playerId, buf.data() + 1, sizeof(msg.playerId));
+    }
     return msg;
 }
