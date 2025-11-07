@@ -13,10 +13,12 @@
 */
 #include "../include/Error.hpp"
 #include "../include/GameState.hpp"
-#include "../include/hub/HubServer.hpp"
 #include "../../engine/include/network/Server.hpp"
 #include "../../engine/include/network/NetMessage.hpp"
 #include "../../engine/include/network/serialisation.hpp"
+#include "../../server/include/hub/RoomManager.hpp"
+#include "../../server/include/hub/HubServer.hpp"
+#include "../../server/include/GameState.hpp"
 
 #include <atomic>
 #include <chrono>
@@ -64,7 +66,7 @@ static int runServer(int ac, char** av)
         hub.start();
 
         // Create the UDP game server
-    Server gameServer(requestedPort);
+    rtype::network::Server gameServer(requestedPort);
 
         GameState gameState;
         gameState.init();
@@ -150,6 +152,7 @@ static int runServer(int ac, char** av)
             gameState.removeClient(addr, addrLen);
         });
 
+// ...existing code...
         gameServer.setOnClientInput([&](const sockaddr_in& addr, socklen_t addrLen, const InputMsg& msg) {
             (void)addrLen;
             gameState.touchClient(addr);
@@ -180,6 +183,20 @@ static int runServer(int ac, char** av)
             }
         });
 
+        // uint16_t port = 8080; // ou ton port réel
+        // Server server(port);
+
+        // rtype::hub::RoomManager roomManager;
+        // server.setOnClientReconnect([&](sockaddr_in &addr, socklen_t len, uint32_t playerId) {
+        //     auto room = roomManager.findRoomByPlayerId(playerId);
+        //     if (room) {
+        //         server.sendReconnectAck(addr, len, playerId, room->getId());
+        //     } else {
+        //         server.sendReconnectFailed(addr, len);
+        //     }
+        // });
+        // Attach the engine UDP server to the Hub so Hub can update its players on reconnects
+        hub.attachEngineServer(&gameServer);
         // Boucle principale simple: fait tourner la logique de jeu et envoie des snapshots périodiques
         auto last = std::chrono::steady_clock::now();
         const float tickDt = 1.0f / 60.0f;
@@ -246,3 +263,4 @@ int main(int ac, char** av)
 {
     return runServer(ac, av);
 }
+
