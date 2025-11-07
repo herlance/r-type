@@ -22,7 +22,7 @@ public:
     void addPlayer(const PlayerInfo& player);
     void removePlayer(uint32_t playerId);
     void update();
-    void broadcast(const sf::Packet& packet);
+    void broadcast(sf::Packet& packet);
     bool isFull() const { return players.size() >= maxPlayers_; }
     bool isEmpty() const { return players.empty(); }
     RoomState getState() const { return state; }
