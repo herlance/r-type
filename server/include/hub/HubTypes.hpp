@@ -43,7 +43,7 @@ struct PlayerInfo {
 };
 
 /// Nombre maximal de joueurs par room.
-inline constexpr std::size_t MAX_PLAYERS_PER_ROOM = 2;
+inline constexpr std::size_t MAX_PLAYERS_PER_ROOM = 4;
 /// Nombre minimal de joueurs pour lancer une room.
 inline constexpr std::size_t MIN_PLAYERS_PER_ROOM = 2;
 

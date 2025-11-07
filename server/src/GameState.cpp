@@ -409,7 +409,7 @@ void GameState::init() {
     
     // Factory pour les missiles ENNEMIS
     _engine->getRegistry().setEnemyMissileFactory(
-        [this](Entity /*ownerEntity*/, float x, float y, float vx, float vy, int dmg) {
+        [this](Entity ownerEntity, float x, float y, float vx, float vy, int dmg) {
             // Limite pour les missiles ennemis aussi
             if (bullets.size() >= 50) {
                 bullets.erase(std::remove_if(bullets.begin(), bullets.end(), 
@@ -421,6 +421,17 @@ void GameState::init() {
                 Entity ecsProjectile = _engine->createEnemyMissile(x, y, vx != 0.f ? vx : -200.f, vy);
                 int id = nextBulletId++;
                 _projectileEntities.insert_or_assign(id, ecsProjectile);
+                // Record owner of this projectile (map bullet id -> clientId) if applicable
+                int ownerClientId = -1;
+                for (const auto& pair : _playerEntities) {
+                    if (pair.second == ownerEntity) {
+                        ownerClientId = pair.first;
+                        break;
+                    }
+                }
+                if (ownerClientId != -1) {
+                    _projectileOwners.insert_or_assign(id, ownerClientId);
+                }
                 // Maintenir le cache legacy pour le snapshot
                 Bullet b{}; b.id = id; b.x = x; b.y = y; b.speed = vx != 0.f ? vx : -300.f; b.damage = dmg; b.lifetime = 5.0f; b.active = true;
                 bullets.push_back(b);
