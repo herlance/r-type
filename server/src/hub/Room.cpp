@@ -71,7 +71,7 @@ void Room::update(std::chrono::steady_clock::time_point now)
     // Placeholder : la logique de mise à jour réseau/jeu sera injectée ici.
 }
 
-void Room::broadcast(const sf::Packet& packet, sf::UdpSocket& socket) const
+void Room::broadcast(sf::Packet& packet, sf::UdpSocket& socket) const
 {
     for (const auto& player : _players) {
         if (!player.isConnected) {
@@ -83,6 +83,14 @@ void Room::broadcast(const sf::Packet& packet, sf::UdpSocket& socket) const
             std::cerr << "[Room " << _id << "] Failed to send packet to " << player.address.toString() << ":" << player.port << " (status=" << status << ")" << std::endl;
         }
     }
+    for (const auto& p : _players) {
+        socket.send(packet, p.address, p.port);
+    }
+}
+
+bool Room::hasPlayer(uint32_t playerId) const noexcept
+{
+    return contains(playerId);
 }
 
 } // namespace rtype::hub
