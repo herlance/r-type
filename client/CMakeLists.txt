@@ -1,4 +1,3 @@
-cmake_minimum_required(VERSION 3.16)
 project(r-type_client)
 
 file(GLOB_RECURSE CLIENT_SOURCES CONFIGURE_DEPENDS
@@ -14,39 +13,20 @@ list(REMOVE_ITEM CLIENT_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/AudioManager.cp
 add_executable(r-type_client ${CLIENT_SOURCES} ${CLIENT_HEADERS})
 
 # Include directories for headers
-target_include_directories(r-type_client PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/include
-    ${CMAKE_SOURCE_DIR}/engine/include
-)
+target_include_directories(r-type_client PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
-# Find SFML
-find_package(SFML 2.5 COMPONENTS system window graphics network audio REQUIRED)
+# Use Conan-provided SFML and map configs to the shipped release binaries
+find_package(SFML REQUIRED)
+foreach(_sfml_target IN ITEMS sfml::sfml sfml-graphics sfml-window sfml-network sfml-audio sfml-system)
+    if(TARGET ${_sfml_target})
+        set_property(TARGET ${_sfml_target} PROPERTY MAP_IMPORTED_CONFIG_DEBUG Release)
+        set_property(TARGET ${_sfml_target} PROPERTY MAP_IMPORTED_CONFIG_RELWITHDEBINFO Release)
+        set_property(TARGET ${_sfml_target} PROPERTY MAP_IMPORTED_CONFIG_MINSIZEREL Release)
+    endif()
+endforeach()
+target_link_libraries(r-type_client PRIVATE engine sfml::sfml)
 
-# Link libraries: prefer imported targets when available, fallback otherwise
-if (TARGET SFML::Graphics)
-    target_link_libraries(r-type_client
-        PRIVATE
-        engine
-        SFML::Graphics
-        SFML::Network
-        SFML::Window
-        SFML::System
-        SFML::Audio
-    )
-elseif (DEFINED SFML_LIBRARIES)
-    target_link_libraries(r-type_client
-        PRIVATE
-        engine
-        ${SFML_LIBRARIES}
-    )
-else()
-    target_link_libraries(r-type_client
-        PRIVATE
-        engine
-        sfml-graphics
-        sfml-network
-        sfml-window
-        sfml-system
-        sfml-audio
-    )
-endif()
+# For debugging, expose macro
+target_compile_definitions(r-type_client PRIVATE RTYPE_CLIENT=1)
+
+install(TARGETS r-type_client RUNTIME DESTINATION bin)

@@ -34,15 +34,10 @@ public:
 
     void update(std::chrono::steady_clock::time_point now);
 
-    void broadcast(sf::Packet& packet, sf::UdpSocket& socket) const;
+    void broadcast(const sf::Packet& packet, sf::UdpSocket& socket) const;
 
     sf::IpAddress hostAddress() const noexcept { return _hostAddress; }
     unsigned short hostPort() const noexcept { return _hostPort; }
-    bool hasPlayer(uint32_t playerId) const noexcept;
-    int getId() const noexcept {
-        return _id;
-    }
-
 
 private:
     int _id;

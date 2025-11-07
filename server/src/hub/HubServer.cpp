@@ -1,10 +1,3 @@
-/*
-** EPITECH PROJECT, 2025
-** G-CPP-500-COT-5-1-rtype-4
-** File description:
-** HubServer.cpp
-*/
-
 #include "hub/HubServer.hpp"
 
 #include <SFML/System/Clock.hpp>
@@ -15,8 +8,6 @@
 #include <thread>
 #include <vector>
 #include <algorithm>
-
-#include "../../../engine/include/network/Server.hpp" 
 
 namespace rtype::hub {
 
@@ -29,11 +20,9 @@ struct RoomAssignmentData {
 };
 } // namespace
 
-
-
 HubServer::HubServer(unsigned short port)
-: _port(port)
-, _matchmaker(_roomManager)
+    : _port(port)
+    , _matchmaker(_roomManager)
 {
     std::cout << "[Hub] Created with port " << _port << std::endl;
 }
@@ -50,7 +39,7 @@ void HubServer::start()
         std::cout << "[Hub] Already running, start ignored" << std::endl;
         return;
     }
-    
+
     std::cout << "[Hub] Starting up..." << std::endl;
     if (_socket.bind(_port) != sf::Socket::Done) {
         _running = false;
@@ -58,36 +47,9 @@ void HubServer::start()
         throw std::runtime_error("Failed to bind hub socket on port " + std::to_string(_port));
     }
     _socket.setBlocking(false);
-    
+
     std::cout << "[Hub] Successfully bound to port " << _port << ", starting worker thread" << std::endl;
     _worker = std::thread(&HubServer::workerLoop, this);
-}
-
-void HubServer::attachEngineServer(rtype::network::Server* server)
-{
-    if (!server) return;
-
-    server->setOnClientReconnect([this](const sockaddr_in& addr, socklen_t /*len*/, uint32_t playerId) -> bool {
-        std::scoped_lock lock(_mutex);
-
-        auto it = _players.find(static_cast<int>(playerId));
-        if (it == _players.end()) {
-            return false;
-        }
-
-        sf::IpAddress ip(inet_ntoa(addr.sin_addr));
-        unsigned short port = ntohs(addr.sin_port);
-
-        it->second.address = ip;
-        it->second.port = port;
-        it->second.isConnected = true;
-        it->second.lastHeartbeat = std::chrono::steady_clock::now();
-
-        std::cout << "[Hub] Reconnected player " << it->second.name
-                  << " (id=" << playerId << ") from " << ip.toString()
-                  << ":" << port << std::endl;
-        return true;
-    });
 }
 
 void HubServer::stop()
@@ -107,13 +69,6 @@ void HubServer::stop()
 
     _socket.unbind();
     std::cout << "[Hub] Successfully stopped and unbound from port " << _port << std::endl;
-}
-
-std::string HubServer::listRoomsString() const
-{
-    std::ostringstream oss;
-    oss << "ROOMS: not implemented\n";
-    return oss.str();
 }
 
 std::size_t HubServer::playerCount() const

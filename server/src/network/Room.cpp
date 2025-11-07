@@ -1,11 +1,3 @@
-/*
-** EPITECH PROJECT, 2025
-** GCPP-500-COT-5-1-rtype-4
-** File description:
-** Room.cpp
-*/
-
-
 #include "../include/network/Room.hpp"
 
 namespace rtype::network {
@@ -42,10 +34,12 @@ void Room::update() {
         handleGameLogic();
     }
 }
-void Room::broadcast(sf::Packet& packet) {
-    for (const auto &kv : players) {
-        const PlayerInfo &p = kv.second;
-        socket.send(packet, p.address, p.port);
+
+void Room::broadcast(const sf::Packet& packet) {
+    for (const auto& [_, player] : players) {
+        if (player.isConnected) {
+            socket.send(packet, player.address, player.port);
+        }
     }
 }
 

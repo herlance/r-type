@@ -24,7 +24,6 @@ public:
     const Room* findRoom(int roomId) const noexcept;
 
     Room* findJoinableRoom();
-    Room* findRoomByPlayerId(uint32_t playerId);
 
     std::vector<int> activeRoomIds() const;
 

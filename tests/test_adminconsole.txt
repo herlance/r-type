@@ -1,5 +1,0 @@
-printf 'help\n' | nc 127.0.0.1 4321
-printf 'list_players\n' | nc 127.0.0.1 4321
-printf 'kick 1\n' | nc 127.0.0.1 4321
-
-printf 'shutdown\n' | nc 127.0.0.1 4321

@@ -13,17 +13,12 @@
 */
 #include "../include/Error.hpp"
 #include "../include/GameState.hpp"
+#include "../include/hub/HubServer.hpp"
 #include "../../engine/include/network/Server.hpp"
 #include "../../engine/include/network/NetMessage.hpp"
 #include "../../engine/include/network/serialisation.hpp"
 #include "../../engine/include/network/ChatMessage.hpp"
 #include "../../engine/include/network/ChatSerializer.hpp"
-#include "../../server/include/hub/RoomManager.hpp"
-#include "../../server/include/hub/HubServer.hpp"
-#include "../../server/include/GameState.hpp"
-#include "../../engine/include/network/AdminConsole.hpp"
-#include "../../engine/include/network/MonitoringService.hpp"
-#include "../../engine/include/network/logger.hpp"
 
 #include <atomic>
 #include <chrono>
@@ -71,13 +66,12 @@ static int runServer(int ac, char** av)
         hub.start();
 
         // Create the UDP game server
-    rtype::network::Server gameServer(requestedPort);
+    Server gameServer(requestedPort);
 
         GameState gameState;
         gameState.init();
         gameState.setNetworkServer(&gameServer);
-        rtype::network::MonitoringService monitor;
-        LOG_INFO("Monitoring service initialized");
+
         // Association endpoint -> player info pour nettoyage correct à la déconnexion
         struct ClientInfo {
             int clientId;
@@ -91,9 +85,8 @@ static int runServer(int ac, char** av)
             return std::string(ip_str) + ":" + std::to_string(ntohs(a.sin_port));
         };
 
-    gameServer.setOnClientHello([&gameServer, &gameState, &endpointMap, &endpointKey, &monitor](const sockaddr_in& addr, socklen_t addrLen, const HelloMsg& hello) {
-         (void)addrLen;
-            monitor.onPacketReceived();
+    gameServer.setOnClientHello([&gameServer, &gameState, &endpointMap, &endpointKey](const sockaddr_in& addr, socklen_t addrLen, const HelloMsg& hello) {
+            (void)addrLen;
             const auto key = endpointKey(addr);
             
             // Si ce endpoint (IP:port) est déjà enregistré, renvoyer juste le HELLO_ACK
@@ -155,32 +148,9 @@ static int runServer(int ac, char** av)
 
         gameServer.setOnClientDisconnect([&](const sockaddr_in& addr, socklen_t addrLen) {
             (void)addrLen;
-            monitor.onPlayerDisconnect();
-            LOG_INFO(std::string("Client disconnected: ") + endpointKey(addr));
             gameState.touchClient(addr);
             gameState.removeClient(addr, addrLen);
         });
-
-        AdminConsole adminConsole(4321);
-        adminConsole.setKickCallback([&gameState, &monitor](int playerId){
-             LOG_INFO(std::string("Admin requested kick of player ") + std::to_string(playerId));
-             gameState.removePlayer(playerId);
-             monitor.onPlayerDisconnect();
-         });
-        adminConsole.setShutdownCallback([&](){
-            LOG_WARN("Admin requested shutdown");
-            g_shouldStop.store(true, std::memory_order_relaxed);
-        });
-        adminConsole.setListPlayersCallback([&](){
-            std::string out;
-            monitor.snapshotToString(out);
-            return std::string("PLAYERS: ") + out + "\n";
-        });
-        adminConsole.setListRoomsCallback([&]() -> std::string {
-            // TODO: replace with hub query (e.g. hub.listRoomsString()) when available
-            return std::string("ROOMS: not implemented\n");
-        });
-        adminConsole.start();
 
         gameServer.setOnClientInput([&](const sockaddr_in& addr, socklen_t addrLen, const InputMsg& msg) {
             (void)addrLen;
@@ -243,20 +213,6 @@ static int runServer(int ac, char** av)
                 std::cerr << "[Server] Failed to process chat message: " << e.what() << std::endl;
             }
         });
-        // uint16_t port = 8080; // ou ton port réel
-        // Server server(port);
-
-        // rtype::hub::RoomManager roomManager;
-        // server.setOnClientReconnect([&](sockaddr_in &addr, socklen_t len, uint32_t playerId) {
-        //     auto room = roomManager.findRoomByPlayerId(playerId);
-        //     if (room) {
-        //         server.sendReconnectAck(addr, len, playerId, room->getId());
-        //     } else {
-        //         server.sendReconnectFailed(addr, len);
-        //     }
-        // });
-        // Attach the engine UDP server to the Hub so Hub can update its players on reconnects
-        hub.attachEngineServer(&gameServer);
 
         // Boucle principale simple: fait tourner la logique de jeu et envoie des snapshots périodiques
         auto last = std::chrono::steady_clock::now();
@@ -308,8 +264,7 @@ static int runServer(int ac, char** av)
         gameServer.stop();
 
         netThread.join();
-        adminConsole.stop();
-        LOG_INFO("AdminConsole stopped");
+
         hub.stop();
         return 0;
     } catch (const std::exception& e) {
@@ -325,4 +280,3 @@ int main(int ac, char** av)
 {
     return runServer(ac, av);
 }
-

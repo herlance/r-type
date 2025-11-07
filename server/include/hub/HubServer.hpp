@@ -1,9 +1,4 @@
-/*
-** EPITECH PROJECT, 2025
-** G-CPP-500-COT-5-1-rtype-4
-** File description:
-** HubServer.hpp
-*/
+#pragma once
 
 #include "HubTypes.hpp"
 #include "Matchmaker.hpp"
@@ -19,8 +14,6 @@
 #include <unordered_map>
 #include <vector>
 
-
-namespace rtype::network { class Server; }
 namespace rtype::hub {
 
 /**
@@ -30,13 +23,12 @@ class HubServer {
 public:
     explicit HubServer(unsigned short port);
     ~HubServer();
-    void attachEngineServer(rtype::network::Server* server);
 
     void start();
     void stop();
 
     void setGamePort(unsigned short port) noexcept { _gamePort = port; }
-    std::string listRoomsString() const;
+
     std::size_t playerCount() const;
     std::size_t roomCount() const;
 
@@ -69,4 +61,4 @@ private:
     int _nextPlayerId {1};
 };
 
-}
+} // namespace rtype::hub

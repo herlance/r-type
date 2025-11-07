@@ -13,12 +13,12 @@ SFML_LIB_DIR="/home/FeLLeRGLITCH_x/.conan2/p/b/sfml4f67164ed8063/p/lib"
 
 # Vérifier que les répertoires existent
 if [ ! -d "$CLIENT_DIR" ]; then
-    echo "Erreur: Répertoire client build non trouvé: $CLIENT_DIR"
+    echo "❌ Erreur: Répertoire client build non trouvé: $CLIENT_DIR"
     exit 1
 fi
 
 if [ ! -d "$SFML_LIB_DIR" ]; then
-    echo "Erreur: Répertoire SFML non trouvé: $SFML_LIB_DIR"
+    echo "❌ Erreur: Répertoire SFML non trouvé: $SFML_LIB_DIR"
     exit 1
 fi
 
@@ -39,8 +39,8 @@ OBJECT_FILES=(
 
 for obj in "${OBJECT_FILES[@]}"; do
     if [ ! -f "$obj" ]; then
-        echo "Fichier objet manquant: $obj"
-        echo "Compilation des sources d'abord..."
+        echo "❌ Fichier objet manquant: $obj"
+        echo "🔄 Compilation des sources d'abord..."
         cd "$PROJECT_ROOT"
         cmake --build build --config Debug --target r-type_client -- -k || true
         cd "$CLIENT_DIR"
@@ -52,17 +52,17 @@ done
 missing_files=0
 for obj in "${OBJECT_FILES[@]}"; do
     if [ ! -f "$obj" ]; then
-        echo "Fichier objet toujours manquant: $obj"
+        echo "❌ Fichier objet toujours manquant: $obj"
         missing_files=1
     fi
 done
 
 if [ $missing_files -eq 1 ]; then
-    echo "Impossible de continuer sans tous les fichiers objets"
+    echo "❌ Impossible de continuer sans tous les fichiers objets"
     exit 1
 fi
 
-echo "Tous les fichiers objets trouvés"
+echo "✅ Tous les fichiers objets trouvés"
 
 # Créer le répertoire bin s'il n'existe pas
 mkdir -p "$BUILD_DIR/bin"
@@ -87,21 +87,21 @@ echo "🔗 Liaison avec les bibliothèques SFML..."
 
 # Vérifier le résultat
 if [ $? -eq 0 ]; then
-    echo "Compilation réussie !"
-    echo "Binaire généré: $BUILD_DIR/bin/r-type_client"
+    echo "🎉 ✅ Compilation réussie !"
+    echo "📁 Binaire généré: $BUILD_DIR/bin/r-type_client"
     
     # Afficher les informations du binaire
     echo ""
-    echo "Informations du binaire:"
+    echo "📊 Informations du binaire:"
     ls -lah "$BUILD_DIR/bin/r-type_client"
     
     echo ""
-    echo "Dépendances SFML:"
+    echo "🔗 Dépendances SFML:"
     ldd "$BUILD_DIR/bin/r-type_client" | grep sfml
     
     echo ""
-    echo "Le client R-Type est prêt à être utilisé !"
+    echo "✅ Le client R-Type est prêt à être utilisé !"
 else
-    echo "Erreur lors de la compilation"
+    echo "❌ ❌ Erreur lors de la compilation"
     exit 1
 fi

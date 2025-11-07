@@ -10,7 +10,8 @@ file(GLOB_RECURSE ENGINE_SOURCES CONFIGURE_DEPENDS
 file(GLOB_RECURSE ENGINE_HEADERS CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/include/*.hpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/include/*.h"
-)
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp")
+
 
 add_library(engine STATIC ${ENGINE_SOURCES} ${ENGINE_HEADERS})
 
@@ -18,20 +19,22 @@ add_library(engine STATIC ${ENGINE_SOURCES} ${ENGINE_HEADERS})
 target_include_directories(engine
     PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-        $<INSTALL_INTERFACE:include>
-        /usr/include  # ASIO header-only include (system install)
+        $<INSTALL_INTERFACE:include>   # si on installe la lib
 )
 
-# C++ standard
+# C++ standard (hérité du parent normalement, mais explicite)
 target_compile_features(engine PUBLIC cxx_std_20)
 
-# Threads
+# Link dependencies that engine needs (Asio, threads...). Prefer package-manager provided targets.
 find_package(Threads REQUIRED)
 target_link_libraries(engine PRIVATE Threads::Threads)
 
-# Expose a define for engine users
+# Use Conan-provided asio
+target_link_libraries(engine PUBLIC asio::asio)
+
+# Expose a define for engine users (exemple)
 target_compile_definitions(engine PUBLIC RTYPE_ENGINE=1)
 
-# Install (optional)
+# Small install (optional)
 install(TARGETS engine EXPORT engineTargets ARCHIVE DESTINATION lib)
 install(DIRECTORY include/ DESTINATION include)

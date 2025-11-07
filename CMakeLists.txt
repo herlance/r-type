@@ -38,13 +38,8 @@ endif()
 
 # --- Dependencies (Conan) ---------------------------
 # Find all dependencies provided by Conan
-find_package(SFML 2.5 COMPONENTS graphics window system REQUIRED)
-find_path(ASIO_INCLUDE_DIR NAMES asio.hpp PATH_SUFFIXES asio)
-if (NOT ASIO_INCLUDE_DIR)
-    message(FATAL_ERROR "ASIO not found")
-endif()
-include_directories(${ASIO_INCLUDE_DIR})
-
+find_package(SFML REQUIRED)
+find_package(asio REQUIRED)
 find_package(spdlog REQUIRED)
 if(BUILD_TESTS)
   find_package(GTest REQUIRED)

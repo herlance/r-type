@@ -47,16 +47,6 @@ Room* RoomManager::findJoinableRoom()
     return nullptr;
 }
 
-Room* RoomManager::findRoomByPlayerId(uint32_t playerId)
-{
-    for (auto& [roomId, room] : _rooms) {
-        if (room && room->hasPlayer(playerId)) {
-            return room.get();
-        }
-    }
-    return nullptr;
-}
-
 std::vector<int> RoomManager::activeRoomIds() const
 {
     std::vector<int> ids;

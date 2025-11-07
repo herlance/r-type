@@ -8,9 +8,7 @@
 #include <atomic>
 #include <mutex>
 
-namespace rtype::network { class Server; }
-
-namespace rtype::hub {
+namespace rtype::network {
 
 class HubServer {
 public:
@@ -44,4 +42,4 @@ private:
     void broadcastToRoom(uint32_t roomId, const sf::Packet& packet);
 };
 
-}
+} // namespace rtype::network

@@ -12,18 +12,23 @@
 // Constructeur de la classe Protocol : initialise la table des types de messages réseau
 Protocol::Protocol() {
     // Message envoyé par le client pour se présenter au serveur
+    // Nom : "HELLO" | Taille : 17 octets
     _messages[MessageType::HELLO] = {"HELLO", 17};
 
-    // Accusé de réception de HELLO
+    // Réponse du serveur confirmant la réception du message HELLO
+    // Nom : "HELLO_ACK" | Taille : 2 octets
     _messages[MessageType::HELLO_ACK] = {"HELLO_ACK", 2};
 
-    // Entrées utilisateur
+    // Message contenant les actions du joueur (touches, mouvements, tirs…)
+    // Nom : "INPUT" | Taille : 4 octets
     _messages[MessageType::INPUT] = {"INPUT", 4};
 
-    // Snapshot complet du jeu (taille variable)
+    // Message représentant l’état global du jeu (positions, entités, etc.)
+    // Taille : 0 car le contenu varie selon le nombre d’éléments
     _messages[MessageType::SNAPSHOT] = {"SNAPSHOT", 0};
 
-    // Déconnexion propre
+    // Message signalant la déconnexion d’un joueur ou la fin de session
+    // Nom : "DISCONNECT" | Taille : 1 octet
     _messages[MessageType::DISCONNECT] = {"DISCONNECT", 1};
 }
 
