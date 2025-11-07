@@ -36,16 +36,9 @@ if(DEFINED CMAKE_TOOLCHAIN_FILE)
   message(STATUS "Using CMake toolchain: ${CMAKE_TOOLCHAIN_FILE}")
 endif()
 
-# Make sure CMake can locate Conan-generated package config files (CMakeDeps)
-# Conan's CMakeDeps places *_config.cmake files in the build output directory.
-# Add the build directory to CMAKE_PREFIX_PATH so find_package() can find them.
-list(APPEND CMAKE_PREFIX_PATH "${CMAKE_BINARY_DIR}")
-
 # --- Dependencies (Conan) ---------------------------
 # Find all dependencies provided by Conan
-## Require SFML components explicitly so the SFMLConfig.cmake is called with components
-## This ensures audio (for VoiceChat) and network are available to targets.
-find_package(SFML 2.6 COMPONENTS system window graphics network audio REQUIRED)
+find_package(SFML REQUIRED)
 find_package(asio REQUIRED)
 find_package(spdlog REQUIRED)
 if(BUILD_TESTS)

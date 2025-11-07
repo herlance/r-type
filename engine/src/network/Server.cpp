@@ -244,17 +244,6 @@ void Server::run()
                     }
                     break;
 
-                case MessageType::VOICE:
-                    /**
-                     * Paquet vocal (Opus frames) envoyé par un joueur.
-                     * Le serveur ne décode pas : il relaie simplement le payload brut.
-                     */
-                    if (_onClientVoice) {
-                        std::vector<uint8_t> voiceData(buffer + 1, buffer + bytes_received);
-                        _onClientVoice(client_addr, addr_len, voiceData);
-                    }
-                    break;
-
                 default:
                     std::cout << "Message inconnu reçu" << std::endl;
             }

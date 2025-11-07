@@ -16,7 +16,7 @@ enum class RoomState {
 
 class Room {
 public:
-    explicit Room(uint32_t id, size_t maxPlayers = 2)
+    explicit Room(uint32_t id, size_t maxPlayers = 4)
         : roomId(id), state(RoomState::WAITING), maxPlayers_(maxPlayers) {}
 
     void addPlayer(const PlayerInfo& player);

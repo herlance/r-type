@@ -63,20 +63,7 @@ enum class MessageType : uint8_t {
     INPUT = 0x03,       ///< Message d'entrée utilisateur (input)
     SNAPSHOT = 0x04,    ///< Snapshot de l'état du jeu
     DISCONNECT = 0x05,  ///< Message de déconnexion
-    CHAT = 0x06,        ///< Message de chat/messagerie
-    VOICE = 0x07        ///< Message vocal (payload = Opus frames)
-};
-
-// Header placed at the beginning of VOICE payloads relayed by the server.
-// This provides a sequence number, a server timestamp and the sender id.
-// Serialized layout (little-endian on the wire):
-// uint32_t seq; uint64_t timestamp_ms; uint32_t senderId; uint16_t sampleRate; uint16_t frameSamples;
-struct VoiceHeader {
-    uint32_t seq = 0;            // monotonic sequence per-sender
-    uint64_t timestamp_ms = 0;   // steady clock ms since epoch on server
-    uint32_t senderId = 0;       // assigned clientId
-    uint16_t sampleRate = 48000; // sample rate of the payload
-    uint16_t frameSamples = 960; // number of samples per channel in this frame
+    CHAT = 0x06         ///< Message de chat/messagerie
 };
 
 /**
