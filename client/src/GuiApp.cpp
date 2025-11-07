@@ -573,3 +573,38 @@ void GuiApp::startMatchmaking(const std::string& playerName)
     // Called after the client-side menu reports the player is ready.
     sendHello(playerName);
 }
+
+
+bool GuiApp::reconnect(int playerId)
+{
+    this->playerId = playerId;  // on assigne l'ID existant
+    heartbeatStarted = true;    // démarrer le heartbeat dès maintenant
+    lastHeartbeat = std::chrono::steady_clock::now();
+
+    // On envoie un HELLO au hub pour signaler qu'on revient
+    sf::Packet hubPacket;
+    hubPacket << static_cast<sf::Uint8>(0x01); // HubMessageType::Hello
+    hubPacket << std::string("ReconnectedPlayer"); // on peut mettre un nom temporaire ou garder l'ancien
+
+    if (socket.send(hubPacket, serverIp, hubPort) != sf::Socket::Done) {
+        std::cerr << "[GuiApp] Failed to send HELLO (reconnect) to hub on port " << hubPort << std::endl;
+    } else {
+        std::cout << "[GuiApp] HELLO sent for reconnection to hub on port " << hubPort
+                  << " from local port " << socket.getLocalPort()
+                  << " with playerId=" << playerId << std::endl;
+    }
+
+    // Optionnel: si tu veux, tu peux aussi envoyer un HELLO direct au game server si hubPort==0
+    if (hubPort == 0) {
+        HelloMsg helloMsg{};
+        helloMsg.playerName = "ReconnectedPlayer";
+        helloMsg.version = 1;
+        auto payload = Serializer::serializeHello(helloMsg);
+        if (socket.send(payload.data(), payload.size(), serverIp, serverPort) != sf::Socket::Done) {
+            std::cerr << "[GuiApp] Failed to send HELLO to game server on port " << serverPort << std::endl;
+        } else {
+            std::cout << "[GuiApp] HELLO sent to game server on port " << serverPort << std::endl;
+        }
+    }
+    return true;
+}

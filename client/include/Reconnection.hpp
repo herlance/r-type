@@ -28,12 +28,6 @@ struct ReconnectAck {
     float posY;        // htonf
 };
 
-struct PlayerState {
-    uint32_t roomId;
-    float posX;
-    float posY;
-    bool active;
-};
 
 class ReconnectManager {
 public:

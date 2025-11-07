@@ -1,27 +1,20 @@
-/*
-** EPITECH PROJECT, 2025
-** G-CPP-500-COT-5-1-rtype-4
-** File description:
-** ReconnectManager.hpp
-*/
+// ...existing code...
+#pragma once
 
+#include <cstdint>
 #include <unordered_map>
-#include <mutex>
-#include "../../../server/include/GameState.hpp"
+#include <SFML/Network.hpp>
+#include "../../server/include/network/PlayerInfo.hpp"
 
-struct SavedPlayerState {
-    uint32_t roomId;
-    float x;
-    float y;
-    bool active;
-};
+namespace rtype::network {
 
-class ReconnectManager {
-public:
-    void saveState(const Player& p, uint32_t roomId);
-    bool restorePlayer(uint32_t playerId, SavedPlayerState& out);
+/**
+ * Try to re-associate an existing playerId with a new addr/port.
+ * Returns true if the playerId existed and was reconnected.
+ */
+bool tryReconnect(std::unordered_map<uint32_t, PlayerInfo> &players,
+                  uint32_t playerId,
+                  const sf::IpAddress &addr,
+                  unsigned short port);
 
-private:
-    std::mutex _mtx;
-    std::unordered_map<uint32_t, SavedPlayerState> _states;
-};
+}

@@ -4,137 +4,57 @@
 ** File description:
 ** Server.hpp
 */
-/**
- * @file Server.hpp
- * @brief Définition de la classe Server pour R-Type.
- *
- * Cette classe gère le serveur UDP, la réception des messages clients
- * (HELLO, INPUT, DISCONNECT) et l'envoi des snapshots aux clients.
- */
 
-#pragma once
-#ifndef SERVER_HPP
-#define SERVER_HPP
-
-#include <iostream>
-#include <cstdlib>
-#include <cstddef>
-#include <cassert>
-#include <cstring>
-#include <cctype>
-#include <cmath>
-#include <cstdio>
-#include <cstdarg>
-#include <cstdint>
-#include <functional>
 #include <atomic>
+#include <functional>
+#include <cstdint>
+#include <netinet/in.h> // sockaddr_in, socklen_t
+#include <sys/types.h>
 
-/**
- * @brief Includes pour sockets cross-platform
- */
-#ifdef _WIN32
-    #ifndef _WIN32_WINNT
-    #  define _WIN32_WINNT 0x0601
-    #endif
-    #ifndef WIN32_LEAN_AND_MEAN
-    #  define WIN32_LEAN_AND_MEAN
-    #endif
-    #include <winsock2.h>
-    #include <mstcpip.h>  ///< Nécessaire pour certains types de filtres multicast
-    #include <ws2tcpip.h>
-    #pragma comment(lib, "ws2_32.lib")
-    typedef SOCKET socket_t; ///< Type pour les sockets Windows
-    typedef int socklen_t;   ///< Type pour la longueur des adresses sur Windows
-#else
-    #include <sys/socket.h>
-    #include <netinet/in.h>
-    #include <arpa/inet.h>
-    #include <unistd.h>
-    typedef int socket_t; ///< Type pour les sockets Linux/Unix
-    typedef uint16_t u_short; ///< Type pour les ports sur Unix/Linux
-#endif
+// Include the message definitions so HelloMsg/InputMsg/SnapshotMsg are complete
+#include "NetMessage.hpp"
+#include "serialisation.hpp"
 
-#include "NetMessage.hpp"       ///< Définition du protocole réseau
-#include "serialisation.hpp"  ///< Messages sérialisés Hello/Input/Snapshot
+namespace rtype::network {
 
-/**
- * @class Server
- * @brief Serveur UDP pour R-Type
- *
- * Le serveur gère :
- * - Les clients connectés
- * - La réception de messages HELLO/INPUT/DISCONNECT
- * - L'envoi de snapshots sérialisés à chaque client
- * - Les callbacks pour traiter les messages
- */
+// If the message structs are declared in the global namespace in your project headers,
+// alias them into this namespace to avoid mismatches.
+using ::HelloMsg;
+using ::InputMsg;
+using ::SnapshotMsg;
+
 class Server {
-private:
-    socket_t sock;             ///< Socket UDP
-    Protocol protocol;         ///< Protocole pour gérer les types de messages
-    int port;                  ///< Port sur lequel le serveur écoute
-    std::atomic<bool> _running {false}; ///< Indique si la boucle réseau est active
-
-    // Callbacks pour les événements clients
-    std::function<void(const sockaddr_in&, socklen_t, const HelloMsg&)> _onClientHello;       ///< Callback HELLO
-    std::function<void(const sockaddr_in&, socklen_t)> _onClientDisconnect;  ///< Callback DISCONNECT
-    std::function<void(const sockaddr_in&, socklen_t, const InputMsg&)> _onClientInput; ///< Callback INPUT
-
 public:
-    /**
-     * @brief Constructeur du serveur
-     * @param po Port sur lequel le serveur écoutera
-     */
-    Server(int po);
-
-    /**
-     * @brief Destructeur du serveur
-     */
+    explicit Server(int po);
     ~Server();
 
-    /**
-     * @brief Démarre la boucle principale du serveur pour recevoir les messages
-     */
     void run();
-
-    /**
-     * @brief Stoppe le serveur et ferme le socket
-     */
     void stop();
 
-    /**
-     * @brief Envoie un message de bienvenue à un client spécifique avec son clientId assigné
-     * @param client_addr Adresse du client
-     * @param addr_len Taille de la structure sockaddr_in
-     * @param clientId ID unique assigné au client par le serveur
-     */
+    // Send helpers used by Server.cpp
     void sendWelcome(sockaddr_in& client_addr, socklen_t addr_len, int clientId);
-
-    /**
-     * @brief Envoie un snapshot sérialisé à un client spécifique (UDP)
-     * @param client_addr Adresse du client
-     * @param addr_len Taille de la structure sockaddr_in
-     * @param snapshot Snapshot du jeu à envoyer
-     */
+    void sendReconnectAck(sockaddr_in& client_addr, socklen_t addr_len, uint32_t playerId, uint32_t roomId);
+    void sendReconnectFailed(sockaddr_in& client_addr, socklen_t addr_len);
     void sendSnapshot(sockaddr_in& client_addr, socklen_t addr_len, const SnapshotMsg& snapshot);
 
-    /**
-     * @brief Définit le callback à appeler lorsqu'un client envoie HELLO
-     * @param callback Fonction à exécuter
-     */
-    void setOnClientHello(std::function<void(const sockaddr_in&, socklen_t, const HelloMsg&)> callback) { _onClientHello = std::move(callback); }
+    // Callback setters
+    void setOnClientHello(std::function<void(const sockaddr_in&, socklen_t, const HelloMsg&)> cb) { _onClientHello = std::move(cb); }
+    void setOnClientDisconnect(std::function<void(const sockaddr_in&, socklen_t)> cb) { _onClientDisconnect = std::move(cb); }
+    void setOnClientInput(std::function<void(const sockaddr_in&, socklen_t, const InputMsg&)> cb) { _onClientInput = std::move(cb); }
 
-    /**
-     * @brief Définit le callback à appeler lorsqu'un client se déconnecte
-     * @param callback Fonction à exécuter
-     */
-    void setOnClientDisconnect(std::function<void(const sockaddr_in&, socklen_t)> callback) { _onClientDisconnect = std::move(callback); }
+    // Callback for reconnection: should return true if reconnection accepted
+    void setOnClientReconnect(std::function<bool(const sockaddr_in&, socklen_t, uint32_t)> cb) { _onClientReconnect = std::move(cb); }
 
-    /**
-     * @brief Définit le callback à appeler lorsqu'un client envoie un INPUT
-     * @param callback Fonction à exécuter
-     */
-    void setOnClientInput(std::function<void(const sockaddr_in&, socklen_t, const InputMsg&)> callback) { _onClientInput = std::move(callback); }
+private:
+    int port{0};
+    int sock{-1};
+    std::atomic_bool _running{false};
+
+    std::function<void(const sockaddr_in&, socklen_t, const HelloMsg&)> _onClientHello;
+    std::function<void(const sockaddr_in&, socklen_t)> _onClientDisconnect;
+    std::function<void(const sockaddr_in&, socklen_t, const InputMsg&)> _onClientInput;
+    std::function<bool(const sockaddr_in&, socklen_t, uint32_t)> _onClientReconnect;
 };
 
-#endif /* SERVER_HPP */
-
+} // namespace rtype::network
+// ...existing code...

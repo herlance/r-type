@@ -338,3 +338,21 @@ SnapshotMsg Serializer::deserializeSnapshot(const std::vector<uint8_t>& buf)
 
     return msg;
 }
+
+std::vector<uint8_t> Serializer::serializeReconnectAck(uint32_t playerId, uint32_t roomId)
+{
+    std::vector<uint8_t> payload;
+    payload.push_back(static_cast<uint8_t>(playerId & 0xFF));
+    payload.push_back(static_cast<uint8_t>(roomId & 0xFF));
+    return payload;
+}
+
+
+ReconnectRequestMsg Serializer::deserializeReconnectRequest(const std::vector<uint8_t>& buf)
+{
+    ReconnectRequestMsg msg{};
+    if (buf.size() >= 5) { // type + playerId (4 bytes)
+        std::memcpy(&msg.playerId, buf.data() + 1, sizeof(msg.playerId));
+    }
+    return msg;
+}

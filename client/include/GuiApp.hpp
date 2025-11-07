@@ -51,6 +51,7 @@ public:
     void run();
     // Start matchmaking / hub registration with the given player name (call after menu selection)
     void startMatchmaking(const std::string& playerName);
+    bool reconnect(int playerId);
 
 private:
     void updateScoreAndLivesDisplay();

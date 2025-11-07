@@ -7,17 +7,10 @@
 
 #include "../../include/network/Server.hpp"
 #include "../../include/network/NetMessage.hpp"
+#include "../../include/network/serialisation.hpp"
+#include "../../../client/include/Reconnection.hpp"
+#include "../../include/network/ReconnectManager.hpp"
 
-
-/**
- * @file Server.cpp
- * @brief Implémentation du serveur UDP pour le projet R-Type.
- *
- * Ce serveur gère les connexions clients, reçoit leurs messages (HELLO, INPUT, DISCONNECT)
- * et envoie des réponses ou des snapshots selon le protocole défini.
- */
-
-// --- Gestion multiplateforme du socket ---
 #ifdef _WIN32
     #ifndef _WIN32_WINNT
     #  define _WIN32_WINNT 0x0601
@@ -39,14 +32,22 @@
     #define close_socket close
 #endif
 
-    #include <cerrno>
-    #include <cstring>
+#include <cerrno>
+#include <cstring>
+#include <iostream>
+#include <vector>
+#include <stdexcept>
+#include <chrono>
+#include <atomic>
+#include <thread>
+#include <mutex>
 
+namespace rtype::network {
 /**
  * @brief Constructeur du serveur.
  *
  * Initialise un socket UDP et le lie au port spécifié.
- * Configure également un timeout pour éviter que le serveur reste bloqué sur `recvfrom`.
+ * Configure également un timeout pour éviter que le serveur reste bloqué sur recvfrom.
  *
  * @param po Port sur lequel le serveur écoute.
  */
@@ -172,32 +173,29 @@ void Server::run()
         socklen_t addr_len = sizeof(client_addr);
         char buffer[1024];
 
+        // Réception d’un message UDP
         int bytes_received = recvfrom(sock, buffer, sizeof(buffer), 0,
-                                      (struct sockaddr*)&client_addr, &addr_len);
+                                        (struct sockaddr*)&client_addr, &addr_len);
 
-        if (bytes_received < 0)
         // Si le délai d’attente est dépassé, on recommence la boucle
         if (bytes_received < 0) {
             if (!_running.load(std::memory_order_acquire)) {
                 break;
             }
             continue;
+        }
 
         if (bytes_received > 0) {
-
+            // Récupération du type de message
             MessageType type = static_cast<MessageType>(buffer[0]);
 
             switch(type) {
-
                 case MessageType::HELLO:
-                    sendWelcome(client_addr, addr_len);
-                    if (_onClientHello)
                     /**
-                     * Appelle le callback `_onClientHello` si défini.
+                     * Appelle le callback _onClientHello si défini.
                      * Le callback reçoit aussi le HelloMsg désérialisé (nom, version).
                      */
                     if (_onClientHello) {
-                        _onClientHello(client_addr, addr_len);
                         try {
                             std::vector<uint8_t> payload(buffer, buffer + bytes_received);
                             HelloMsg hello = Serializer::deserializeHello(payload);
@@ -209,76 +207,65 @@ void Server::run()
                     break;
 
                 case MessageType::DISCONNECT:
+                    /**
+                     * Notification de déconnexion du client.
+                     */
                     std::cout << "Client déconnecté" << std::endl;
-                    if (_onClientDisconnect)
+                    if (_onClientDisconnect) {
                         _onClientDisconnect(client_addr, addr_len);
+                    }
                     break;
 
                 case MessageType::INPUT:
+                    /**
+                     * Message d’entrée du joueur (déplacements, tir, etc.).
+                     * On désérialise le message pour obtenir les données de commande.
+                     */
                     if (_onClientInput) {
                         try {
+                            std::cout << "INPUT reçu" << std::endl;
                             std::vector<uint8_t> payload(buffer, buffer + bytes_received);
                             InputMsg msg = Serializer::deserializeInput(payload);
                             _onClientInput(client_addr, addr_len, msg);
                         } catch (const std::exception& e) {
-                            std::cerr << "Erreur INPUT: " << e.what() << std::endl;
+                            std::cerr << "Erreur de désérialisation INPUT: " << e.what() << std::endl;
                         }
                     }
                     break;
-
-
-                /* Heartbeat : serveur → client */
-                case MessageType::PING: {
-                    HeartbeatPacket ping;
-                    memcpy(&ping, buffer, sizeof(HeartbeatPacket));
-
-                    HeartbeatPacket pong;
-                    pong.type = MessageType::PONG;
-                    pong.playerId = ping.playerId;  // déjà en network order
-                    pong.timestamp = ping.timestamp;
-
-                    sendto(sock, (char*)&pong, sizeof(pong), 0,
-                          (struct sockaddr*)&client_addr, addr_len);
-
-                    break;
-                }
-
-                /* Heartbeat : réponse du client */
-                case MessageType::PONG:
-                    // TODO: mettre à jour l’activité du joueur (latence, missedPongs = 0)
-                    std::cout << "PONG reçu" << std::endl;
-                    break;
-
-
-                /* Reconnexion Auto */
+                
                 case MessageType::RECONNECT_REQUEST: {
-                    uint32_t pid;
-                    memcpy(&pid, buffer + 1, sizeof(uint32_t));
-                    pid = ntohl(pid);
+                    // Désérialise la requête et délègue la logique de reconnexion à la couche supérieure
+                    try {
+                        std::vector<uint8_t> payload(buffer, buffer + bytes_received);
+                        ReconnectRequestMsg req = Serializer::deserializeReconnectRequest(payload);
+                        uint32_t playerId = req.playerId;
 
-                    SavedPlayerState st;
-                    if (!reconnectManager.restorePlayer(pid, st)) {
-                        std::cerr << "Reconnexion ratée : joueur inconnu " << pid << std::endl;
-                        break;
+                        bool ok = false;
+                        if (_onClientReconnect) {
+                            // déléguer la logique (la couche supérieure possède la map players)
+                            ok = _onClientReconnect(client_addr, addr_len, playerId);
+                        } else {
+                            // Pas de callback défini -> pas de reconnexion possible
+                            ok = false;
+                        }
+
+                        if (ok) {
+                            std::cout << "[Server] RECONNECT: player " << playerId << " reassociated" << std::endl;
+                            uint32_t roomId = 0;
+                            sendReconnectAck(client_addr, addr_len, playerId, roomId);
+                            // Optionnel : la couche supérieure peut envoyer un snapshot immédiatement si nécessaire.
+                        } else {
+                            std::cout << "[Server] RECONNECT: unknown playerId " << playerId << std::endl;
+                            sendReconnectFailed(client_addr, addr_len);
+                        }
+                    } catch (const std::exception& e) {
+                        std::cerr << "Erreur de désérialisation RECONNECT_REQUEST: " << e.what() << std::endl;
                     }
-
-                    ReconnectAckMsg ack;
-                    ack.type = MessageType::RECONNECT_ACK;
-                    ack.playerId = htonl(pid);
-                    ack.roomId = htonl(st.roomId);
-                    ack.posX = htonf(st.x);
-                    ack.posY = htonf(st.y);
-
-                    sendto(sock, (char*)&ack, sizeof(ack), 0,
-                          (struct sockaddr*)&client_addr, addr_len);
-
-                    std::cout << "Joueur " << pid << " reconnecté !" << std::endl;
                     break;
                 }
-
 
                 default:
-                    std::cout << "Message inconnu reçu: " << (int)type << std::endl;
+                    std::cout << "Message inconnu reçu" << std::endl;
             }
         }
     }
@@ -298,7 +285,7 @@ void Server::sendWelcome(sockaddr_in& client_addr, socklen_t addr_len, int clien
     // Message format: [HELLO_ACK (1 byte)][clientId (4 bytes)]
     char response[5];
     response[0] = static_cast<char>(MessageType::HELLO_ACK);
-    // Copier clientId en little-endian
+    // Copier clientId en littleendian
     std::memcpy(&response[1], &clientId, sizeof(clientId));
     
 #ifdef _WIN32
@@ -318,44 +305,59 @@ void Server::sendWelcome(sockaddr_in& client_addr, socklen_t addr_len, int clien
 /**
  * @brief Envoie un snapshot complet de l’état du jeu au client.
  *
- * Sérialise la structure `SnapshotMsg` en un vecteur d’octets
+ * Sérialise la structure SnapshotMsg en un vecteur d’octets
  * et l’envoie au client via UDP.
  *
  * @param client_addr Adresse du client.
  * @param addr_len Taille de la structure d’adresse.
  * @param snapshot Structure contenant l’état du jeu à envoyer.
  */
+
+
+void Server::sendReconnectAck(sockaddr_in& client_addr, socklen_t addr_len,
+                                uint32_t playerId, uint32_t roomId)
+{
+    std::vector<uint8_t> payload = Serializer::serializeReconnectAck(playerId, roomId);
+    payload.insert(payload.begin(), static_cast<uint8_t>(MessageType::RECONNECT_ACK));
+
+    ssize_t sent = sendto(sock, reinterpret_cast<const char*>(payload.data()), payload.size(), 0,
+                            (struct sockaddr*)&client_addr, addr_len);
+
+    if (sent < 0) std::cerr << "sendReconnectAck failed" << std::endl;
+}
+
+
+void Server::sendReconnectFailed(sockaddr_in& client_addr, socklen_t addr_len)
+{
+    uint8_t msg[1] = { static_cast<uint8_t>(MessageType::RECONNECT_FAILED) };
+#ifdef _WIN32
+    sendto(sock, reinterpret_cast<const char*>(msg), 1, 0,
+            (struct sockaddr*)&client_addr, addr_len);
+#else
+    sendto(sock, msg, 1, 0, (struct sockaddr*)&client_addr, addr_len);
+#endif
+}
+
 void Server::sendSnapshot(sockaddr_in& client_addr, socklen_t addr_len, const SnapshotMsg& snapshot)
 {
-    // 1. Sérialisation du snapshot
     std::vector<uint8_t> payload = Serializer::serializeSnapshot(snapshot);
+    payload.insert(payload.begin(), static_cast<uint8_t>(MessageType::SNAPSHOT));
 
-    // 2. Ajout du type SNAPSHOT en tête du buffer
-    if (payload.empty()) {
-        payload.push_back(static_cast<uint8_t>(MessageType::SNAPSHOT));
-    } else {
-        payload.insert(payload.begin(), static_cast<uint8_t>(MessageType::SNAPSHOT));
-    }
-
-    // 3. Envoi via UDP
 #if !defined(_WIN32)
-    // Debug: log destination before send
-    {
-        char ip_debug[INET_ADDRSTRLEN];
-        inet_ntop(AF_INET, &client_addr.sin_addr, ip_debug, INET_ADDRSTRLEN);
-        std::cout << "Sending SNAPSHOT to " << ip_debug << ":" << ntohs(client_addr.sin_port)
-                  << " (" << payload.size() << " bytes)" << std::endl;
-    }
+    char ip_debug[INET_ADDRSTRLEN];
+    inet_ntop(AF_INET, &client_addr.sin_addr, ip_debug, INET_ADDRSTRLEN);
+    std::cout << "Sending SNAPSHOT to " << ip_debug << ":" << ntohs(client_addr.sin_port)
+              << " (" << payload.size() << " bytes)" << std::endl;
 #endif
+
 #ifdef _WIN32
-    int sent = sendto(sock, reinterpret_cast<const char*>(payload.data()), static_cast<int>(payload.size()), 0,
+int sent = sendto(sock, reinterpret_cast<const char*>(payload.data()), static_cast<int>(payload.size()), 0,
                       (struct sockaddr*)&client_addr, addr_len);
 #else
     ssize_t sent = sendto(sock, reinterpret_cast<const char*>(payload.data()), static_cast<int>(payload.size()), 0,
                           (struct sockaddr*)&client_addr, addr_len);
 #endif
 
-    // 4. Vérification
     if (sent < 0) {
 #ifdef _WIN32
         std::cerr << "sendto snapshot failed (winapi): " << WSAGetLastError() << std::endl;
@@ -365,8 +367,9 @@ void Server::sendSnapshot(sockaddr_in& client_addr, socklen_t addr_len, const Sn
         std::cerr << "sendto snapshot failed to " << ip_err << ":" << ntohs(client_addr.sin_port)
                   << " errno=" << errno << " (" << std::strerror(errno) << ")" << std::endl;
 #endif
-    } else {
-        std::cout << "SNAPSHOT envoyé (" << sent << " bytes, entities="
-                  << static_cast<int>(snapshot.entityCount) << ")" << std::endl;
     }
 }
+}
+
+
+

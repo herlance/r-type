@@ -5,27 +5,30 @@
 ** ReconnectManager.cpp
 */
 
-#include "../../engine/include/ReconnectManager.hpp"
+// ...existing code...
+#include "../../include/network/ReconnectManager.hpp"
+#include <iostream>
 
-void ReconnectManager::saveState(const Player& p, uint32_t roomId)
-{
-    std::lock_guard<std::mutex> lock(_mtx);
-    _states[p.id] = {
-        roomId,
-        p.x,
-        p.y,
-        p.active
-    };
-}
+namespace rtype::network {
 
-bool ReconnectManager::restorePlayer(uint32_t playerId, SavedPlayerState& out)
+bool tryReconnect(std::unordered_map<uint32_t, PlayerInfo> &players,
+                  uint32_t playerId,
+                  const sf::IpAddress &addr,
+                  unsigned short port)
 {
-    std::lock_guard<std::mutex> lock(_mtx);
-    auto it = _states.find(playerId);
-    
-    if (it == _states.end())
+    auto it = players.find(playerId);
+    if (it == players.end())
         return false;
 
-    out = it->second;
+    // si déjà connecté, on peut remplacer l'address/port (ou décider de kicker l'ancien)
+    it->second.address = addr;
+    it->second.port = port;
+    it->second.isConnected = true;
+    it->second.lastHeartbeat = std::chrono::steady_clock::now();
+
+    std::cout << "[Reconnect] Player " << playerId << " reconnected from "
+              << addr << ":" << port << std::endl;
     return true;
+}
+
 }

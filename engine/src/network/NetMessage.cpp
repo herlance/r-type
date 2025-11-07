@@ -25,28 +25,7 @@ Protocol::Protocol() {
 
     // Déconnexion propre
     _messages[MessageType::DISCONNECT] = {"DISCONNECT", 1};
-
-
-    /* Heartbeat messages */
-    // PING : Server → Client
-    // type(1) + playerId(4) + timestamp(8)
-    _messages[MessageType::PING] = {"PING", 1 + 4 + 8};
-
-    // PONG : Client → Server
-    // même format que PING
-    _messages[MessageType::PONG] = {"PONG", 1 + 4 + 8};
-
-
-    /* Reconnexion auto */
-    // RECONNECT_REQUEST : Client → Serveur
-    // type(1) + playerId(4)
-    _messages[MessageType::RECONNECT_REQUEST] = {"RECONNECT_REQUEST", 1 + 4};
-
-    // RECONNECT_ACK : Serveur → Client
-    // type(1) + playerId(4) + roomId(4) + posX(4) + posY(4)
-    _messages[MessageType::RECONNECT_ACK] = {"RECONNECT_ACK", 1 + 4 + 4 + 4 + 4};
 }
-
 
 // Fonction qui retourne la spécification (nom + taille) d’un type de message donné
 const MessageSpec& Protocol::getSpec(MessageType type) const

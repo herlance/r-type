@@ -74,7 +74,7 @@ static int runServer(int ac, char** av)
         GameState gameState;
         gameState.init();
         gameState.setNetworkServer(&gameServer);
-        MonitoringService monitor;
+        rtype::network::MonitoringService monitor;
         LOG_INFO("Monitoring service initialized");
         // Association endpoint -> player info pour nettoyage correct à la déconnexion
         struct ClientInfo {
@@ -90,7 +90,7 @@ static int runServer(int ac, char** av)
         };
 
     gameServer.setOnClientHello([&gameServer, &gameState, &endpointMap, &endpointKey, &monitor](const sockaddr_in& addr, socklen_t addrLen, const HelloMsg& hello) {
-            (void)addrLen;
+         (void)addrLen;
             monitor.onPacketReceived();
             const auto key = endpointKey(addr);
             
@@ -161,10 +161,10 @@ static int runServer(int ac, char** av)
 
         AdminConsole adminConsole(4321);
         adminConsole.setKickCallback([&gameState, &monitor](int playerId){
-            LOG_INFO(std::string("Admin requested kick of player ") + std::to_string(playerId));
-            gameState.removePlayer(playerId);
-            monitor.onPlayerDisconnect();
-        });
+             LOG_INFO(std::string("Admin requested kick of player ") + std::to_string(playerId));
+             gameState.removePlayer(playerId);
+             monitor.onPlayerDisconnect();
+         });
         adminConsole.setShutdownCallback([&](){
             LOG_WARN("Admin requested shutdown");
             g_shouldStop.store(true, std::memory_order_relaxed);
