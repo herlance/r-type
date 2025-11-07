@@ -25,8 +25,18 @@ AdminConsole::~AdminConsole()
     stop();
 }
 
-void AdminConsole::setKickCallback(std::function<void(int)> cb) { _kickCb = std::move(cb); }
-void AdminConsole::setShutdownCallback(std::function<void()> cb) { _shutdownCb = std::move(cb); }
+void AdminConsole::setKickCallback(std::function<void(int)> cb) {
+    _kickCb = std::move(cb);
+}
+void AdminConsole::setShutdownCallback(std::function<void()> cb) {
+    _shutdownCb = std::move(cb);
+}
+void AdminConsole::setListPlayersCallback(std::function<std::string()> cb) {
+    _listPlayersCb = std::move(cb);
+}
+void AdminConsole::setListRoomsCallback(std::function<std::string()> cb) {
+    _listRoomsCb  = std::move(cb);
+}
 
 void AdminConsole::start()
 {
@@ -135,7 +145,13 @@ void AdminConsole::run()
                         } else if (cmd == "list_players") {
                             std::string resp = "OK list_players not implemented\n";
                             send(clientFd, resp.c_str(), resp.size(), 0);
-                        } else if (cmd == "kick") {
+                        } else if (cmd == "list_rooms") {
+                            std::string resp = _listRoomsCb ? _listRoomsCb() : std::string("OK list_rooms not implemented\n");
+                            send(clientFd, resp.c_str(), resp.size(), 0);
+                        } else if (cmd == "list_players") {
+                            std::string resp = _listPlayersCb ? _listPlayersCb() : std::string("OK list_players not implemented\n");
+                            send(clientFd, resp.c_str(), resp.size(), 0);
+                         } else if (cmd == "kick") {
                             int id = -1;
                             iss >> id;
                             if (id >= 0 && _kickCb) {

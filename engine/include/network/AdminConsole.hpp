@@ -19,6 +19,8 @@ public:
     void stop();
     void setKickCallback(std::function<void(int)> cb);
     void setShutdownCallback(std::function<void()> cb);
+    void setListPlayersCallback(std::function<std::string()> cb);
+    void setListRoomsCallback(std::function<std::string()> cb);
 
 private:
     void run();
@@ -27,5 +29,7 @@ private:
     std::thread _thread;
     std::function<void(int)> _kickCb;
     std::function<void()> _shutdownCb;
+    std::function<std::string()> _listPlayersCb;
+    std::function<std::string()> _listRoomsCb;
     int _listenFd{-1};
 };
