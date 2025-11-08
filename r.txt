@@ -1,0 +1,34 @@
+void GameState::pruneEntityMaps()
+{
+    if (!_engine) return;
+    auto& reg = _engine->getRegistry();
+    // Prune player entities
+    for (auto it = _playerEntities.begin(); it != _playerEntities.end(); )
+        if (reg.getComponent<PositionComponent>(it->second) == nullptr) {
+            it = _playerEntities.erase(it);
+        } else {
+            ++it;
+        }
+    // Prune enemy entities
+    for (auto it = _enemyEntities.begin(); it != _enemyEntities.end(); )
+        if (reg.getComponent<PositionComponent>(it->second) == nullptr) {
+            it = _enemyEntities.erase(it);  
+        } else {
+            ++it;
+        }
+    // Prune projectile entities
+    for (auto it = _projectileEntities.begin(); it != _projectileEntities.end(); )
+        if (reg.getComponent<PositionComponent>(it->second) == nullptr) {
+            it = _projectileEntities.erase(it);
+        } else {
+            ++it;
+        }
+    // Prune bonus entities
+    for (auto it = _bonusEntities.begin(); it != _bonusEntities.end(); )
+        if (reg.getComponent<PositionComponent>(it->second) == nullptr) {
+            it = _bonusEntities.erase(it);
+        } else {
+            ++it;
+        }
+    // Avec Entity par valeur, on garde les IDs tant qu’on ne décide pas de les tuer dans le Registry
+}
