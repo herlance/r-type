@@ -15,8 +15,8 @@ add_executable(r-type_client ${CLIENT_SOURCES} ${CLIENT_HEADERS})
 # Include directories for headers
 target_include_directories(r-type_client PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
-# Use Conan-provided SFML and map configs to the shipped release binaries
-find_package(SFML REQUIRED)
+# Trouver SFML via Conan (Windows) ou via paquets système (Linux)
+find_package(SFML CONFIG REQUIRED COMPONENTS system window graphics network audio)
 foreach(_sfml_target IN ITEMS sfml::sfml sfml-graphics sfml-window sfml-network sfml-audio sfml-system)
     if(TARGET ${_sfml_target})
         set_property(TARGET ${_sfml_target} PROPERTY MAP_IMPORTED_CONFIG_DEBUG Release)
@@ -24,7 +24,11 @@ foreach(_sfml_target IN ITEMS sfml::sfml sfml-graphics sfml-window sfml-network 
         set_property(TARGET ${_sfml_target} PROPERTY MAP_IMPORTED_CONFIG_MINSIZEREL Release)
     endif()
 endforeach()
-target_link_libraries(r-type_client PRIVATE engine sfml::sfml)
+if(TARGET sfml::sfml)
+    target_link_libraries(r-type_client PRIVATE engine sfml::sfml)
+else()
+    target_link_libraries(r-type_client PRIVATE engine sfml-graphics sfml-window sfml-network sfml-audio sfml-system)
+endif()
 
 # For debugging, expose macro
 target_compile_definitions(r-type_client PRIVATE RTYPE_CLIENT=1)

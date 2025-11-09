@@ -1155,7 +1155,11 @@ void GameState::sendSnapshotToClients() {
     printf("\n");
     
     // Print first 5 entities for debugging
-    int entitiesToShow = std::min(5, (int)netSnap.entities.size());
+    #ifdef _WIN32
+    int entitiesToShow = static_cast<int>(std::min<size_t>(5, netSnap.entities.size()));
+    #else
+    int entitiesToShow = std::min(5, static_cast<int>(netSnap.entities.size()));
+    #endif
     for (int i = 0; i < entitiesToShow; i++) {
         const auto& e = netSnap.entities[i];
         printf("[SNAPSHOT] Entity %d: id=%d type=%d pos=(%.1f,%.1f) health=%d sprite=%d visible=%d\n",

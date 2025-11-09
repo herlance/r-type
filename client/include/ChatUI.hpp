@@ -6,6 +6,13 @@
 #include <functional>
 #include <deque>
 
+// Pour Windows, désactiver les macros min/max qui interfèrent avec std::min/std::max
+#ifdef _WIN32
+    #ifndef NOMINMAX
+    #  define NOMINMAX
+    #endif
+#endif
+
 namespace rtype {
 
 /**

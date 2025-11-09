@@ -18,9 +18,15 @@ target_include_directories(r-type_server PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/inc
 # Include engine headers
 target_link_libraries(r-type_server PRIVATE engine)
 
-# Use Conan-provided spdlog
+# Use spdlog (Conan on Windows, system on Linux)
 target_link_libraries(r-type_server PRIVATE spdlog::spdlog)
-target_link_libraries(r-type_server PRIVATE sfml::sfml)
+
+# SFML: prefer aggregator if available, else link required components
+if(TARGET sfml::sfml)
+    target_link_libraries(r-type_server PRIVATE sfml::sfml)
+else()
+    target_link_libraries(r-type_server PRIVATE sfml-network sfml-system)
+endif()
 
 # Define default server options (compile-time)
 target_compile_definitions(r-type_server PRIVATE RTYPE_SERVER=1)
