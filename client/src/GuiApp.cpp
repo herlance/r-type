@@ -406,7 +406,6 @@ void GuiApp::run()
         consecutiveInputErrors = 0;
     }
     }
-    
         {
             sf::Packet packet;
             sf::IpAddress sender;
