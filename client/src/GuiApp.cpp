@@ -235,19 +235,12 @@ void GuiApp::run()
                 sendDisconnect();
                 std::this_thread::sleep_for(std::chrono::milliseconds(50));
 
-                // std::cout << "[GuiApp] ============================================" << std::endl;
-                // std::cout << "[GuiApp] User chose to RESTART - Full game reset" << std::endl;
-                // std::cout << "[GuiApp] ============================================" << std::endl;
-                
-                // 1. Fermer l'écran Game Over
                 endGameScreen.close();
                 isGameOver = false;
                 
-                // Enregistrer le moment du restart pour ignorer les anciens Game Over du serveur
                 lastRestartTime = std::chrono::steady_clock::now();
                 std::cout << "[GuiApp] Restart timestamp recorded - will ignore Game Over for 3 seconds" << std::endl;
                 
-                // 2. Réinitialiser complètement le snapshot de jeu
                 currentSnapshot = GameSnapshot{};
                 currentSnapshot.players.clear();
                 currentSnapshot.enemies.clear();
@@ -257,31 +250,25 @@ void GuiApp::run()
                 currentSnapshot.playerNames.clear();
                 currentSnapshot.gameState = 0; // État de jeu normal
                 
-                // 3. Réinitialiser les barres de vie affichées
                 playerHealthBars.clear();
                 playerStatTexts.clear();
-                // Mettre à jour l'affichage des scores/vies pour refléter le reset immédiat
                 updateScoreAndLivesDisplay();
                 
-                // 4. Utiliser le nom sauvegardé (choisi par le joueur) si présent
                 std::string nameToUse = savedPlayerName.empty()
                     ? (oldGameId >= 0 ? ("Player" + std::to_string(oldGameId)) : std::string("Player"))
                     : savedPlayerName;
                 
-                // 5. Fermer et rouvrir la socket pour forcer une vraie reconnexion
                 std::cout << "[GuiApp] Closing old socket connection (playerId=" << oldGameId << ")..." << std::endl;
                 socket.unbind();
                 
                 // Attendre un peu pour être sûr que la socket est bien fermée
                 std::this_thread::sleep_for(std::chrono::milliseconds(200));
                 
-                // 6. Réinitialiser l'ID du joueur et le heartbeat
                 int oldPlayerId = oldGameId;
                 hubPlayerId = -1;
                 playerId = -1;
                 heartbeatStarted = false;
                 
-                // 7. Rebinder la socket sur un nouveau port
                 if (auto status = socket.bind(sf::Socket::AnyPort); status != sf::Socket::Status::Done) {
                     std::cerr << "[GuiApp] ERROR: Failed to rebind socket after restart!" << std::endl;
                 } else {
@@ -289,11 +276,9 @@ void GuiApp::run()
                     std::cout << "[GuiApp] Socket rebound to new local port: " << newPort << std::endl;
                     socket.setBlocking(false);
                     
-                    // 8. Envoyer un nouveau HELLO au serveur comme un nouveau client
                     std::cout << "[GuiApp] Sending HELLO as NEW player (was hubId=" << oldHubId
                               << ", gameId=" << oldPlayerId << ", name=" << nameToUse << ")" << std::endl;
                     
-                    // Attendre un peu avant d'envoyer le HELLO
                     std::this_thread::sleep_for(std::chrono::milliseconds(100));
                     
                     sendHello(nameToUse);
@@ -301,10 +286,9 @@ void GuiApp::run()
                     std::cout << "[GuiApp] Game restart initiated! Waiting for HELLO_ACK from server..." << std::endl;
                 }
             }
-            continue; // Skip other event handling when Game Over is shown
+            continue;
         }
-        
-        // Handle Escape key
+
         if (event.type == sf::Event::KeyPressed && event.key.code == sf::Keyboard::Escape) {
             if (chatUI.isVisible()) {
                 chatUI.hide();
@@ -316,9 +300,7 @@ void GuiApp::run()
             }
         }
         
-        // If chat is visible, let it handle all events first
         if (chatUI.isVisible()) {
-            // Handle Enter key for toggling focus/sending
             if (event.type == sf::Event::KeyPressed) {
                 if (event.key.code == sf::Keyboard::Return || event.key.code == sf::Keyboard::Enter) {
                     if (!chatToggleKeyPressed) {
@@ -328,18 +310,14 @@ void GuiApp::run()
                     continue;
                 }
             }
-            
-            // Reset toggle flag when key released
             if (event.type == sf::Event::KeyReleased) {
                 if (event.key.code == sf::Keyboard::Return || event.key.code == sf::Keyboard::Enter) {
                     chatToggleKeyPressed = false;
                 }
             }
             
-            // Pass all events to ChatUI when visible
             chatUI.handleEvent(event);
         } else {
-            // Chat not visible - check for Enter to open it
             if (event.type == sf::Event::KeyPressed) {
                 if (event.key.code == sf::Keyboard::Return || event.key.code == sf::Keyboard::Enter) {
                     if (!chatToggleKeyPressed) {
@@ -377,11 +355,6 @@ void GuiApp::run()
                     heartbeatErrors = 0;
                 } else {
                     heartbeatErrors++;
-                    // std::cerr << "[GuiApp] Heartbeat send failed status="
-                    //           << statusToString(heartbeatStatus)
-                    //           << " localPort=" << socket.getLocalPort()
-                    //           << " target=" << serverIp << ":" << hubPort
-                    //           << " consecutiveFailures=" << heartbeatErrors << std::endl;
                 }
                 lastHeartbeat = now;
             }
@@ -411,23 +384,15 @@ void GuiApp::run()
             }
         }
     }
-    // Si le chat est ouvert ou l'écran Game Over est affiché, on envoie des inputs neutres (0,0,0)
-    // pour que le serveur sache que le joueur est toujours connecté
-    
-    // Toujours envoyer les inputs au serveur (même si neutres)
+   
     InputMsg msg{};
     msg.playerId = static_cast<uint8_t>(playerId >= 0 ? playerId : 0);
     msg.shoot = shoot;
     msg.dx = dx;
     msg.dy = dy;
 
-    // Debug: log les inputs envoyés toutes les 60 frames
     static int inputLogCounter = 0;
     if ((++inputLogCounter % 60) == 0 && (dx != 0 || dy != 0 || shoot != 0)) {
-        // std::cout << "[Client] Sending INPUT with playerId=" << static_cast<int>(msg.playerId)
-        //           << " dx=" << static_cast<int>(dx)
-        //           << " dy=" << static_cast<int>(dy)
-        //           << " shoot=" << static_cast<int>(shoot) << std::endl;
     }
 
     auto payload = Serializer::serializeInput(msg);
@@ -436,19 +401,12 @@ void GuiApp::run()
     [[maybe_unused]] static int consecutiveInputErrors = 0;
     if (sendStatus != sf::Socket::Status::Done) {
         consecutiveInputErrors++;
-        // std::cerr << "[GuiApp] INPUT send failed status=" << statusToString(sendStatus)
-        //           << " localPort=" << socket.getLocalPort()
-        //           << " target=" << serverIp << ":" << serverPort
-        //           << " consecutiveFailures=" << consecutiveInputErrors << std::endl;
+       
     } else if ((++inputSendCounter % 60) == 0) {
         consecutiveInputErrors = 0;
-        // std::cout << "INPUT envoyé (sample) dx=" << static_cast<int>(dx)
-        //           << " dy=" << static_cast<int>(dy)
-        //           << " shoot=" << static_cast<int>(shoot)
-        //           << " to " << serverIp << ":" << serverPort << std::endl;
     }
     }
-        // Non-blocking receive for hub messages and snapshots
+    
         {
             sf::Packet packet;
             sf::IpAddress sender;
@@ -660,7 +618,13 @@ void GuiApp::run()
         const bool fontReady = statsTitle.has_value();
 
         // Draw players avec sprite et afficher leur nom au-dessus du vaisseau
+        // IMPORTANT: N'afficher QUE le joueur local (pas les autres joueurs)
         for (const auto& p : currentSnapshot.players) {
+            // Filtrer pour n'afficher que NOTRE joueur
+            if (playerId >= 0 && static_cast<int>(p.id) != playerId) {
+                continue; // Skip les autres joueurs
+            }
+            
             sf::Sprite s(playerTexture);
             s.setOrigin(sf::Vector2f{playerTexture.getSize().x / 2.f, playerTexture.getSize().y / 2.f});
             s.setScale(sf::Vector2f{0.5f, 0.5f});
@@ -674,9 +638,7 @@ void GuiApp::run()
                 nameText.setFont(debugFont);
                 nameText.setCharacterSize(16U);
                 nameText.setString(displayName);
-                nameText.setFillColor((playerId >= 0 && static_cast<int>(p.id) == playerId)
-                    ? sf::Color::Yellow
-                    : sf::Color::White);
+                nameText.setFillColor(sf::Color::Yellow); // Toujours jaune car c'est notre joueur
                 nameText.setOutlineThickness(1.f);
                 nameText.setOutlineColor(sf::Color::Black);
 
@@ -761,10 +723,19 @@ void GuiApp::updateScoreAndLivesDisplay() {
     std::vector<int> playerIds;
     playerIds.reserve(currentSnapshot.playerScores.size() + currentSnapshot.playerLives.size());
 
+    // IMPORTANT: Ne collecter QUE le joueur local (pas les autres)
     for (const auto& [id, _] : currentSnapshot.playerScores) {
+        // Filtrer pour n'afficher que NOTRE joueur
+        if (playerId >= 0 && id != playerId) {
+            continue; // Skip les autres joueurs
+        }
         playerIds.push_back(id);
     }
     for (const auto& [id, _] : currentSnapshot.playerLives) {
+        // Filtrer pour n'afficher que NOTRE joueur
+        if (playerId >= 0 && id != playerId) {
+            continue; // Skip les autres joueurs
+        }
         if (std::find(playerIds.begin(), playerIds.end(), id) == playerIds.end()) {
             playerIds.push_back(id);
         }
