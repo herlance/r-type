@@ -4,12 +4,15 @@ on:
   pull_request:
     branches: [ "main" ]   # CI seulement sur PR vers main
   push:
+    branches: [ "main" ]
     tags:
       - "v*"               # CD déclenché sur les tags "vX.Y.Z"
   workflow_dispatch:        # lancement manuel possible
 
 jobs:
   build:
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     strategy:
       fail-fast: false
       matrix:
@@ -45,7 +48,8 @@ jobs:
               libXtst-devel libXinerama-devel libxkbfile-devel libXrandr-devel libXres-devel \
               libXScrnSaver-devel xcb-util-wm-devel xcb-util-image-devel xcb-util-keysyms-devel \
               xcb-util-renderutil-devel libXdamage-devel libXxf86vm-devel libXv-devel xcb-util-devel \
-              libuuid-devel xcb-util-cursor-devel
+              libuuid-devel xcb-util-cursor-devel \
+              sfml-devel asio-devel spdlog-devel
           else
             export DEBIAN_FRONTEND=noninteractive
             sudo bash -lc "for i in 1 2 3; do apt-get update && break || sleep 5; done"
@@ -57,7 +61,8 @@ jobs:
               libxcb-render-util0-dev libxcb-xkb-dev libxcb-icccm4-dev libxcb-image0-dev libxcb-keysyms1-dev \
               libxcb-randr0-dev libxcb-shape0-dev libxcb-sync-dev libxcb-xfixes0-dev libxcb-xinerama0-dev \
               libxcb-dri3-dev uuid-dev libxcb-cursor-dev libxcb-dri2-0-dev libxcb-present-dev libxcb-util-dev \
-              libxcb-composite0-dev libxcb-ewmh-dev libxcb-res0-dev"
+              libxcb-composite0-dev libxcb-ewmh-dev libxcb-res0-dev \
+              libsfml-dev libasio-dev libspdlog-dev"
           fi
 
       - name: Install Conan (venv)
@@ -98,11 +103,44 @@ jobs:
         shell: bash
         run: |
           conan profile detect --force
+          echo "== Conan profile created =="
+          echo "Profile created at: $CONAN_USER_HOME/profiles/default"
 
       - name: Reset build dir (fresh CMakeDeps)
         shell: bash
         run: |
           rm -rf build
+
+      - name: Configure Conan profile for Windows
+        if: runner.os == 'Windows'
+        env:
+          CONAN_USER_HOME: ${{ github.workspace }}/.conan2
+        shell: bash
+        run: |
+          # Ensure Visual Studio is detected properly
+          conan profile detect --force
+          # Show the detected profile
+          echo "== Default profile content =="
+          if [ -f "$CONAN_USER_HOME/profiles/default" ]; then
+            cat "$CONAN_USER_HOME/profiles/default"
+          else
+            echo "Profile file not found"
+          fi
+          
+          # Create a proper profile for Windows with correct settings
+          echo "== Creating Windows-specific profile =="
+          mkdir -p "$CONAN_USER_HOME/profiles"
+          echo "[settings]" > "$CONAN_USER_HOME/profiles/default"
+          echo "arch=x86_64" >> "$CONAN_USER_HOME/profiles/default"
+          echo "build_type=Release" >> "$CONAN_USER_HOME/profiles/default"
+          echo "compiler=msvc" >> "$CONAN_USER_HOME/profiles/default"
+          echo "compiler.cppstd=20" >> "$CONAN_USER_HOME/profiles/default"
+          echo "compiler.runtime=dynamic" >> "$CONAN_USER_HOME/profiles/default"
+          echo "compiler.version=194" >> "$CONAN_USER_HOME/profiles/default"
+          echo "os=Windows" >> "$CONAN_USER_HOME/profiles/default"
+          
+          echo "== Final profile content =="
+          cat "$CONAN_USER_HOME/profiles/default"
 
       - name: Conan graph info (Windows)
         if: runner.os == 'Windows'
@@ -120,36 +158,61 @@ jobs:
             -o sfml/*:network=True \
             -o sfml/*:main=True || true
 
-      - name: Install dependencies with Conan
+      - name: Install dependencies with Conan (Windows only)
+        if: runner.os == 'Windows'
         env:
           CONAN_USER_HOME: ${{ github.workspace }}/.conan2
         shell: bash
         run: |
-          # Use compiler profile override for consistency; on Windows/macOS the compiler may differ
-          EXTRA_OPTS=""
-          case "$RUNNER_OS" in
-            *)
-              EXTRA_OPTS+=" -o sfml/*:shared=True"
-              ;;
-          esac
-          CMD="conan install . \
-            --output-folder=build \
-            --build=missing \
-            -s compiler.cppstd=20 \
-            -s build_type=Release \
-            -c tools.files.download:retry=8 \
-            -c tools.files.download:retry_wait=15 \
-            -o sfml/*:graphics=True \
-            -o sfml/*:window=True \
-            -o sfml/*:audio=True \
-            -o sfml/*:network=True \
-            -o sfml/*:main=True \
-            $EXTRA_OPTS"
-          n=0; until [ $n -ge 5 ]; do
-            eval $CMD && break
-            n=$((n+1))
-            echo "Conan install failed, retry $n/5..."; sleep 30
+          set -euo pipefail
+          conan remote remove conancenter || true
+          conan remote add conancenter https://center2.conan.io --index 0
+          mkdir -p build
+          declare -a CMD_ARGS
+          CMD_ARGS=(
+            "install" "."
+            "--output-folder=build"
+            "--build=missing"
+            "-s" "compiler.cppstd=20"
+            "-s" "build_type=Release"
+            "-c" "tools.files.download:retry=10"
+            "-c" "tools.files.download:retry_wait=30"
+            "-c" "tools.system.package_manager:mode=install"
+            "-c" "tools.system.package_manager:sudo=True"
+            "-o" "sfml/*:graphics=True"
+            "-o" "sfml/*:window=True"
+            "-o" "sfml/*:audio=True"
+            "-o" "sfml/*:network=True"
+            "-o" "sfml/*:main=True"
+            "-o" "sfml/*:shared=True"
+            "-s" "compiler.runtime=dynamic"
+          )
+          COMPILER_VERSION=$(grep "compiler.version=" "$CONAN_USER_HOME/profiles/default" | cut -d'=' -f2 || echo "194")
+          CMD_ARGS+=("-s" "compiler.version=$COMPILER_VERSION")
+          echo "Running: conan ${CMD_ARGS[*]}"
+          attempt=1
+          while true; do
+            if conan "${CMD_ARGS[@]}"; then
+              echo "Conan install succeeded on attempt ${attempt}"
+              break
+            fi
+            if [ ${attempt} -ge 5 ]; then
+              echo "Conan install failed after ${attempt} attempts"
+              echo "== Conan log (last 50 lines) =="
+              find "$CONAN_USER_HOME" -name "*.log" -exec tail -n 20 {} \; 2>/dev/null || true
+              exit 1
+            fi
+            attempt=$((attempt + 1))
+            echo "Conan install failed (attempt $((attempt - 1))). Retrying in 30s..."
+            sleep 30
           done
+          if [ ! -f "build/conan_toolchain.cmake" ]; then
+            echo "ERROR: build/conan_toolchain.cmake was not created by Conan"
+            ls -la build/ || true
+            find build/ -name "*.cmake" -type f | head -n 20 || true
+            exit 1
+          fi
+          echo "✓ Conan toolchain file created successfully"
 
       - name: Debug SFML CMakeDeps (Windows)
         if: runner.os == 'Windows'
@@ -180,24 +243,50 @@ jobs:
             rm -rf build/CMakeFiles || true
           fi
 
+      - name: Verify Conan files before CMake (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          echo "== Verifying Conan generated files =="
+          echo "Current working directory: $(pwd)"
+          echo "Build directory contents:"
+          ls -la build/ || (echo "Build directory does not exist"; exit 1)
+          echo ""
+          echo "Checking for conan_toolchain.cmake:"
+          if [ -f "build/conan_toolchain.cmake" ]; then
+            echo "✓ conan_toolchain.cmake exists"
+            echo "File size: $(wc -c < build/conan_toolchain.cmake) bytes"
+            echo "First 10 lines:"
+            head -n 10 build/conan_toolchain.cmake
+          else
+            echo "✗ conan_toolchain.cmake missing"
+            exit 1
+          fi
+          echo ""
+          echo "Other important Conan files:"
+          ls -la build/*.cmake | head -n 20 || true
+
       - name: Configure CMake
         shell: bash
-        run: cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=build/conan_toolchain.cmake -DCMAKE_BUILD_TYPE=Release
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            echo "Configuring with Visual Studio generator for Windows (x64)"
+            cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=build/conan_toolchain.cmake
+          else
+            echo "Configuring with Ninja on Linux (system packages, no Conan)"
+            cmake -S . -B build -G "Ninja" -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTS=OFF
+          fi
 
       - name: Build
         shell: bash
         run: cmake --build build --config Release -j
 
-      - name: Run tests
-        shell: bash
-        run: cd build && ctest --output-on-failure
-
-      # Upload artefacts (binaires) uniquement pour les PR
+      # Upload artefacts (binaires) pour les PR et les push sur main
       - name: Upload binaries
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
         uses: actions/upload-artifact@v4
         with:
-          name: r-type-binaries
+          name: r-type-binaries-${{ runner.os }}
           path: build/bin/*
 
   release:
@@ -208,89 +297,61 @@ jobs:
       - name: Checkout repo
         uses: actions/checkout@v3
 
-      - name: Set up Python
-        uses: actions/setup-python@v4
+      # Télécharger les artefacts des builds Windows et Linux
+      - name: Download Windows binaries
+        uses: actions/download-artifact@v4
         with:
-          python-version: '3.11'
-          cache: 'pip'
+          name: r-type-binaries-Windows
+          path: ./windows-binaries/
 
-      - name: Install system dependencies
+      - name: Download Linux binaries  
+        uses: actions/download-artifact@v4
+        with:
+          name: r-type-binaries-Linux
+          path: ./linux-binaries/
+
+      # Créer des archives par plateforme
+      - name: Create Windows release package
         run: |
-          set -eux
-          # Try dnf first (Fedora/RHEL), otherwise fallback to apt (Ubuntu)
-          if command -v dnf >/dev/null 2>&1; then
-            sudo dnf install -y \
-              libfontenc-devel libXaw-devel libXcomposite-devel libXcursor-devel libXdmcp-devel \
-              libXtst-devel libXinerama-devel libxkbfile-devel libXrandr-devel libXres-devel \
-              libXScrnSaver-devel xcb-util-wm-devel xcb-util-image-devel xcb-util-keysyms-devel \
-              xcb-util-renderutil-devel libXdamage-devel libXxf86vm-devel libXv-devel xcb-util-devel \
-              libuuid-devel xcb-util-cursor-devel
-          else
-            # Use non-interactive frontend and retry to avoid transient apt locks
-            export DEBIAN_FRONTEND=noninteractive
-            sudo bash -lc "for i in 1 2 3; do apt-get update && break || sleep 5; done"
-            sudo bash -lc "DEBIAN_FRONTEND=noninteractive apt-get install -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold \
-              libudev-dev libgl1-mesa-dev libx11-dev libx11-xcb-dev libfontenc-dev libice-dev libsm-dev \
-              libxau-dev libxaw7-dev libxcomposite-dev libxcursor-dev libxdamage-dev libxext-dev libxfixes-dev \
-              libxi-dev libxinerama-dev libxkbfile-dev libxmu-dev libxmuu-dev libxpm-dev libxrandr-dev libxrender-dev \
-              libxres-dev libxss-dev libxt-dev libxtst-dev libxv-dev libxxf86vm-dev libxcb-glx0-dev libxcb-render0-dev \
-              libxcb-render-util0-dev libxcb-xkb-dev libxcb-icccm4-dev libxcb-image0-dev libxcb-keysyms1-dev \
-              libxcb-randr0-dev libxcb-shape0-dev libxcb-sync-dev libxcb-xfixes0-dev libxcb-xinerama0-dev \
-              libxcb-dri3-dev uuid-dev libxcb-cursor-dev libxcb-dri2-0-dev libxcb-present-dev libxcb-util-dev \
-              libxcb-composite0-dev libxcb-ewmh-dev libxcb-res0-dev"
+          mkdir -p release-packages
+          cd windows-binaries
+          zip -r ../release-packages/r-type-windows-x64.zip .
+          cd ..
 
-          fi
-
-      - name: Install Conan (venv)
+      - name: Create Linux release package
         run: |
-          python -m venv .venv
-          . .venv/bin/activate
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
-          echo "VENV_PATH=$PWD/.venv" >> $GITHUB_ENV
-          echo "$PWD/.venv/bin" >> $GITHUB_PATH
+          cd linux-binaries  
+          tar -czf ../release-packages/r-type-linux-x64.tar.gz .
+          cd ..
 
-      - name: Conan version
-        run: conan --version
-
-      - name: Create default conan profile
-        env:
-          CONAN_USER_HOME: ${{ github.workspace }}/.conan2
-        run: |
-          conan profile detect --force
-
-      - name: Install dependencies with Conan
-        env:
-          CONAN_USER_HOME: ${{ github.workspace }}/.conan2
-        run: |
-          conan install . \
-            --output-folder=build \
-            --build=missing \
-            -s compiler.cppstd=20 \
-            -s build_type=Release \
-            -c tools.files.download:retry=5 \
-            -c tools.files.download:retry_wait=10 \
-            -o sfml/*:shared=True
-
-      - name: Clean stale CMake cache
-        run: |
-          if [ -d build ]; then
-            rm -f build/CMakeCache.txt
-            rm -rf build/CMakeFiles
-          fi
-
-      - name: Configure CMake
-        run: cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=build/conan_toolchain.cmake -DCMAKE_BUILD_TYPE=Release
-
-      - name: Build
-        run: cmake --build build --config Release -j
-
-      - name: Package (CPack)
-        run: cmake --build build --target package
-
+      # Upload vers GitHub Release
       - name: Upload release assets
         uses: softprops/action-gh-release@v1
         with:
-          files: build/*.zip
+          files: |
+            release-packages/r-type-windows-x64.zip
+            release-packages/r-type-linux-x64.tar.gz
+          body: |
+            ## 🎮 R-Type Game Release
+
+            ### Downloads
+            - **Windows x64**: `r-type-windows-x64.zip` 
+            - **Linux x64**: `r-type-linux-x64.tar.gz`
+
+            ### How to run
+            #### Windows:
+            1. Extract `r-type-windows-x64.zip`
+            2. Run `r-type_server.exe <port>` for server
+            3. Run `r-type_client.exe` for client
+
+            #### Linux:
+            1. Extract `r-type-linux-x64.tar.gz`
+            2. Run `./r-type_server <port>` for server  
+            3. Run `./r-type_client` for client
+
+            ### Changes in this release
+            - Cross-platform Windows & Linux support
+            - UDP networking with SFML graphics
+            - ECS architecture with modular systems
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -18,6 +18,13 @@
 #include <cstring>
 #include <limits>
 
+// On Windows certaines headers définissent des macros `max`/`min` qui
+// perturbent les appels à `std::numeric_limits<...>::max()` (macro expansion).
+// Pour être robuste, on undef `max` si la macro existe.
+#ifdef max
+#  undef max
+#endif
+
 
 // Sérialise un message HELLO (envoyé par le client au serveur au démarrage)
 std::vector<uint8_t> Serializer::serializeHello(const HelloMsg& msg)

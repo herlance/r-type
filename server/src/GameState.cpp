@@ -111,9 +111,42 @@ void GameState::setupEngineSystems()
         
         // Configurer le CollisionSystem avec callback pour le score
         auto collisionSystem = std::make_shared<CollisionSystem>();
-        collisionSystem->setEnemyKilledCallback([this](Entity /*enemy*/) {
-            // Augmenter le score du joueur de 10 points
-            this->addScoreToActivePlayer(10);
+        // When an enemy is killed, provide both the enemy entity and the attacker entity
+        // so we can attribute score to the correct player.
+        collisionSystem->setEnemyKilledCallback([this](Entity enemyEntity, Entity attackerEntity) {
+            (void)enemyEntity; // unused in this handler, keep parameter for future use
+            // Determine if attackerEntity corresponds to a projectile we created
+            int creditedClientId = -1;
+
+            // 1) If attacker is a projectile, find bullet id -> owner mapping
+            for (const auto& pair : _projectileEntities) {
+                if (pair.second == attackerEntity) {
+                    int bulletId = pair.first;
+                    auto itOwner = _projectileOwners.find(bulletId);
+                    if (itOwner != _projectileOwners.end()) {
+                        creditedClientId = itOwner->second;
+                    }
+                    break;
+                }
+            }
+
+            // 2) If not found, maybe attacker was directly a player entity (collision player->enemy)
+            if (creditedClientId == -1) {
+                for (const auto& pair : _playerEntities) {
+                    if (pair.second == attackerEntity) {
+                        creditedClientId = pair.first;
+                        break;
+                    }
+                }
+            }
+
+            if (creditedClientId != -1) {
+                std::cout << "[GameState] Enemy killed by client " << creditedClientId << " -> +10 points" << std::endl;
+                this->addScore(creditedClientId, 10);
+            } else {
+                // Fallback: if we cannot determine the killer, do not award to everyone. Log.
+                std::cout << "[GameState] Enemy killed but killer not identified (attacker entity=" << static_cast<int>(attackerEntity) << ")" << std::endl;
+            }
         });
         // When a player collides with an enemy, reduce that specific player's lives by 1
         collisionSystem->setPlayerHitCallback([this](Entity playerEntity) {
@@ -328,7 +361,7 @@ void GameState::init() {
     nextBulletId = 1;                   // Reset bullet ID counter
     nextBonusId = 1;                    // Reset bonus ID counter
     _engine->getRegistry().setMissileFactory(
-        [this](float x, float y, float vx, float vy, int dmg) {
+        [this](Entity ownerEntity, float x, float y, float vx, float vy, int dmg) {
             // Limite plus stricte pour éviter le blocage: max 20 bullets actives 
             if (bullets.size() >= 20) {
                 // Supprimer les plus anciens bullets inactifs
@@ -353,10 +386,21 @@ void GameState::init() {
                 Entity ecsProjectile = _engine->createMissile(x, y, vx != 0.f ? vx : 500.f, vy);
                 int id = nextBulletId++;
                 _projectileEntities.insert_or_assign(id, ecsProjectile);
+                // Record owner of this projectile (map bullet id -> clientId)
+                int ownerClientId = -1;
+                for (const auto& pair : _playerEntities) {
+                    if (pair.second == ownerEntity) {
+                        ownerClientId = pair.first;
+                        break;
+                    }
+                }
+                if (ownerClientId != -1) {
+                    _projectileOwners.insert_or_assign(id, ownerClientId);
+                }
                 // Maintenir le cache legacy pour le snapshot actuel
                 Bullet b{}; b.id = id; b.x = x; b.y = y; b.speed = vx != 0.f ? vx : 500.f; b.damage = dmg; b.lifetime = 5.0f; b.active = true;
                 bullets.push_back(b);
-                std::cout << "[GameState] Missile created via factory (ID: " << id << ", total bullets: " << bullets.size() << ", vx=" << vx << ")" << std::endl;
+                std::cout << "[GameState] Missile created via factory (ID: " << id << ", total bullets: " << bullets.size() << ", vx=" << vx << ") ownerClient=" << ownerClientId << std::endl;
             } else {
                 // Fallback legacy si moteur indisponible
                 spawnBullet(x, y, vx != 0.f ? vx : 500.f, dmg);
@@ -365,7 +409,7 @@ void GameState::init() {
     
     // Factory pour les missiles ENNEMIS
     _engine->getRegistry().setEnemyMissileFactory(
-        [this](float x, float y, float vx, float vy, int dmg) {
+        [this](Entity ownerEntity, float x, float y, float vx, float vy, int dmg) {
             // Limite pour les missiles ennemis aussi
             if (bullets.size() >= 50) {
                 bullets.erase(std::remove_if(bullets.begin(), bullets.end(), 
@@ -377,6 +421,17 @@ void GameState::init() {
                 Entity ecsProjectile = _engine->createEnemyMissile(x, y, vx != 0.f ? vx : -200.f, vy);
                 int id = nextBulletId++;
                 _projectileEntities.insert_or_assign(id, ecsProjectile);
+                // Record owner of this projectile (map bullet id -> clientId) if applicable
+                int ownerClientId = -1;
+                for (const auto& pair : _playerEntities) {
+                    if (pair.second == ownerEntity) {
+                        ownerClientId = pair.first;
+                        break;
+                    }
+                }
+                if (ownerClientId != -1) {
+                    _projectileOwners.insert_or_assign(id, ownerClientId);
+                }
                 // Maintenir le cache legacy pour le snapshot
                 Bullet b{}; b.id = id; b.x = x; b.y = y; b.speed = vx != 0.f ? vx : -300.f; b.damage = dmg; b.lifetime = 5.0f; b.active = true;
                 bullets.push_back(b);
@@ -648,7 +703,7 @@ void GameState::removePlayer(int clientId) {
         std::cout << "[GameState] Removing player " << clientId << std::endl;
 
         if (_engine) {
-            if (auto entityIt = _playerEntities.find(it->id); entityIt != _playerEntities.end()) {
+            if (auto entityIt = _playerEntities.find(clientId); entityIt != _playerEntities.end()) {
                 _engine->getRegistry().killEntity(entityIt->second);
                 _playerEntities.erase(entityIt);
             }
@@ -657,7 +712,16 @@ void GameState::removePlayer(int clientId) {
         players.erase(it);              // Remove player from vector
     }
     _playerNames.erase(clientId);
-    // Note: Score and lives tracking will be cleaned up by cleanupEntities()
+    _scores.erase(clientId);
+    _lives.erase(clientId);
+    // clean projectile ownership entries
+    for (auto ownerIt = _projectileOwners.begin(); ownerIt != _projectileOwners.end(); ) {
+        if (ownerIt->second == clientId) {
+            ownerIt = _projectileOwners.erase(ownerIt);
+        } else {
+            ++ownerIt;
+        }
+    }
 }
 
 // Get player by client ID
@@ -1100,7 +1164,11 @@ void GameState::sendSnapshotToClients() {
     printf("\n");
     
     // Print first 5 entities for debugging
-    int entitiesToShow = std::min(5, (int)netSnap.entities.size());
+    #ifdef _WIN32
+    int entitiesToShow = static_cast<int>(std::min<size_t>(5, netSnap.entities.size()));
+    #else
+    int entitiesToShow = std::min(5, static_cast<int>(netSnap.entities.size()));
+    #endif
     for (int i = 0; i < entitiesToShow; i++) {
         const auto& e = netSnap.entities[i];
         printf("[SNAPSHOT] Entity %d: id=%d type=%d pos=(%.1f,%.1f) health=%d sprite=%d visible=%d\n",

@@ -82,7 +82,12 @@ void Network::sendCommand()
     // Sérialiser le message HELLO
     std::vector<uint8_t> message = Serializer::serializeHello(helloMsg);
 
-    int sentBytes = sendto(sock, (const char*)message.data(), message.size(), 0,
+    // Vérifier la taille du message avant l'envoi
+    if (message.size() > static_cast<size_t>(std::numeric_limits<int>::max())) {
+        throw std::runtime_error("Message trop grand pour sendto");
+    }
+    
+    int sentBytes = sendto(sock, (const char*)message.data(), static_cast<int>(message.size()), 0,
                             (struct sockaddr*)&serverAddr, sizeof(serverAddr));
 #ifdef _WIN32
     if (sentBytes == SOCKET_ERROR)

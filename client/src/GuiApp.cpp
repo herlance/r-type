@@ -36,6 +36,10 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
     unsigned short localPort = socket.getLocalPort();
     std::cout << "Client UDP bound to local port: " << localPort << std::endl;
     socket.setBlocking(false);
+    // Initialize restart timestamp in the past so initial snapshots are not ignored
+    lastRestartTime = std::chrono::steady_clock::now() - std::chrono::seconds(10);
+    // Ensure savedPlayerName is empty until the menu provides one
+    savedPlayerName = std::string();
 
     if (ipAddress.empty()) {
         serverIp = sf::IpAddress::LocalHost;
@@ -161,6 +165,15 @@ GuiApp::GuiApp(unsigned int width, unsigned int height, const std::string& title
     });
     
     std::cout << "[GuiApp] ChatUI initialized" << std::endl;
+    
+    // Initialize EndGameScreen
+    if (!endGameScreen.loadFont("ressources/Font/PressStart2P-Regular.ttf")) {
+        std::cerr << "[GuiApp] Failed to load font for EndGameScreen" << std::endl;
+    }
+    isGameOver = false;
+    
+    // Initialize restart time to a very old time (so we don't ignore the first Game Over)
+    lastRestartTime = std::chrono::steady_clock::now() - std::chrono::hours(24);
 }
 
 GuiApp::~GuiApp()
@@ -198,7 +211,8 @@ void GuiApp::recreateSocket()
 void GuiApp::run()
 {
     sf::Clock clock;
-    auto statusToString = [](sf::Socket::Status status) {
+    // Lambda pour convertir le statut du socket en string (utilisé pour debug)
+    [[maybe_unused]] auto statusToString = [](sf::Socket::Status status) {
         switch (status) {
             case sf::Socket::Done: return "Done";
             case sf::Socket::NotReady: return "NotReady";
@@ -216,22 +230,98 @@ void GuiApp::run()
     while (window.Handle().pollEvent(event)) {
         // Window close event
         if (event.type == sf::Event::Closed) {
+            sendDisconnect();
+            std::this_thread::sleep_for(std::chrono::milliseconds(50));
             window.Handle().close();
         }
         
-        // Handle Escape key
+        // If Game Over screen is open, handle its events first
+        if (endGameScreen.isOpen()) {
+            endGameScreen.processEvent(event, window.Handle());
+            
+            // Check if user made a choice
+            EndGameAction action = endGameScreen.getAction();
+            if (action == EndGameAction::QUIT) {
+                std::cout << "[GuiApp] User chose to quit from Game Over screen" << std::endl;
+                sendDisconnect();
+                std::this_thread::sleep_for(std::chrono::milliseconds(50));
+                window.Handle().close();
+                running = false;
+            } else if (action == EndGameAction::RESTART) {
+                const int oldGameId = playerId;
+                const int oldHubId = hubPlayerId;
+                std::cout << "[GuiApp] User chose RESTART - requesting clean disconnect (hubId="
+                          << oldHubId << ", gameId=" << oldGameId << ")" << std::endl;
+
+                sendDisconnect();
+                std::this_thread::sleep_for(std::chrono::milliseconds(50));
+
+                endGameScreen.close();
+                isGameOver = false;
+                
+                lastRestartTime = std::chrono::steady_clock::now();
+                std::cout << "[GuiApp] Restart timestamp recorded - will ignore Game Over for 3 seconds" << std::endl;
+                
+                currentSnapshot = GameSnapshot{};
+                currentSnapshot.players.clear();
+                currentSnapshot.enemies.clear();
+                currentSnapshot.projectiles.clear();
+                currentSnapshot.playerScores.clear();
+                currentSnapshot.playerLives.clear();
+                currentSnapshot.playerNames.clear();
+                currentSnapshot.gameState = 0; // État de jeu normal
+                
+                playerHealthBars.clear();
+                playerStatTexts.clear();
+                updateScoreAndLivesDisplay();
+                
+                std::string nameToUse = savedPlayerName.empty()
+                    ? (oldGameId >= 0 ? ("Player" + std::to_string(oldGameId)) : std::string("Player"))
+                    : savedPlayerName;
+                
+                std::cout << "[GuiApp] Closing old socket connection (playerId=" << oldGameId << ")..." << std::endl;
+                socket.unbind();
+                
+                // Attendre un peu pour être sûr que la socket est bien fermée
+                std::this_thread::sleep_for(std::chrono::milliseconds(200));
+                
+                int oldPlayerId = oldGameId;
+                hubPlayerId = -1;
+                playerId = -1;
+                heartbeatStarted = false;
+                
+                if (auto status = socket.bind(sf::Socket::AnyPort); status != sf::Socket::Status::Done) {
+                    std::cerr << "[GuiApp] ERROR: Failed to rebind socket after restart!" << std::endl;
+                } else {
+                    unsigned short newPort = socket.getLocalPort();
+                    std::cout << "[GuiApp] Socket rebound to new local port: " << newPort << std::endl;
+                    socket.setBlocking(false);
+                    
+                    std::cout << "[GuiApp] Sending HELLO as NEW player (was hubId=" << oldHubId
+                              << ", gameId=" << oldPlayerId << ", name=" << nameToUse << ")" << std::endl;
+                    
+                    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+                    
+                    sendHello(nameToUse);
+                    
+                    std::cout << "[GuiApp] Game restart initiated! Waiting for HELLO_ACK from server..." << std::endl;
+                }
+            }
+            continue;
+        }
+
         if (event.type == sf::Event::KeyPressed && event.key.code == sf::Keyboard::Escape) {
             if (chatUI.isVisible()) {
                 chatUI.hide();
                 continue;
             } else {
+                sendDisconnect();
+                std::this_thread::sleep_for(std::chrono::milliseconds(50));
                 window.Handle().close();
             }
         }
         
-        // If chat is visible, let it handle all events first
         if (chatUI.isVisible()) {
-            // Handle Enter key for toggling focus/sending
             if (event.type == sf::Event::KeyPressed) {
                 if (event.key.code == sf::Keyboard::Return || event.key.code == sf::Keyboard::Enter) {
                     if (!chatToggleKeyPressed) {
@@ -241,18 +331,14 @@ void GuiApp::run()
                     continue;
                 }
             }
-            
-            // Reset toggle flag when key released
             if (event.type == sf::Event::KeyReleased) {
                 if (event.key.code == sf::Keyboard::Return || event.key.code == sf::Keyboard::Enter) {
                     chatToggleKeyPressed = false;
                 }
             }
             
-            // Pass all events to ChatUI when visible
             chatUI.handleEvent(event);
         } else {
-            // Chat not visible - check for Enter to open it
             if (event.type == sf::Event::KeyPressed) {
                 if (event.key.code == sf::Keyboard::Return || event.key.code == sf::Keyboard::Enter) {
                     if (!chatToggleKeyPressed) {
@@ -277,24 +363,19 @@ void GuiApp::run()
         }
 
         // Send heartbeat to hub if connected
-        if (heartbeatStarted && playerId >= 0) {
+        if (heartbeatStarted && hubPlayerId >= 0) {
             auto now = std::chrono::steady_clock::now();
             if (std::chrono::duration_cast<std::chrono::milliseconds>(now - lastHeartbeat).count() > 1000) {
                 sf::Packet heartbeat;
                 heartbeat << static_cast<sf::Uint8>(0x05); // HubMessageType::Heartbeat
-                heartbeat << static_cast<sf::Int32>(playerId);
+                heartbeat << static_cast<sf::Int32>(hubPlayerId);
                 auto heartbeatStatus = socket.send(heartbeat, serverIp, hubPort);
-                static int heartbeatErrors = 0;
+                [[maybe_unused]] static int heartbeatErrors = 0;
                 if (heartbeatStatus == sf::Socket::Done) {
-                    std::cout << "Sent heartbeat for player " << playerId << std::endl;
+                    std::cout << "Sent heartbeat for hub player " << hubPlayerId << std::endl;
                     heartbeatErrors = 0;
                 } else {
                     heartbeatErrors++;
-                    std::cerr << "[GuiApp] Heartbeat send failed status="
-                              << statusToString(heartbeatStatus)
-                              << " localPort=" << socket.getLocalPort()
-                              << " target=" << serverIp << ":" << hubPort
-                              << " consecutiveFailures=" << heartbeatErrors << std::endl;
                 }
                 lastHeartbeat = now;
             }
@@ -306,8 +387,8 @@ void GuiApp::run()
     int8_t dy = 0;
     uint8_t shoot = 0;
     
-    // Ne poll et traiter les inputs QUE si le chat est fermé
-    if (!chatUI.isFocused() && !chatUI.isVisible()) {
+    // Ne poll et traiter les inputs QUE si le chat est fermé ET que l'écran Game Over n'est pas affiché
+    if (!chatUI.isFocused() && !chatUI.isVisible() && !endGameScreen.isOpen()) {
         auto actions = input.poll();
 
         for (auto& action : actions) {
@@ -319,34 +400,26 @@ void GuiApp::run()
                 case InputType::SHOOT: shoot = 2; break;
                  shoot = 2;
             // Jouer le son de tir
-            // audio.playSound("shoot", 100.f);  // Audio disabled
+            // audio.playSound("shoot", 100.f");  // Audio disabled
             break;
             }
         }
     }
-    // Si le chat est ouvert, on envoie des inputs neutres (0,0,0)
-    // pour que le serveur sache que le joueur est toujours connecté
-    
-    // Toujours envoyer les inputs au serveur (même si neutres)
+   
     InputMsg msg{};
     msg.playerId = static_cast<uint8_t>(playerId >= 0 ? playerId : 0);
     msg.shoot = shoot;
     msg.dx = dx;
     msg.dy = dy;
 
-    // Debug: log les inputs envoyés toutes les 60 frames
     static int inputLogCounter = 0;
     if ((++inputLogCounter % 60) == 0 && (dx != 0 || dy != 0 || shoot != 0)) {
-        std::cout << "[Client] Sending INPUT with playerId=" << static_cast<int>(msg.playerId)
-                  << " dx=" << static_cast<int>(dx)
-                  << " dy=" << static_cast<int>(dy)
-                  << " shoot=" << static_cast<int>(shoot) << std::endl;
     }
 
     auto payload = Serializer::serializeInput(msg);
     auto sendStatus = socket.send(payload.data(), payload.size(), serverIp, serverPort);
     static int inputSendCounter = 0;
-    static int consecutiveInputErrors = 0;
+    [[maybe_unused]] static int consecutiveInputErrors = 0;
     if (sendStatus != sf::Socket::Status::Done) {
         consecutiveInputErrors++;
         std::cerr << "[GuiApp] INPUT send failed status=" << statusToString(sendStatus)
@@ -364,13 +437,8 @@ void GuiApp::run()
         }
     } else if ((++inputSendCounter % 60) == 0) {
         consecutiveInputErrors = 0;
-        std::cout << "INPUT envoyé (sample) dx=" << static_cast<int>(dx)
-                  << " dy=" << static_cast<int>(dy)
-                  << " shoot=" << static_cast<int>(shoot)
-                  << " to " << serverIp << ":" << serverPort << std::endl;
     }
     }
-        // Non-blocking receive for hub messages and snapshots
         {
             sf::Packet packet;
             sf::IpAddress sender;
@@ -386,9 +454,12 @@ void GuiApp::run()
                                 sf::Int32 assignedId;
                                 std::string playerName;
                                 if (packet >> assignedId >> playerName) {
+                                    hubPlayerId = assignedId;
                                     std::cout << "Received hub HelloAck: assigned ID " << assignedId
                                               << " with name " << playerName << std::endl;
-                                    this->playerId = assignedId;
+                                    if (playerId < 0) {
+                                        this->playerId = assignedId;
+                                    }
                                 }
                                 break;
                             }
@@ -419,19 +490,33 @@ void GuiApp::run()
                         auto msgType = static_cast<MessageType>(messageType);
                         switch (msgType) {
                             case MessageType::HELLO_ACK: {
+                                std::cout << "[GuiApp] *** HELLO_ACK received from server! ***" << std::endl;
                                 // Recevoir le clientId du serveur (4 bytes après le type)
                                 if (packet.getDataSize() >= 5) {
                                     const char* data = static_cast<const char*>(packet.getData());
                                     int receivedClientId;
                                     std::memcpy(&receivedClientId, data + 1, sizeof(receivedClientId));
+                                    int oldId = playerId;
                                     playerId = receivedClientId;
-                                    std::cout << "========================================" << std::endl;
-                                    std::cout << "[CLIENT] Received HELLO_ACK from game server" << std::endl;
-                                    std::cout << "[CLIENT] My assigned clientId = " << playerId << std::endl;
-                                    std::cout << "========================================" << std::endl;
+                                    std::cout << "[GuiApp] Player ID assigned: " << playerId << " (was: " << oldId << ")" << std::endl;
+
+                                    // Ensure the client's chosen name is associated with the new id
+                                    if (!savedPlayerName.empty()) {
+                                        currentSnapshot.playerNames[playerId] = savedPlayerName;
+                                        std::cout << "[GuiApp] Assigned saved player name '" << savedPlayerName << "' to id " << playerId << std::endl;
+                                    }
+
+                                    // Reset this player's score and lives to defaults so they can play
+                                    currentSnapshot.playerScores[playerId] = 0;
+                                    currentSnapshot.playerLives[playerId] = 3;
+                                    std::cout << "[GuiApp] Reset score=0 and lives=3 for playerId=" << playerId << std::endl;
+
+                                    // Refresh displayed score/lives
+                                    updateScoreAndLivesDisplay();
                                 } else {
-                                    std::cout << "Received game HELLO_ACK (legacy, no clientId)" << std::endl;
+                                    std::cout << "[GuiApp] Received game HELLO_ACK (legacy, no clientId)" << std::endl;
                                 }
+                                std::cout << "[GuiApp] Connection established! Ready to play." << std::endl;
                                 break;
                             }
                             case MessageType::SNAPSHOT: {
@@ -451,14 +536,45 @@ void GuiApp::run()
 
                                     updateScoreAndLivesDisplay();
 
-                                    if (currentSnapshot.gameState == 1) {
-                                        std::cout << "GAME OVER! Fermeture de la fenêtre..." << std::endl;
-                                        window.Handle().close();
-                                        running = false;
-                                    } else if (currentSnapshot.gameState == 2) {
-                                        std::cout << "VICTORY! Vous avez survécu 30 secondes! Fermeture de la fenêtre..." << std::endl;
-                                        window.Handle().close();
-                                        running = false;
+                                    // Vérifier si on doit ignorer le Game Over (juste après un restart)
+                                    auto now = std::chrono::steady_clock::now();
+                                    auto timeSinceRestart = std::chrono::duration_cast<std::chrono::milliseconds>(now - lastRestartTime).count();
+                                    bool ignoreGameOver = (timeSinceRestart < 3000); // Ignorer pendant 3 secondes
+
+                                    if (currentSnapshot.gameState == 1 && !isGameOver) {
+                                        if (ignoreGameOver) {
+                                            std::cout << "[GuiApp] Ignoring Game Over state (just restarted " << timeSinceRestart << "ms ago)" << std::endl;
+                                        } else {
+                                            std::cout << "[GuiApp] GAME OVER! Opening Game Over screen..." << std::endl;
+                                            isGameOver = true;
+                                            
+                                            // Get player score for display
+                                            int finalScore = 0;
+                                            if (playerId >= 0) {
+                                                auto scoreIt = currentSnapshot.playerScores.find(playerId);
+                                                if (scoreIt != currentSnapshot.playerScores.end()) {
+                                                    finalScore = scoreIt->second;
+                                                }
+                                            }
+                                            
+                                            // Open Game Over screen
+                                            endGameScreen.open(EndGameType::GAME_OVER, finalScore);
+                                        }
+                                    } else if (currentSnapshot.gameState == 2 && !isGameOver) {
+                                        std::cout << "[GuiApp] VICTORY! Opening Victory screen..." << std::endl;
+                                        isGameOver = true;
+                                        
+                                        // Get player score for display
+                                        int finalScore = 0;
+                                        if (playerId >= 0) {
+                                            auto scoreIt = currentSnapshot.playerScores.find(playerId);
+                                            if (scoreIt != currentSnapshot.playerScores.end()) {
+                                                finalScore = scoreIt->second;
+                                            }
+                                        }
+                                        
+                                        // Open Victory screen
+                                        endGameScreen.open(EndGameType::VICTORY, finalScore);
                                     }
                                 } catch (const std::exception& e) {
                                     std::cerr << "Snapshot parse error: " << e.what() << std::endl;
@@ -534,7 +650,13 @@ void GuiApp::run()
         const bool fontReady = statsTitle.has_value();
 
         // Draw players avec sprite et afficher leur nom au-dessus du vaisseau
+        // IMPORTANT: N'afficher QUE le joueur local (pas les autres joueurs)
         for (const auto& p : currentSnapshot.players) {
+            // Filtrer pour n'afficher que NOTRE joueur
+            if (playerId >= 0 && static_cast<int>(p.id) != playerId) {
+                continue; // Skip les autres joueurs
+            }
+            
             sf::Sprite s(playerTexture);
             s.setOrigin(sf::Vector2f{playerTexture.getSize().x / 2.f, playerTexture.getSize().y / 2.f});
             s.setScale(sf::Vector2f{0.5f, 0.5f});
@@ -548,9 +670,7 @@ void GuiApp::run()
                 nameText.setFont(debugFont);
                 nameText.setCharacterSize(16U);
                 nameText.setString(displayName);
-                nameText.setFillColor((playerId >= 0 && static_cast<int>(p.id) == playerId)
-                    ? sf::Color::Yellow
-                    : sf::Color::White);
+                nameText.setFillColor(sf::Color::Yellow); // Toujours jaune car c'est notre joueur
                 nameText.setOutlineThickness(1.f);
                 nameText.setOutlineColor(sf::Color::Black);
 
@@ -589,26 +709,35 @@ void GuiApp::run()
         if (statsTitle) {
             window.Handle().draw(*statsTitle);
             
-            // Dessiner les jauges de vie et panneaux de score pour chaque joueur
+            // Dessiner les barres de vie style DAYS/FELLER avec bords arrondis
             for (const auto& healthBar : playerHealthBars) {
-                // Dessiner le nom du joueur
+                // 1. Cercle score (derrière tout)
+                window.Handle().draw(healthBar.healthCircle);
+                window.Handle().draw(healthBar.livesText);
+                
+                // 2. Fond de la barre (rectangle + coins arrondis)
+                window.Handle().draw(healthBar.healthBackgroundLeft);
+                window.Handle().draw(healthBar.healthBackground);
+                window.Handle().draw(healthBar.healthBackgroundRight);
+                
+                // 3. Barre remplie (rectangle + coins arrondis)
+                window.Handle().draw(healthBar.healthForegroundLeft);
+                window.Handle().draw(healthBar.healthForeground);
+                window.Handle().draw(healthBar.healthForegroundRight);
+                
+                // 4. Textes
                 window.Handle().draw(healthBar.nameText);
-                
-                // Dessiner la jauge de vie (HP)
-                window.Handle().draw(healthBar.healthLabel);        // Label "HP"
-                window.Handle().draw(healthBar.healthBackground);   // Fond noir
-                window.Handle().draw(healthBar.healthForeground);   // Barre colorée
-                
-                // Dessiner le panneau de score (NOUVEAU DESIGN)
-                window.Handle().draw(healthBar.scorePanel);         // Panneau de fond
-                window.Handle().draw(healthBar.scoreStar);          // Étoile dorée
-                window.Handle().draw(healthBar.scoreLabel);         // Label "SCORE"
-                window.Handle().draw(healthBar.scoreValue);         // Valeur du score
+                window.Handle().draw(healthBar.scoreText);
             }
         }
         
         // Render chat UI (always last, so it appears on top)
         chatUI.render(window.Handle());
+        
+        // Render Game Over screen if active (on top of everything)
+        if (endGameScreen.isOpen()) {
+            endGameScreen.draw(window.Handle());
+        }
 
         window.display();
         std::this_thread::sleep_for(std::chrono::milliseconds(8));
@@ -626,10 +755,19 @@ void GuiApp::updateScoreAndLivesDisplay() {
     std::vector<int> playerIds;
     playerIds.reserve(currentSnapshot.playerScores.size() + currentSnapshot.playerLives.size());
 
+    // IMPORTANT: Ne collecter QUE le joueur local (pas les autres)
     for (const auto& [id, _] : currentSnapshot.playerScores) {
+        // Filtrer pour n'afficher que NOTRE joueur
+        if (playerId >= 0 && id != playerId) {
+            continue; // Skip les autres joueurs
+        }
         playerIds.push_back(id);
     }
     for (const auto& [id, _] : currentSnapshot.playerLives) {
+        // Filtrer pour n'afficher que NOTRE joueur
+        if (playerId >= 0 && id != playerId) {
+            continue; // Skip les autres joueurs
+        }
         if (std::find(playerIds.begin(), playerIds.end(), id) == playerIds.end()) {
             playerIds.push_back(id);
         }
@@ -638,15 +776,14 @@ void GuiApp::updateScoreAndLivesDisplay() {
     std::sort(playerIds.begin(), playerIds.end());
 
     const std::size_t playerCount = playerIds.size();
-    statsTitle->setString("Players (" + std::to_string(playerCount) + ")");
+    statsTitle->setString("");
 
     playerStatTexts.clear();
     playerHealthBars.clear();
     playerHealthBars.reserve(playerCount);
 
-    const float baseX = statsTitle->getPosition().x;
-    const float baseY = statsTitle->getPosition().y + 24.f;
-    const float lineHeight = 60.f;  // Plus d'espace pour les deux jauges
+    const float screenWidth = 1920.f;
+    const float topMargin = 50.f;
 
     std::size_t index = 0;
     for (int id : playerIds) {
@@ -657,140 +794,127 @@ void GuiApp::updateScoreAndLivesDisplay() {
         const int lives = livesIt != currentSnapshot.playerLives.end() ? livesIt->second : 3;
 
         const auto nameIt = currentSnapshot.playerNames.find(id);
-        const std::string displayName = (nameIt != currentSnapshot.playerNames.end() && !nameIt->second.empty())
+        std::string displayName = (nameIt != currentSnapshot.playerNames.end() && !nameIt->second.empty())
             ? nameIt->second
-            : ("Player " + std::to_string(id + 1));
+            : ("P" + std::to_string(id + 1));
 
-        // Créer la barre de vie et de score
+        float xPos = (index == 0) ? 20.f : (screenWidth - 280.f);
+
         HealthBar healthBar;
         healthBar.playerId = id;
 
-        // Position de base pour ce joueur
-        const float yPos = baseY + static_cast<float>(index) * lineHeight;
-
-        // Nom du joueur (plus gros et stylé)
-        healthBar.nameText.setFont(debugFont);
-        healthBar.nameText.setCharacterSize(18U);
-        healthBar.nameText.setString(displayName);
-        healthBar.nameText.setPosition(sf::Vector2f{baseX, yPos});
-        healthBar.nameText.setOutlineThickness(1.f);
-        healthBar.nameText.setOutlineColor(sf::Color::Black);
+        // === Dimensions ===
+        const float circleRadius = 25.f;
+        const float barWidth = 200.f;
+        const float barHeight = 18.f;
+        const float cornerRadius = barHeight / 2.f;
         
-        if (playerId >= 0 && id == playerId) {
-            healthBar.nameText.setFillColor(sf::Color::Yellow);
+        // Positions
+        const float baseY = topMargin + 35.f;
+        const float circleX = xPos + 10.f;
+        const float circleY = baseY - circleRadius;  // Cercle centré sur la barre
+        const float barX = xPos + 65.f;  // Barre commence après le cercle
+        const float barY = baseY - (barHeight / 2.f);  // Centrée
+
+        // === NOM ===
+        healthBar.nameText.setFont(debugFont);  // TEST: using debugFont
+        healthBar.nameText.setCharacterSize(20U);  // Plus grand
+        healthBar.nameText.setString(displayName);
+        healthBar.nameText.setPosition(sf::Vector2f{xPos + 15.f, 15.f});  // Plus bas
+        healthBar.nameText.setFillColor(sf::Color::White);
+        healthBar.nameText.setOutlineThickness(2.f);
+        healthBar.nameText.setOutlineColor(sf::Color::Black);
+        healthBar.nameText.setStyle(sf::Text::Bold);
+        std::cout << "[DEBUG] Name configured: \"" << displayName << "\" at (" << (xPos + 15.f) << ", 15) size=20" << std::endl;
+
+        // === CERCLE (derrière) ===
+        healthBar.healthCircle.setRadius(circleRadius);
+        healthBar.healthCircle.setPosition(sf::Vector2f{circleX, circleY});
+        healthBar.healthCircle.setFillColor(sf::Color(50, 25, 50));
+        healthBar.healthCircle.setOutlineThickness(3.f);
+        healthBar.healthCircle.setOutlineColor(sf::Color(220, 120, 220));
+
+        // Score
+        healthBar.livesText.setFont(debugFont);
+        healthBar.livesText.setCharacterSize(15U);
+        healthBar.livesText.setString(std::to_string(score));
+        healthBar.livesText.setFillColor(sf::Color::White);
+        healthBar.livesText.setStyle(sf::Text::Bold);
+        sf::FloatRect textBounds = healthBar.livesText.getLocalBounds();
+        healthBar.livesText.setOrigin(textBounds.left + textBounds.width / 2.f,
+                                       textBounds.top + textBounds.height / 2.f);
+        healthBar.livesText.setPosition(circleX + circleRadius, circleY + circleRadius);
+
+        // === BARRE FOND ===
+        healthBar.healthBackground.setSize(sf::Vector2f{barWidth - barHeight, barHeight});
+        healthBar.healthBackground.setPosition(sf::Vector2f{barX + cornerRadius, barY});
+        healthBar.healthBackground.setFillColor(sf::Color(20, 10, 25));
+
+        healthBar.healthBackgroundLeft.setRadius(cornerRadius);
+        healthBar.healthBackgroundLeft.setPosition(sf::Vector2f{barX, barY});
+        healthBar.healthBackgroundLeft.setFillColor(sf::Color(20, 10, 25));
+
+        healthBar.healthBackgroundRight.setRadius(cornerRadius);
+        healthBar.healthBackgroundRight.setPosition(sf::Vector2f{barX + barWidth - barHeight, barY});
+        healthBar.healthBackgroundRight.setFillColor(sf::Color(20, 10, 25));
+
+        // === BARRE REMPLIE ===
+        float healthPercent = std::clamp(static_cast<float>(lives) / 3.f, 0.f, 1.f);
+        float filledWidth = barWidth * healthPercent;
+
+        sf::Color fillColor;
+        if (healthPercent > 0.75f) {
+            fillColor = sf::Color(255, 100, 255);
+        } else if (healthPercent > 0.5f) {
+            fillColor = sf::Color(200, 80, 200);
+        } else if (healthPercent > 0.25f) {
+            fillColor = sf::Color(150, 60, 150);
+        } else if (healthPercent > 0.f) {
+            fillColor = sf::Color(120, 40, 120);
         } else {
-            healthBar.nameText.setFillColor(sf::Color::White);
+            fillColor = sf::Color::Transparent;
         }
 
-        // === JAUGE DE VIE (HP) - Plus grande ===
-        const float healthBarWidth = 220.f;  // Augmenté encore plus
-        const float healthBarHeight = 18.f;  // Plus épais
-        const float healthBarX = baseX + 200.f;
-        const float healthBarY = yPos + 2.f;
-
-        // Label "HP" - Plus gros et stylé
-        healthBar.healthLabel.setFont(debugFont);
-        healthBar.healthLabel.setCharacterSize(16U);  // Augmenté de 12 à 16
-        healthBar.healthLabel.setString("HP");
-        healthBar.healthLabel.setPosition(sf::Vector2f{healthBarX - 30.f, healthBarY - 2.f});
-        healthBar.healthLabel.setFillColor(sf::Color(255, 80, 80));  // Rouge vif
-        healthBar.healthLabel.setOutlineThickness(1.f);
-        healthBar.healthLabel.setOutlineColor(sf::Color::Black);
-
-        // Fond de la barre HP
-        healthBar.healthBackground.setSize(sf::Vector2f(healthBarWidth, healthBarHeight));
-        healthBar.healthBackground.setPosition(sf::Vector2f(healthBarX, healthBarY));
-        healthBar.healthBackground.setFillColor(sf::Color(30, 30, 30));
-        healthBar.healthBackground.setOutlineThickness(2.f);
-        healthBar.healthBackground.setOutlineColor(sf::Color(80, 80, 80));
-
-        // Calculer le pourcentage de vie
-        const int maxLives = 3;
-        const float lifePercentage = static_cast<float>(lives) / static_cast<float>(maxLives);
-        const float healthFilledWidth = healthBarWidth * lifePercentage;
-
-        // Couleur de la barre selon les PV
-        sf::Color healthColor;
-        if (lives >= 3) {
-            healthColor = sf::Color(50, 255, 50);  // Vert vif avec effet brillant
-        } else if (lives == 2) {
-            healthColor = sf::Color(255, 220, 0);  // Jaune-Orange
-        } else if (lives == 1) {
-            healthColor = sf::Color(255, 40, 40);  // Rouge vif
+        if (filledWidth > 0.f) {
+            healthBar.healthForegroundLeft.setRadius(cornerRadius);
+            healthBar.healthForegroundLeft.setPosition(sf::Vector2f{barX, barY});
+            healthBar.healthForegroundLeft.setFillColor(fillColor);
         } else {
-            healthColor = sf::Color(60, 60, 60);   // Gris foncé
+            healthBar.healthForegroundLeft.setRadius(0.f);
         }
 
-        // Barre de vie (avant-plan)
-        healthBar.healthForeground.setSize(sf::Vector2f(healthFilledWidth, healthBarHeight));
-        healthBar.healthForeground.setPosition(sf::Vector2f(healthBarX, healthBarY));
-        healthBar.healthForeground.setFillColor(healthColor);
-
-        // === PANNEAU DE SCORE - Design moderne ! ===
-        const float scorePanelX = healthBarX;
-        const float scorePanelY = healthBarY + healthBarHeight + 8.f;
-        const float scorePanelWidth = 220.f;
-        const float scorePanelHeight = 28.f;
-
-        // Couleur du score selon le palier
-        sf::Color scoreColor;
-        if (score >= 400) {
-            scoreColor = sf::Color(255, 100, 255);  // Violet (légende)
-        } else if (score >= 300) {
-            scoreColor = sf::Color(255, 150, 0);    // Orange (excellent)
-        } else if (score >= 200) {
-            scoreColor = sf::Color(0, 200, 255);    // Cyan (bon)
-        } else if (score >= 100) {
-            scoreColor = sf::Color(100, 255, 100);  // Vert (moyen)
+        if (filledWidth > barHeight * 2.f) {
+            healthBar.healthForeground.setSize(sf::Vector2f{filledWidth - barHeight * 2.f, barHeight});
+            healthBar.healthForeground.setPosition(sf::Vector2f{barX + cornerRadius, barY});
+            healthBar.healthForeground.setFillColor(fillColor);
+        } else if (filledWidth > barHeight) {
+            healthBar.healthForeground.setSize(sf::Vector2f{filledWidth - barHeight, barHeight});
+            healthBar.healthForeground.setPosition(sf::Vector2f{barX + cornerRadius, barY});
+            healthBar.healthForeground.setFillColor(fillColor);
         } else {
-            scoreColor = sf::Color(180, 180, 180);  // Gris clair (débutant)
+            healthBar.healthForeground.setSize(sf::Vector2f{0.f, 0.f});
         }
 
-        // Panneau de fond avec gradient (simulé avec transparence)
-        healthBar.scorePanel.setSize(sf::Vector2f(scorePanelWidth, scorePanelHeight));
-        healthBar.scorePanel.setPosition(sf::Vector2f(scorePanelX, scorePanelY));
-        healthBar.scorePanel.setFillColor(sf::Color(20, 20, 35, 230));  // Fond sombre semi-transparent
-        healthBar.scorePanel.setOutlineThickness(2.f);
-        healthBar.scorePanel.setOutlineColor(scoreColor);  // Bordure colorée selon le score
+        // Afficher le coin droit SEULEMENT si la barre est vraiment pleine (>95%)
+        if (healthPercent >= 0.95f) {
+            healthBar.healthForegroundRight.setRadius(cornerRadius);
+            healthBar.healthForegroundRight.setPosition(sf::Vector2f{barX + filledWidth - barHeight, barY});
+            healthBar.healthForegroundRight.setFillColor(fillColor);
+        } else {
+            // Complètement masquer le coin droit
+            healthBar.healthForegroundRight.setRadius(0.f);
+            healthBar.healthForegroundRight.setFillColor(sf::Color::Transparent);
+        }
 
-        // Étoile décorative (cercle pour simuler)
-        healthBar.scoreStar.setRadius(6.f);
-        healthBar.scoreStar.setPosition(sf::Vector2f{scorePanelX + 8.f, scorePanelY + 8.f});
-        healthBar.scoreStar.setFillColor(sf::Color(255, 215, 0));  // Doré
-        healthBar.scoreStar.setOutlineThickness(1.5f);
-        healthBar.scoreStar.setOutlineColor(sf::Color(200, 150, 0));
-
-        // Label "SCORE" - Plus gros et stylé
-        healthBar.scoreLabel.setFont(debugFont);
-        healthBar.scoreLabel.setCharacterSize(14U);  // Augmenté de 10 à 14
-        healthBar.scoreLabel.setString("SCORE");
-        healthBar.scoreLabel.setPosition(sf::Vector2f{scorePanelX + 24.f, scorePanelY + 6.f});
-        healthBar.scoreLabel.setFillColor(sf::Color(200, 200, 200));
-        healthBar.scoreLabel.setOutlineThickness(1.f);
-        healthBar.scoreLabel.setOutlineColor(sf::Color::Black);
-
-        // Valeur du score - Grande et dorée
-        healthBar.scoreValue.setFont(debugFont);
-        healthBar.scoreValue.setCharacterSize(18U);  // Augmenté de 11 à 18
-        healthBar.scoreValue.setString(std::to_string(score));
-        healthBar.scoreValue.setPosition(sf::Vector2f{scorePanelX + scorePanelWidth - 70.f, scorePanelY + 4.f});
-        healthBar.scoreValue.setFillColor(scoreColor);  // Même couleur que la bordure
-        healthBar.scoreValue.setOutlineThickness(1.5f);
-        healthBar.scoreValue.setOutlineColor(sf::Color::Black);
+        // === TEXTE HP ===
+        healthBar.scoreText.setFont(debugFont);
+        healthBar.scoreText.setCharacterSize(12U);
+        healthBar.scoreText.setString("HP: " + std::to_string(lives) + "/3");
+        healthBar.scoreText.setPosition(sf::Vector2f{xPos + 15.f, barY + barHeight + 3.f});
+        healthBar.scoreText.setFillColor(sf::Color(140, 120, 160));
 
         playerHealthBars.push_back(healthBar);
-        ++index;
-    }
-
-    // Diagnostic: si le joueur local est absent des données, log toutes les secondes pour faciliter le debug
-    static int debugCounter = 0;
-    if ((++debugCounter % 60) == 0 && playerId >= 0) {
-        const bool hasScore = currentSnapshot.playerScores.count(playerId) != 0;
-        const bool hasLives = currentSnapshot.playerLives.count(playerId) != 0;
-        if (!hasScore || !hasLives) {
-            std::cout << "[GuiApp] Debug: playerId=" << playerId << " absent des données (score="
-                      << hasScore << ", lives=" << hasLives << ")" << std::endl;
-        }
+        index++;
     }
 }
 
@@ -870,8 +994,35 @@ void GuiApp::sendHello(const std::string& playerName)
     }
 }
 
+void GuiApp::sendDisconnect()
+{
+    if (hubPlayerId >= 0 && hubPort != 0) {
+        sf::Packet packet;
+        packet << static_cast<sf::Uint8>(0x06); // HubMessageType::Disconnect
+        packet << static_cast<sf::Int32>(hubPlayerId);
+        auto status = socket.send(packet, serverIp, hubPort);
+        if (status != sf::Socket::Done) {
+            std::cerr << "[GuiApp] Failed to send DISCONNECT to hub for hubPlayerId=" << hubPlayerId << std::endl;
+        } else {
+            std::cout << "[GuiApp] Sent DISCONNECT to hub for hubPlayerId=" << hubPlayerId << std::endl;
+        }
+    }
+
+    if (playerId >= 0) {
+        const uint8_t msg = static_cast<uint8_t>(MessageType::DISCONNECT);
+        auto status = socket.send(&msg, sizeof(msg), serverIp, serverPort);
+        if (status != sf::Socket::Done) {
+            std::cerr << "[GuiApp] Failed to send DISCONNECT to game server for playerId=" << playerId << std::endl;
+        } else {
+            std::cout << "[GuiApp] Sent DISCONNECT to game server for playerId=" << playerId << std::endl;
+        }
+    }
+}
+
 void GuiApp::startMatchmaking(const std::string& playerName)
 {
     // Called after the client-side menu reports the player is ready.
+    // Preserve the chosen name so restart uses the same name
+    savedPlayerName = playerName;
     sendHello(playerName);
 }

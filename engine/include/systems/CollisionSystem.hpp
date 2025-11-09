@@ -12,7 +12,9 @@
 
 class CollisionSystem : public System {
 public:
-    using EnemyKilledCallback = std::function<void(Entity enemy)>;
+    // Provide both the enemy entity and the attacker entity so listeners (server) can
+    // correctly attribute kills to the shooter.
+    using EnemyKilledCallback = std::function<void(Entity enemy, Entity attacker)>;
     using PlayerHitCallback = std::function<void(Entity player)>;
     
     void update(float deltaTime, Registry& registry) override;

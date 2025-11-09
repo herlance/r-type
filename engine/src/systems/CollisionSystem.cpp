@@ -96,7 +96,9 @@ void CollisionSystem::applyDamageWithCallback(Registry& registry, Entity attacke
             // Donner des points SEULEMENT si c'est un missile JOUEUR qui tue l'ennemi
             bool isPlayerProjectile = (attackerLabel == "player_projectile" || attackerLabel == "missile");
             if (isPlayerProjectile && _onEnemyKilled) {
-                _onEnemyKilled(target);
+                // Provide both the enemy (target) and the attacker so listeners (server)
+                // can correctly attribute kills to the shooter.
+                _onEnemyKilled(target, attacker);
             }
             
             std::cout << "[CollisionSystem] Killing enemy entity " << static_cast<int>(target)

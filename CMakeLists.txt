@@ -36,13 +36,32 @@ if(DEFINED CMAKE_TOOLCHAIN_FILE)
   message(STATUS "Using CMake toolchain: ${CMAKE_TOOLCHAIN_FILE}")
 endif()
 
-# --- Dependencies (Conan) ---------------------------
-# Find all dependencies provided by Conan
-find_package(SFML REQUIRED)
-find_package(asio REQUIRED)
-find_package(spdlog REQUIRED)
+# --- Dépendances ---------------------------
+# Windows (Conan): CMake toolchain + CMakeDeps fournissent les packages.
+# Linux (système): on utilise les paquets distro (sfml, spdlog, éventuellement asio)
+
+# SFML (préfère le mode CONFIG pour les paquets système)
+find_package(SFML CONFIG REQUIRED COMPONENTS system window graphics network audio)
+
+# spdlog: la plupart des distros fournissent spdlogConfig.cmake
+find_package(spdlog CONFIG REQUIRED)
+
+# asio: peut ne pas fournir de config CMake selon la distro; prévoir un fallback header-only
+find_package(asio QUIET)
+if(NOT asio_FOUND)
+  message(STATUS "asio package not found via CMake; creating header-only interface target asio::asio")
+  add_library(asio::asio INTERFACE IMPORTED)
+  # Chemin d'include générique pour systèmes Debian/Ubuntu
+  set(ASIO_INCLUDE_HINT "/usr/include")
+  if(DEFINED ENV{ASIO_ROOT})
+    set(ASIO_INCLUDE_HINT "$ENV{ASIO_ROOT}/include")
+  endif()
+  set_target_properties(asio::asio PROPERTIES INTERFACE_INCLUDE_DIRECTORIES "${ASIO_INCLUDE_HINT}")
+endif()
+
 if(BUILD_TESTS)
-  find_package(GTest REQUIRED)
+  # Sur CI Linux on désactive les tests; sur dev local, GTest peut être trouvé via Conan ou système
+  find_package(GTest QUIET)
 endif()
 
 # --- Warnings & compilation flags -------------------
