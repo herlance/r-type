@@ -58,6 +58,7 @@ private:
     void updateScoreAndLivesDisplay();
     void renderVictoryScreen();
     void sendHello(const std::string& playerName);
+    void sendDisconnect();
     Window window;
     // AudioManager audio;  // Audio disabled
     InputManager input;
@@ -111,6 +112,7 @@ private:
     sf::RectangleShape victoryOverlay;
     
     // Hub connection state
+    int hubPlayerId = -1;
     int playerId = -1;
     bool heartbeatStarted = false;
     std::chrono::steady_clock::time_point lastHeartbeat;

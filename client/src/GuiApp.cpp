@@ -209,6 +209,8 @@ void GuiApp::run()
     while (window.Handle().pollEvent(event)) {
         // Window close event
         if (event.type == sf::Event::Closed) {
+            sendDisconnect();
+            std::this_thread::sleep_for(std::chrono::milliseconds(50));
             window.Handle().close();
         }
         
@@ -220,9 +222,19 @@ void GuiApp::run()
             EndGameAction action = endGameScreen.getAction();
             if (action == EndGameAction::QUIT) {
                 std::cout << "[GuiApp] User chose to quit from Game Over screen" << std::endl;
+                sendDisconnect();
+                std::this_thread::sleep_for(std::chrono::milliseconds(50));
                 window.Handle().close();
                 running = false;
             } else if (action == EndGameAction::RESTART) {
+                const int oldGameId = playerId;
+                const int oldHubId = hubPlayerId;
+                std::cout << "[GuiApp] User chose RESTART - requesting clean disconnect (hubId="
+                          << oldHubId << ", gameId=" << oldGameId << ")" << std::endl;
+
+                sendDisconnect();
+                std::this_thread::sleep_for(std::chrono::milliseconds(50));
+
                 // std::cout << "[GuiApp] ============================================" << std::endl;
                 // std::cout << "[GuiApp] User chose to RESTART - Full game reset" << std::endl;
                 // std::cout << "[GuiApp] ============================================" << std::endl;
@@ -252,17 +264,20 @@ void GuiApp::run()
                 updateScoreAndLivesDisplay();
                 
                 // 4. Utiliser le nom sauvegardé (choisi par le joueur) si présent
-                std::string nameToUse = savedPlayerName.empty() ? (playerId >= 0 ? ("Player" + std::to_string(playerId)) : std::string("Player")) : savedPlayerName;
+                std::string nameToUse = savedPlayerName.empty()
+                    ? (oldGameId >= 0 ? ("Player" + std::to_string(oldGameId)) : std::string("Player"))
+                    : savedPlayerName;
                 
                 // 5. Fermer et rouvrir la socket pour forcer une vraie reconnexion
-                std::cout << "[GuiApp] Closing old socket connection (playerId=" << playerId << ")..." << std::endl;
+                std::cout << "[GuiApp] Closing old socket connection (playerId=" << oldGameId << ")..." << std::endl;
                 socket.unbind();
                 
                 // Attendre un peu pour être sûr que la socket est bien fermée
                 std::this_thread::sleep_for(std::chrono::milliseconds(200));
                 
                 // 6. Réinitialiser l'ID du joueur et le heartbeat
-                int oldPlayerId = playerId;
+                int oldPlayerId = oldGameId;
+                hubPlayerId = -1;
                 playerId = -1;
                 heartbeatStarted = false;
                 
@@ -275,7 +290,8 @@ void GuiApp::run()
                     socket.setBlocking(false);
                     
                     // 8. Envoyer un nouveau HELLO au serveur comme un nouveau client
-                    std::cout << "[GuiApp] Sending HELLO as NEW player (was ID=" << oldPlayerId << ", name=" << nameToUse << ")" << std::endl;
+                    std::cout << "[GuiApp] Sending HELLO as NEW player (was hubId=" << oldHubId
+                              << ", gameId=" << oldPlayerId << ", name=" << nameToUse << ")" << std::endl;
                     
                     // Attendre un peu avant d'envoyer le HELLO
                     std::this_thread::sleep_for(std::chrono::milliseconds(100));
@@ -294,6 +310,8 @@ void GuiApp::run()
                 chatUI.hide();
                 continue;
             } else {
+                sendDisconnect();
+                std::this_thread::sleep_for(std::chrono::milliseconds(50));
                 window.Handle().close();
             }
         }
@@ -346,16 +364,16 @@ void GuiApp::run()
         }
 
         // Send heartbeat to hub if connected
-        if (heartbeatStarted && playerId >= 0) {
+        if (heartbeatStarted && hubPlayerId >= 0) {
             auto now = std::chrono::steady_clock::now();
             if (std::chrono::duration_cast<std::chrono::milliseconds>(now - lastHeartbeat).count() > 1000) {
                 sf::Packet heartbeat;
                 heartbeat << static_cast<sf::Uint8>(0x05); // HubMessageType::Heartbeat
-                heartbeat << static_cast<sf::Int32>(playerId);
+                heartbeat << static_cast<sf::Int32>(hubPlayerId);
                 auto heartbeatStatus = socket.send(heartbeat, serverIp, hubPort);
                 [[maybe_unused]] static int heartbeatErrors = 0;
                 if (heartbeatStatus == sf::Socket::Done) {
-                    std::cout << "Sent heartbeat for player " << playerId << std::endl;
+                    std::cout << "Sent heartbeat for hub player " << hubPlayerId << std::endl;
                     heartbeatErrors = 0;
                 } else {
                     heartbeatErrors++;
@@ -446,9 +464,12 @@ void GuiApp::run()
                                 sf::Int32 assignedId;
                                 std::string playerName;
                                 if (packet >> assignedId >> playerName) {
+                                    hubPlayerId = assignedId;
                                     std::cout << "Received hub HelloAck: assigned ID " << assignedId
                                               << " with name " << playerName << std::endl;
-                                    this->playerId = assignedId;
+                                    if (playerId < 0) {
+                                        this->playerId = assignedId;
+                                    }
                                 }
                                 break;
                             }
@@ -964,6 +985,31 @@ void GuiApp::sendHello(const std::string& playerName)
         std::cerr << "[GuiApp] Failed to send HELLO to game server on port " << serverPort << std::endl;
     } else {
         std::cout << "[GuiApp] HELLO sent to game server on port " << serverPort << std::endl;
+    }
+}
+
+void GuiApp::sendDisconnect()
+{
+    if (hubPlayerId >= 0 && hubPort != 0) {
+        sf::Packet packet;
+        packet << static_cast<sf::Uint8>(0x06); // HubMessageType::Disconnect
+        packet << static_cast<sf::Int32>(hubPlayerId);
+        auto status = socket.send(packet, serverIp, hubPort);
+        if (status != sf::Socket::Done) {
+            std::cerr << "[GuiApp] Failed to send DISCONNECT to hub for hubPlayerId=" << hubPlayerId << std::endl;
+        } else {
+            std::cout << "[GuiApp] Sent DISCONNECT to hub for hubPlayerId=" << hubPlayerId << std::endl;
+        }
+    }
+
+    if (playerId >= 0) {
+        const uint8_t msg = static_cast<uint8_t>(MessageType::DISCONNECT);
+        auto status = socket.send(&msg, sizeof(msg), serverIp, serverPort);
+        if (status != sf::Socket::Done) {
+            std::cerr << "[GuiApp] Failed to send DISCONNECT to game server for playerId=" << playerId << std::endl;
+        } else {
+            std::cout << "[GuiApp] Sent DISCONNECT to game server for playerId=" << playerId << std::endl;
+        }
     }
 }
 
