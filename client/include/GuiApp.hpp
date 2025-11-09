@@ -43,6 +43,7 @@
     #include "../include/Network.hpp"
     #include "../include/SnapshotStruct.hpp"
     #include "../include/ChatUI.hpp"
+    #include "../include/EndGameScreen.hpp"
    
 
 class GuiApp {
@@ -57,6 +58,7 @@ private:
     void updateScoreAndLivesDisplay();
     void renderVictoryScreen();
     void sendHello(const std::string& playerName);
+    void sendDisconnect();
     Window window;
     // AudioManager audio;  // Audio disabled
     InputManager input;
@@ -110,6 +112,7 @@ private:
     sf::RectangleShape victoryOverlay;
     
     // Hub connection state
+    int hubPlayerId = -1;
     int playerId = -1;
     bool heartbeatStarted = false;
     std::chrono::steady_clock::time_point lastHeartbeat;
@@ -118,6 +121,13 @@ private:
     // Chat UI
     rtype::ChatUI chatUI;
     bool chatToggleKeyPressed = false;  // Pour éviter les toggles multiples
+    
+    // End game screen
+    EndGameScreen endGameScreen;
+    bool isGameOver = false;
+    std::chrono::steady_clock::time_point lastRestartTime;
+    // Sauvegarde du nom choisi par le joueur (utilisé pour les reconnects / restart)
+    std::string savedPlayerName;
 };
 
 #endif

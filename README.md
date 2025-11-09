@@ -53,36 +53,91 @@ Pass `-DCMAKE_BUILD_TYPE=Release` to produce an optimized build.
 
 Adjust configuration or environment variables if you need to target another host or port.
 
-   Tests
-cd build
+Tests
 
-   Packaging
-cmake --build build --target package
+Le projet R-Type inclut une suite complète de tests unitaires utilisant pour valider le moteur ECS, les systèmes de jeu, et la sérialisation réseau.
 
-The resulting archive in `build/` bundles the executables using the CPack configuration.
+Manual Game Testing
 
-   Architecture Overview
+ 1. Testing the Server
+ Terminal 1: Launch the server on port 4240
+./build/bin/r-type_server 4240
 
-- `engine/` provides the ECS registry, components, and systems. Gameplay code interacts with the engine via abstractions such as `GameEngine` and `EntitySnapshot`.
-- `server/` hosts the authoritative `GameState`, matchmaking hub, protocol serialization, and network callbacks.
-- `client/` contains the graphical SFML client and input handling.
-- `docs/` stores protocol specifications and design notes.
+The server should display:
+[Server] Listening on UDP port 4240
+[GameState] Initializing game...
 
-Gameplay logic is decoupled from low-level networking or rendering concerns by relying on the engine module. The server uses ECS systems to simulate entities, while the hub coordinates sessions and rooms.
+2. Testing the Client
 
-   Repository Layout
+Local Testing (Same Machine)
 
-├── CMakeLists.txt
-├── conanfile.txt
-├── engine/
-│   ├── include/
-│   └── src/
-├── server/
-│   ├── include/
-│   └── src/
-├── client/
-│   ├── include/
-│   └── src/
-├── docs/
-├── build/            # Generated build tree
-└── ressources/       # Game assets (sprites, sounds, etc.)
+ Terminal 2: Launch the client locally
+./build/bin/r-type_client 127.0.0.1 4240
+
+ Network Testing (Different Machines)
+
+On the server machine:
+1. Find your local IP address:
+
+ Linux/macOS
+   ip addr show  # or: ifconfig
+   
+ Windows
+   ipconfig
+
+   Look for your local IP (e.g., `192.168.1.10`)
+
+2. Ensure port 4240 is open in your firewall
+
+On client machines:**
+
+Replace SERVER_IP with the server's actual IP address
+./build/bin/r-type_client 192.168.1.10 4240
+
+
+Gameplay tests to perform:
+- Spaceship movement (arrow keys)
+- Projectile firing (Space bar)
+- Enemy collisions
+- Power-up collection
+- Score and lives display
+- Game Over screen after losing all lives
+
+Restart functionality: Resets score to 0, restores initial number of lives (3 lives), returns spaceship to starting position (left edge of screen), resets player weapons (removes collected power-ups), clears the game screen (removes enemies, projectiles, and visual effects), restarts the level from the beginning, resumes automatic background scrolling, reactivates enemy wave spawn system, automatically closes Game Over screen and restarts the game immediately
+
+3. Testing Multiplayer
+
+Local Multiplayer (Same Machine)
+
+Launch multiple clients simultaneously:
+Terminal 3: Client 2
+./build/bin/r-type_client 127.0.0.1 4240
+Terminal 4: Client 3
+./build/bin/r-type_client 127.0.0.1 4240
+
+Network Multiplayer (Different Machines)
+
+From each client machine, connect using the server's IP:
+ On Client Machine 1
+./build/bin/r-type_client 192.168.1.10 4240
+
+ On Client Machine 2
+./build/bin/r-type_client 192.168.1.10 4240
+
+ On Client Machine 3
+./build/bin/r-type_client 192.168.1.10 4240
+
+Multiplayer tests:
+- Player synchronization (mutual visibility)
+- Movement consistency across clients
+- Individual score display for each player
+- Independent Game Over handling (one player can lose while others continue)
+- Individual restart: each player can restart their own game without affecting other connected players
+- Network latency handling: verify smooth gameplay over LAN connection
+- Connection stability: test with clients on different machines simultaneously
+
+Network shooting:
+- Ensure all machines are on the same network (LAN)
+- Verify firewall allows UDP traffic on port 4240
+- Check that the server IP address is correct and reachable (`ping SERVER_IP`)
+- Confirm the server is running before launching clients

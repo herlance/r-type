@@ -703,7 +703,7 @@ void GameState::removePlayer(int clientId) {
         std::cout << "[GameState] Removing player " << clientId << std::endl;
 
         if (_engine) {
-            if (auto entityIt = _playerEntities.find(it->id); entityIt != _playerEntities.end()) {
+            if (auto entityIt = _playerEntities.find(clientId); entityIt != _playerEntities.end()) {
                 _engine->getRegistry().killEntity(entityIt->second);
                 _playerEntities.erase(entityIt);
             }
@@ -712,7 +712,16 @@ void GameState::removePlayer(int clientId) {
         players.erase(it);              // Remove player from vector
     }
     _playerNames.erase(clientId);
-    // Note: Score and lives tracking will be cleaned up by cleanupEntities()
+    _scores.erase(clientId);
+    _lives.erase(clientId);
+    // clean projectile ownership entries
+    for (auto ownerIt = _projectileOwners.begin(); ownerIt != _projectileOwners.end(); ) {
+        if (ownerIt->second == clientId) {
+            ownerIt = _projectileOwners.erase(ownerIt);
+        } else {
+            ++ownerIt;
+        }
+    }
 }
 
 // Get player by client ID

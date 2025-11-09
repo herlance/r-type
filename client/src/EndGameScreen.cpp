@@ -34,7 +34,7 @@ void EndGameScreen::layout(sf::RenderWindow& window, EndGameType type, int score
         title.setFillColor(sf::Color::Green);
         nextLevelText.setString("");
         restartText.setString("");
-        quitText.setString("");
+        quitText.setFont(font); quitText.setCharacterSize(28); quitText.setString("Quit"); quitText.setFillColor(sf::Color::White);
     }
 
     // Score text
@@ -97,16 +97,21 @@ void EndGameScreen::processEvent(const sf::Event& event, sf::RenderWindow& windo
         sf::Vector2u ws = window.getSize();
         float centerX = ws.x / 2.f; float centerY = ws.y / 2.f;
 
-    // If victory, do not accept clicks on any action buttons (none are shown)
-    if (currentType == EndGameType::VICTORY) return;
+    if (currentType == EndGameType::VICTORY) {
+        // For victory, only show Quit button centered
+        sf::FloatRect quitRect(centerX - 80.f, centerY + 20.f - 20.f, 160.f, 48.f);
+        if (quitRect.contains(static_cast<float>(mx), static_cast<float>(my))) { 
+            lastAction = EndGameAction::QUIT; 
+            return; 
+        }
+    } else {
+        // For game over, show Restart and Quit buttons
+        sf::FloatRect restartRect(centerX - 120.f - 60.f, centerY + 20.f - 20.f, 160.f, 48.f);
+        sf::FloatRect quitRect(centerX + 120.f - 60.f, centerY + 20.f - 20.f, 160.f, 48.f);
 
-    sf::FloatRect restartRect(centerX - 120.f - 60.f, centerY + 20.f - 20.f, 160.f, 48.f);
-    sf::FloatRect quitRect(centerX + 120.f - 60.f, centerY + 20.f - 20.f, 160.f, 48.f);
-    sf::FloatRect nextRect(centerX - 120.f - 60.f, centerY + 20.f - 20.f, 160.f, 48.f);
-
-    if (restartRect.contains(static_cast<float>(mx), static_cast<float>(my))) { lastAction = EndGameAction::RESTART; return; }
-    if (quitRect.contains(static_cast<float>(mx), static_cast<float>(my))) { lastAction = EndGameAction::QUIT; return; }
-    if (currentType == EndGameType::VICTORY && nextRect.contains(static_cast<float>(mx), static_cast<float>(my))) { lastAction = EndGameAction::NEXT_LEVEL; return; }
+        if (restartRect.contains(static_cast<float>(mx), static_cast<float>(my))) { lastAction = EndGameAction::RESTART; return; }
+        if (quitRect.contains(static_cast<float>(mx), static_cast<float>(my))) { lastAction = EndGameAction::QUIT; return; }
+    }
     }
 }
 
@@ -128,7 +133,18 @@ void EndGameScreen::draw(sf::RenderWindow& window)
     }
 
     if (currentType == EndGameType::VICTORY) {
-        // Only display the title for victory (no action buttons)
+        // Display the title and centered Quit button for victory
+        sf::FloatRect qb = quitText.getLocalBounds();
+        quitText.setOrigin(qb.left + qb.width/2.f, qb.top + qb.height/2.f);
+        quitText.setPosition(centerX, centerY + 30.f);
+        sf::RectangleShape quitBg(sf::Vector2f(qb.width + 40.f, qb.height + 20.f)); 
+        quitBg.setOrigin(quitBg.getSize()/2.f); 
+        quitBg.setPosition(centerX, centerY + 30.f); 
+        quitBg.setFillColor(sf::Color(50,50,50,220)); 
+        quitBg.setOutlineColor(sf::Color::White); 
+        quitBg.setOutlineThickness(2.f);
+        window.draw(quitBg); 
+        window.draw(quitText);
     } else {
         sf::FloatRect rb = restartText.getLocalBounds();
         restartText.setOrigin(rb.left + rb.width/2.f, rb.top + rb.height/2.f);
