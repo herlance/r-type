@@ -119,7 +119,7 @@ private:
     // Consecutive send error counter for INPUT packets. When this reaches
     // `socketRecreateThreshold` we attempt to recreate the UDP socket to
     // recover from transient OS/socket errors.
-    int consecutiveInputErrors = 0;
+    //int consecutiveInputErrors = 0;
     const int socketRecreateThreshold = 10;
     void recreateSocket();
     // (debug toggles removed - not used in current build)
