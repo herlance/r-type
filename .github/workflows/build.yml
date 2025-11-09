@@ -1,0 +1,124 @@
+name: Build & Release (Windows)
+
+on:
+  # Exécuter sur tout push (toutes branches) pour valider la build Windows.
+  # La création de Release restera conditionnée à main.
+  push:
+    branches:
+      - main
+      - '**'
+  # Lancer aussi sur PR vers main si souhaité (build de validation Windows)
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Setup Python (for Conan)
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Python requirements (Conan, etc.)
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Detect Conan profile
+        shell: bash
+        env:
+          CONAN_USER_HOME: ${{ github.workspace }}\\.conan2
+        run: |
+          conan profile detect --force
+
+      - name: Install dependencies with Conan
+        shell: bash
+        env:
+          CONAN_USER_HOME: ${{ github.workspace }}\\.conan2
+        run: |
+          conan install . \
+            --output-folder=build \
+            --build=missing \
+            -s compiler.cppstd=20 \
+            -s build_type=Release \
+            -o sfml/*:graphics=True \
+            -o sfml/*:window=True \
+            -o sfml/*:audio=True \
+            -o sfml/*:network=True \
+            -o sfml/*:main=True
+
+      - name: Get CMake
+        uses: lukka/get-cmake@latest
+
+      - name: Configure (Ninja, Release)
+        shell: bash
+        run: |
+          cmake -S . -B build -G "Ninja" -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=build/conan_toolchain.cmake
+
+      - name: Build (Release)
+        shell: bash
+        run: |
+          cmake --build build --config Release -j
+
+      - name: Ensure Release folder exists and copy binaries
+        shell: bash
+        run: |
+          mkdir -p build/Release
+          if [ -f "build/bin/r-type_client.exe" ]; then cp build/bin/r-type_client.exe build/Release/; fi
+          if [ -f "build/bin/r-type_server.exe" ]; then cp build/bin/r-type_server.exe build/Release/; fi
+          # Some generators place .exe directly under build/
+          if [ -f "build/r-type_client.exe" ]; then cp build/r-type_client.exe build/Release/; fi
+          if [ -f "build/r-type_server.exe" ]; then cp build/r-type_server.exe build/Release/; fi
+
+      - name: Upload artifacts (executables)
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-release-exes
+          path: |
+            build/Release/r-type_client.exe
+            build/Release/r-type_server.exe
+
+      - name: Create ZIP package (executables + optional assets)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force -Path build/Release | Out-Null
+          $zipPath = Join-Path "build/Release" "r-type_windows_build.zip"
+          $items = @()
+          if (Test-Path "build/Release/r-type_client.exe") { $items += "build/Release/r-type_client.exe" }
+          if (Test-Path "build/Release/r-type_server.exe") { $items += "build/Release/r-type_server.exe" }
+          if (Test-Path "assets") { $items += "assets" }
+          if ($items.Count -gt 0) {
+            if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
+            Compress-Archive -Path $items -DestinationPath $zipPath
+          } else {
+            Write-Host "No items found to zip. Skipping zip creation."
+          }
+
+      - name: Upload artifact (zip)
+        if: ${{ hashFiles('build/Release/r-type_windows_build.zip') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-zip
+          path: build/Release/r-type_windows_build.zip
+
+      - name: 🚀 Create GitHub Release
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v1
+        with:
+          files: |
+            build/Release/r-type_client.exe
+            build/Release/r-type_server.exe
+            build/Release/r-type_windows_build.zip
+          # Provide a tag to allow releases on branch pushes
+          tag_name: main-${{ github.sha }}
+          name: Build main ${{ github.sha }}
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
