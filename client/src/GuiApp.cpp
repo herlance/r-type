@@ -892,12 +892,15 @@ void GuiApp::updateScoreAndLivesDisplay() {
             healthBar.healthForeground.setSize(sf::Vector2f{0.f, 0.f});
         }
 
-        if (filledWidth >= barWidth - cornerRadius) {
+        // Afficher le coin droit SEULEMENT si la barre est vraiment pleine (>95%)
+        if (healthPercent >= 0.95f) {
             healthBar.healthForegroundRight.setRadius(cornerRadius);
-            healthBar.healthForegroundRight.setPosition(sf::Vector2f{barX + barWidth - barHeight, barY});
+            healthBar.healthForegroundRight.setPosition(sf::Vector2f{barX + filledWidth - barHeight, barY});
             healthBar.healthForegroundRight.setFillColor(fillColor);
         } else {
+            // Complètement masquer le coin droit
             healthBar.healthForegroundRight.setRadius(0.f);
+            healthBar.healthForegroundRight.setFillColor(sf::Color::Transparent);
         }
 
         // === TEXTE HP ===
