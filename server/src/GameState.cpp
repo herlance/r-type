@@ -967,8 +967,8 @@ void GameState::decreaseLife(int clientId) {
 
         // Check for game over condition
         if (_lives[clientId] <= 0) {
-            std::cout << "[GameState] Client " << clientId << " GAME OVER!" << std::endl;
-            gameState = 1;              // Set game state to game over
+            std::cout << "[GameState] Client " << clientId << " is DEAD (0 lives)!" << std::endl;
+            // Note: Ne pas mettre gameState = 1, car c'est géré individuellement côté client
         }
     }
 }

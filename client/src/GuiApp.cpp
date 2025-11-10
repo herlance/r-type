@@ -541,11 +541,20 @@ void GuiApp::run()
                                     auto timeSinceRestart = std::chrono::duration_cast<std::chrono::milliseconds>(now - lastRestartTime).count();
                                     bool ignoreGameOver = (timeSinceRestart < 3000); // Ignorer pendant 3 secondes
 
-                                    if (currentSnapshot.gameState == 1 && !isGameOver) {
+                                    // Vérifier les vies du JOUEUR LOCAL (pas le gameState global)
+                                    bool localPlayerDead = false;
+                                    if (playerId >= 0) {
+                                        auto livesIt = currentSnapshot.playerLives.find(playerId);
+                                        if (livesIt != currentSnapshot.playerLives.end()) {
+                                            localPlayerDead = (livesIt->second <= 0);
+                                        }
+                                    }
+                                    
+                                    if (localPlayerDead && !isGameOver) {
                                         if (ignoreGameOver) {
                                             std::cout << "[GuiApp] Ignoring Game Over state (just restarted " << timeSinceRestart << "ms ago)" << std::endl;
                                         } else {
-                                            std::cout << "[GuiApp] GAME OVER! Opening Game Over screen..." << std::endl;
+                                            std::cout << "[GuiApp] YOU ARE DEAD! Opening Game Over screen..." << std::endl;
                                             isGameOver = true;
                                             
                                             // Get player score for display
