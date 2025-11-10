@@ -653,9 +653,9 @@ void GuiApp::run()
         // IMPORTANT: N'afficher QUE le joueur local (pas les autres joueurs)
         for (const auto& p : currentSnapshot.players) {
             // Filtrer pour n'afficher que NOTRE joueur
-            if (playerId >= 0 && static_cast<int>(p.id) != playerId) {
-                continue; // Skip les autres joueurs
-            }
+            // if (playerId >= 0 && static_cast<int>(p.id) != playerId) {
+            // continue; // Skip les autres joueurs
+            // }
             
             sf::Sprite s(playerTexture);
             s.setOrigin(sf::Vector2f{playerTexture.getSize().x / 2.f, playerTexture.getSize().y / 2.f});
@@ -670,8 +670,8 @@ void GuiApp::run()
                 nameText.setFont(debugFont);
                 nameText.setCharacterSize(16U);
                 nameText.setString(displayName);
-                nameText.setFillColor(sf::Color::Yellow); // Toujours jaune car c'est notre joueur
-                nameText.setOutlineThickness(1.f);
+                bool isUs = (playerId >= 0 && static_cast<int>(p.id) == playerId);
+                nameText.setFillColor(isUs ? sf::Color::Yellow : sf::Color::Cyan);
                 nameText.setOutlineColor(sf::Color::Black);
 
                 const float scaleFactor = 0.5f;
